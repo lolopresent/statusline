@@ -246,10 +246,27 @@ function settingsUI() {
     $('stl-reset').onclick = () => { S().rules = DEFAULT_RULES; $('stl-rules').value = DEFAULT_RULES; save(); };
 }
 
+// ---------- 상태 기록 숨김 ----------
+// AI가 쓴 <status> 블록을 화면과 프롬프트에서 숨기는 정규식을 실리태번 Regex에 자동으로 등록
+const HIDE_ID = 'statusline-hide-status-block';
+function ensureHideRegex() {
+    const c = ctx();
+    const list = (c.extensionSettings.regex ??= []);
+    if (list.some((r) => r.id === HIDE_ID)) return;
+    list.push({
+        id: HIDE_ID, scriptName: '상태줄 - 메시지 속 상태 블록 숨기기',
+        findRegex: '/<status>[\\s\\S]*?(?:<\\/status>|$)/gi', replaceString: '', trimStrings: [],
+        placement: [2], disabled: false, markdownOnly: true, promptOnly: true, runOnEdit: true,
+        substituteRegex: 0, minDepth: null, maxDepth: null,
+    });
+    c.saveSettingsDebounced();
+}
+
 // ---------- 시작 ----------
 (function init() {
     const c = ctx();
     c.extensionSettings[MODULE] = Object.assign({}, defaults, c.extensionSettings[MODULE]);
+    ensureHideRegex();
     settingsUI();
     let t;
     const later = () => { clearTimeout(t); t = setTimeout(render, 60); };
