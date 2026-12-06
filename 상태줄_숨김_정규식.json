@@ -1,0 +1,17 @@
+{
+  "id": "74ac9f17-b88a-4e85-9a79-8ca44e06db0a",
+  "scriptName": "상태줄 - 메시지 속 상태 블록 숨기기",
+  "findRegex": "/<status>[\\s\\S]*?(?:<\\/status>|$)/gi",
+  "replaceString": "",
+  "trimStrings": [],
+  "placement": [
+    2
+  ],
+  "disabled": false,
+  "markdownOnly": true,
+  "promptOnly": true,
+  "runOnEdit": true,
+  "substituteRegex": 0,
+  "minDepth": null,
+  "maxDepth": null
+}

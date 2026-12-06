@@ -1,0 +1,118 @@
+/* 상태줄 — 실리태번 테마 변수를 그대로 써서 어떤 테마에서도 원래 있던 UI처럼 보이게 */
+#stl-root {
+    --stl-karma: #8c7fd6;
+    --stl-virtue: #d4ae55;
+    --stl-love: #d6829c;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    font-size: calc(var(--mainFontSize, 1rem) * 0.8);
+    color: var(--SmartThemeBodyColor);
+    margin-bottom: 3px;
+}
+#stl-root[hidden] { display: none; }
+
+#stl-bar {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    background: var(--SmartThemeBlurTintColor);
+    backdrop-filter: blur(var(--SmartThemeBlurStrength, 0));
+    cursor: pointer;
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+#stl-bar::-webkit-scrollbar { display: none; }
+#stl-bar:focus-visible { outline: 2px solid var(--SmartThemeQuoteColor); outline-offset: 1px; }
+
+.stl-scene { display: inline-flex; align-items: center; gap: 7px; opacity: .75; }
+.stl-sep { width: 1px; height: 10px; background: currentColor; opacity: .35; }
+.stl-people { display: inline-flex; gap: 10px; }
+.stl-who { display: inline-flex; align-items: baseline; gap: 4px; }
+.stl-who b { font-weight: 600; }
+.stl-more { opacity: .6; }
+.stl-face { color: var(--SmartThemeQuoteColor); letter-spacing: -.02em; }
+.stl-love { color: var(--stl-love); font-variant-numeric: tabular-nums; }
+
+/* 운명 저울: 가운데에서 업보는 왼쪽, 선행은 오른쪽으로 */
+.stl-scale { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.stl-k { color: var(--stl-karma); }
+.stl-v { color: var(--stl-virtue); }
+.stl-beam { position: relative; width: 72px; height: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 18%, transparent); }
+.stl-beam::after { content: ""; position: absolute; left: 50%; top: -3px; width: 1px; height: 9px; background: currentColor; opacity: .5; }
+.stl-beam i { position: absolute; top: 0; height: 100%; border-radius: 2px; transition: width .4s ease; }
+.stl-beam-k { right: 50%; background: var(--stl-karma); }
+.stl-beam-v { left: 50%; background: var(--stl-virtue); }
+.stl-fate-face { margin-left: 2px; }
+.stl-hot .stl-beam { animation: stl-pulse 1.6s ease-in-out infinite; }
+@keyframes stl-pulse { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--stl-love) 25%, transparent); } }
+
+.stl-face-toggle { opacity: .4; padding: 0 2px; border-radius: 4px; transition: opacity .15s; }
+.stl-face-toggle:hover { opacity: .8; }
+.stl-face-toggle.on { opacity: 1; color: var(--SmartThemeQuoteColor); }
+.stl-face { margin-left: 3px; }
+.stl-caret { opacity: .5; transition: transform .2s; }
+.stl-open .stl-caret { transform: rotate(180deg); }
+
+/* 펼친 상세: 흐름 안에서 열려 채팅을 덮지 않음 */
+#stl-panel { display: none; }
+.stl-open #stl-panel {
+    display: block;
+    max-height: 38vh;
+    overflow-y: auto;
+    margin-bottom: 3px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    background: var(--SmartThemeBlurTintColor);
+    backdrop-filter: blur(var(--SmartThemeBlurStrength, 0));
+    line-height: 1.45;
+}
+.stl-chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 16px; }
+.stl-char { padding-left: 9px; border-left: 2px solid color-mix(in srgb, var(--stl-love) 55%, transparent); }
+.stl-char-head { display: flex; align-items: center; gap: 7px; }
+.stl-mood { opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stl-hp { margin-left: auto; flex: 0 0 38px; height: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 18%, transparent); overflow: hidden; }
+.stl-hp i { display: block; height: 100%; background: #6fb987; }
+.stl-hp-n { opacity: .6; font-variant-numeric: tabular-nums; }
+.stl-look { opacity: .7; }
+.stl-thought { font-style: italic; color: var(--SmartThemeQuoteColor); }
+.stl-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; opacity: .55; font-size: .92em; }
+.stl-summary { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--SmartThemeBorderColor); opacity: .8; }
+
+/* 바로 전보다 오르내린 만큼 */
+.stl-d { margin-left: 2px; font-size: .85em; font-variant-numeric: tabular-nums; }
+.stl-up { color: #5fae7a; }
+.stl-down { color: #d07a6a; }
+.stl-who { cursor: pointer; }
+.stl-who:hover b { text-decoration: underline; text-underline-offset: 3px; }
+
+/* 최근 답에 상태가 빠졌을 때: 흐리게 + 안내 */
+#stl-bar.stl-stale { opacity: .55; border-style: dashed; }
+.stl-note { margin-bottom: 8px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, currentColor 8%, transparent); opacity: .8; }
+
+/* 바에서 이름을 눌러 열면 그 인물 카드를 잠깐 강조 */
+.stl-char { transition: background-color .3s; border-radius: 0 6px 6px 0; }
+.stl-char.stl-focus { background: color-mix(in srgb, var(--stl-love) 14%, transparent); }
+
+/* 좁은 화면(모바일)에서는 시간만 남기고 장소·날씨는 펼친 상세로 */
+.stl-scene-full { display: none; margin-bottom: 6px; opacity: .7; }
+@media (max-width: 600px) {
+    .stl-wide { display: none; }
+    .stl-scene-full { display: block; }
+    .stl-beam { width: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stl-char { transition: none; }
+    .stl-beam i, .stl-caret { transition: none; }
+    .stl-fate-face { margin-left: 2px; }
+.stl-hot .stl-beam { animation: none; }
+}
