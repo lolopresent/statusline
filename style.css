@@ -1,4 +1,4 @@
-/* 상태줄 — 실리태번 테마 변수를 그대로 써서 어떤 테마에서도 원래 있던 UI처럼 보이게 */
+/* 💌 스테이터스 레터 — 실리태번 테마 변수를 그대로 써서 어떤 테마에서도 원래 있던 UI처럼 보이게 */
 #stl-root {
     --stl-karma: #8c7fd6;
     --stl-virtue: #d4ae55;
@@ -107,7 +107,9 @@
 @media (max-width: 600px) {
     .stl-wide { display: none; }
     .stl-scene-full { display: block; }
-    .stl-beam { width: 48px; }
+    .stl-beam { width: 40px; }
+    .stl-lbl { display: none; }
+    #stl-bar { gap: 9px; padding: 0 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -116,3 +118,13 @@
     .stl-fate-face { margin-left: 2px; }
 .stl-hot .stl-beam { animation: none; }
 }
+
+/* 아직 기록이 없을 때 */
+.stl-empty { opacity: .55; cursor: default; }
+
+/* 설정 화면 */
+.stl-settings-body { display: flex; flex-direction: column; gap: 6px; }
+.stl-settings-body > label:not(.checkbox_label) { margin-top: 4px; }
+.stl-settings-body textarea { width: 100%; min-height: 9em; }
+.stl-settings-actions { display: flex; }
+.stl-settings-actions .menu_button { width: auto; white-space: nowrap; padding: 4px 12px; }

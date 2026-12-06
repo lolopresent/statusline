@@ -1,6 +1,7 @@
-// 상태줄 — 채팅 입력창 바로 위에 한 줄짜리 상태 바를 띄우는 SillyTavern 확장
+// 💌 스테이터스 레터 — 채팅 입력창 바로 위에 한 줄짜리 상태 바를 띄우는 SillyTavern 확장
 import { pickKaomoji } from './kaomoji.js';
 const MODULE = 'statusline';
+const NAME = '💌 스테이터스 레터';
 const PROMPT_KEY = 'statusline_rules';
 
 const DEFAULT_RULES = `[상태 기록 규칙]
@@ -109,9 +110,9 @@ function scale(st, prev) {
     const k = st.karma ?? 0, v = st.virtue ?? 0;
     const hot = k >= 90 || v >= 90 ? ' stl-hot' : '';
     return `<span class="stl-scale${hot}" title="업보 ${k} / 선행 ${v} — 100이 되면 사건이 일어나요 (｀・ω・´)">
-        <span class="stl-k">업보 ${k}${delta(k, prev?.karma, true)}</span>
+        <span class="stl-k"><span class="stl-lbl">업보 </span>${k}${delta(k, prev?.karma, true)}</span>
         <span class="stl-beam"><i class="stl-beam-k" style="width:${k / 2}%"></i><i class="stl-beam-v" style="width:${v / 2}%"></i></span>
-        <span class="stl-v">${delta(v, prev?.virtue)}${v} 선행</span>${fateFace(k, v)}</span>`;
+        <span class="stl-v">${delta(v, prev?.virtue)}${v}<span class="stl-lbl"> 선행</span></span>${fateFace(k, v)}</span>`;
 }
 
 function barHTML(st, prev) {
@@ -160,6 +161,7 @@ function mount() {
         root.innerHTML = '<div id="stl-panel" role="region" aria-label="상태 자세히"></div><button id="stl-bar" type="button" aria-expanded="false"></button>';
         // 바의 인물 이름을 누르면 그 인물 카드로 바로 펼침
         root.querySelector('#stl-bar').addEventListener('click', (e) => {
+            if (e.target.closest('.stl-empty')) return;
             if (e.target.closest('.stl-face-toggle')) { S().faces = !S().faces; ctx().saveSettingsDebounced(); render(); return; }
             const who = e.target.closest('.stl-who');
             if (who && S().open) { toggle(true, who.dataset.name); return; }
@@ -184,18 +186,29 @@ function announce(st, prev) {
     if (key === lastEventKey) return;
     lastEventKey = key;
     const fired = (now, before) => before != null && now != null && before >= 70 && now <= before - 50;
-    if (fired(st.karma, prev.karma)) globalThis.toastr?.warning('(((;°Д°))) 업보가 가득 차서 사건이 일어났어요. 업보가 0으로 돌아갔어요.', '상태줄');
-    if (fired(st.virtue, prev.virtue)) globalThis.toastr?.success('✧(≖ ◡ ≖✿) 선행이 가득 차서 사건이 일어났어요. 선행이 0으로 돌아갔어요.', '상태줄');
+    if (fired(st.karma, prev.karma)) globalThis.toastr?.warning('(((;°Д°))) 업보가 가득 차서 사건이 일어났어요. 업보가 0으로 돌아갔어요.', NAME);
+    if (fired(st.virtue, prev.virtue)) globalThis.toastr?.success('✧(≖ ◡ ≖✿) 선행이 가득 차서 사건이 일어났어요. 선행이 0으로 돌아갔어요.', NAME);
 }
 
 function render() {
     const root = mount();
-    const { cur: st, prev } = S().enabled ? recentStates() : {};
-    root.hidden = !st;
-    updatePrompt(st);
-    if (!st) return;
-    announce(st, prev);
+    const c = ctx();
+    const inChat = c.characterId !== undefined || !!c.groupId;
+    const { cur: st, prev } = S().enabled && inChat ? recentStates() : {};
+    root.hidden = !S().enabled || !inChat;
+    updatePrompt(S().enabled && inChat ? (st ?? null) : null);
     const bar = root.querySelector('#stl-bar'), panel = root.querySelector('#stl-panel');
+    if (!st) {
+        // 아직 기록이 없을 때: 켜져 있다는 걸 알 수 있게 안내만
+        bar.innerHTML = `<span class="stl-empty">${NAME} · 다음 답부터 상태가 기록돼요</span>`;
+        bar.classList.remove('stl-stale');
+        bar.title = 'AI가 답 끝에 상태를 기록하면 여기에 나타나요';
+        bar.setAttribute('aria-expanded', 'false');
+        root.classList.remove('stl-open');
+        panel.innerHTML = '';
+        return;
+    }
+    announce(st, prev);
     bar.innerHTML = barHTML(st, prev);
     bar.classList.toggle('stl-stale', !!st.stale);
     bar.title = st.stale ? '(・_・;) 최근 답에 상태 기록이 없어서 그 전 상태를 보여주고 있어요' : '눌러서 자세히 보기 (｀・ω・´)';
@@ -207,31 +220,31 @@ function render() {
 // ---------- 프롬프트 ----------
 function updatePrompt(st) {
     const c = ctx();
-    if (!S().enabled || !S().injectRules) { c.setExtensionPrompt(PROMPT_KEY, '', 0, 0); return; }
+    if (!S().enabled || !S().injectRules) { c.setExtensionPrompt(PROMPT_KEY, '', 1, 0, false, 0); return; }
     let text = S().rules || DEFAULT_RULES;
     if (st) {
         const who = st.chars.map((x) => `${x.name}(호감도 ${x.love ?? '?'}, HP ${x.hp ?? '?'}${x.items ? `, 소지품 ${x.items}` : ''})`).join(' / ');
         text += `\n\n[직전 상태] 업보 ${st.karma ?? 0}, 선행 ${st.virtue ?? 0}${who ? ` / ${who}` : ''}\n이 수치에서 이어서 쓴다.`;
     }
-    c.setExtensionPrompt(PROMPT_KEY, text, 0, 0);
+    c.setExtensionPrompt(PROMPT_KEY, text, 1, 0, false, 0);
 }
 
 // ---------- 설정 ----------
 function settingsUI() {
     const html = `<div class="inline-drawer stl-settings">
-      <div class="inline-drawer-toggle inline-drawer-header"><b>상태줄</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
-      <div class="inline-drawer-content">
-        <label class="checkbox_label"><input type="checkbox" id="stl-enabled"> 상태줄 켜기</label>
-        <label class="checkbox_label"><input type="checkbox" id="stl-inject"> 상태 기록 규칙을 프롬프트에 자동으로 넣기</label>
-        <label>위치
-          <select id="stl-place" class="text_pole">
-            <option value="input">입력창 바로 위</option>
-            <option value="top">입력 영역 맨 위 (다른 확장 바보다 위)</option>
-          </select></label>
-        <label>상태 기록 규칙 <small>(비우면 기본값)</small></label>
-        <textarea id="stl-rules" class="text_pole" rows="8"></textarea>
-        <div class="menu_button" id="stl-reset">규칙 기본값으로 되돌리기</div>
-      </div></div>`;
+      <div class="inline-drawer-toggle inline-drawer-header"><b>${NAME}</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
+      <div class="inline-drawer-content"><div class="stl-settings-body">
+        <label class="checkbox_label" for="stl-enabled"><input type="checkbox" id="stl-enabled"><span>입력창 위에 상태 보여주기</span></label>
+        <label class="checkbox_label" for="stl-inject"><input type="checkbox" id="stl-inject"><span>상태 기록 규칙을 프롬프트에 자동으로 넣기</span></label>
+        <label for="stl-place">위치</label>
+        <select id="stl-place" class="text_pole">
+          <option value="input">입력창 바로 위</option>
+          <option value="top">입력 영역 맨 위 (다른 확장 바보다 위)</option>
+        </select>
+        <label for="stl-rules">상태 기록 규칙 <small>(비우면 기본값)</small></label>
+        <textarea id="stl-rules" class="text_pole textarea_compact" rows="8"></textarea>
+        <div class="stl-settings-actions"><div class="menu_button" id="stl-reset" role="button" tabindex="0">규칙 기본값으로 되돌리기</div></div>
+      </div></div></div>`;
     document.getElementById('extensions_settings2').insertAdjacentHTML('beforeend', html);
     const $ = (id) => document.getElementById(id);
     const save = () => { ctx().saveSettingsDebounced(); render(); };
@@ -252,9 +265,10 @@ const HIDE_ID = 'statusline-hide-status-block';
 function ensureHideRegex() {
     const c = ctx();
     const list = (c.extensionSettings.regex ??= []);
-    if (list.some((r) => r.id === HIDE_ID)) return;
+    const found = list.find((r) => r.id === HIDE_ID);
+    if (found) { found.scriptName = `${NAME} - 메시지 속 상태 기록 숨기기`; return; }
     list.push({
-        id: HIDE_ID, scriptName: '상태줄 - 메시지 속 상태 블록 숨기기',
+        id: HIDE_ID, scriptName: `${NAME} - 메시지 속 상태 기록 숨기기`,
         findRegex: '/<status>[\\s\\S]*?(?:<\\/status>|$)/gi', replaceString: '', trimStrings: [],
         placement: [2], disabled: false, markdownOnly: true, promptOnly: true, runOnEdit: true,
         substituteRegex: 0, minDepth: null, maxDepth: null,

@@ -1,4 +1,4 @@
-# 상태줄 (statusline)
+# 💌 스테이터스 레터 (statusline)
 
 SillyTavern 채팅 입력창 바로 위에 한 줄짜리 상태 바를 띄우는 확장이에요.
 

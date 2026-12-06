@@ -1,11 +1,11 @@
 {
-  "display_name": "상태줄",
+  "display_name": "💌 스테이터스 레터",
   "loading_order": 100,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "lolopresent",
-  "version": "1.0.0",
-  "homePage": ""
+  "version": "1.1.0",
+  "homePage": "https://github.com/lolopresent/statusline"
 }
