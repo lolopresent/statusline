@@ -221,7 +221,8 @@ function render() {
 function updatePrompt(st) {
     const c = ctx();
     if (!S().enabled || !S().injectRules) { c.setExtensionPrompt(PROMPT_KEY, '', 1, 0, false, 0); return; }
-    let text = S().rules || DEFAULT_RULES;
+    // 규칙을 직접 고쳐 쓴 사람에게도 항상 적용되도록 규칙 뒤에 따로 붙임
+    let text = (S().rules || DEFAULT_RULES) + `\n\n[언어] 상태 블록 안의 모든 값은 본문 언어와 상관없이 반드시 한국어로만 쓴다. 영어·일본어 등 외국어 단어를 쓰지 않는다. 외국 이름도 한글로 옮겨 쓴다 (예: Seraphina → 세라피나). 항목 이름도 바꾸지 않는다.`;
     if (st) {
         const who = st.chars.map((x) => `${x.name}(호감도 ${x.love ?? '?'}, HP ${x.hp ?? '?'}${x.items ? `, 소지품 ${x.items}` : ''})`).join(' / ');
         text += `\n\n[직전 상태] 업보 ${st.karma ?? 0}, 선행 ${st.virtue ?? 0}${who ? ` / ${who}` : ''}\n이 수치에서 이어서 쓴다.`;
