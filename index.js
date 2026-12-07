@@ -1,6 +1,6 @@
 (function () {
-    const EXT_KEY = '💌 스테이터스 레터';
-    const PROMPT_KEY = 'minimal_status_bar_prompt';
+    const EXT_KEY = 'status_letter_ext';
+    const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
 
     const DEFAULT_PROMPT = `[상태 기록 규칙]
@@ -54,7 +54,6 @@ HP:
         barMode: 'summary', // 'summary' | 'thought'
     };
 
-    // 65개 감정·상황 카테고리 카오모지 사전
     const KAOMOJI_DB = [
         { k: ['설렘', '두근', '심쿵', '호감', '사랑', '애정', '좋아', '반함'], v: ['(♡˙︶˙♡)', '(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '(｡♥‿♥｡)', '(˶˃ ᵕ ˂˶)', '(♡ˊ͈ ꒳ ˋ͈)', '(///∇///)', '( ˶ˆ꒳ˆ˵ )', '(*ﾉωﾉ)', '( ˘ ³˘)♥', '(♡˙³˙)'] },
         { k: ['기쁨', '행복', '즐거', '신남', '환희', '미소', '웃음', '유쾌'], v: ['(≧▽≦)', '( ˙꒳​˙ )', '(*^▽^*)', '(๑˃̵ᴗ˂̵)و', '(✿◠‿◠)', '(´▽`ʃ♡ƪ)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', '٩(ˊᗜˋ*)و', '(❁´◡`❁)', '(•̀ᴗ•́)و'] },
@@ -93,12 +92,11 @@ HP:
 
     const state = {
         isOpen: false,
-        activeTab: 'user', // 'user' | 'char:0' ... | 'log'
+        activeTab: 'user',
         editMode: false,
         searchQuery: '',
-        kaomojiIndexMap: {}, // charName -> index
-        expandedArchive: {}, // charName -> boolean
-        lastRenderHash: '',
+        kaomojiIndexMap: {},
+        expandedArchive: {},
     };
 
     function getCtx() {
@@ -128,13 +126,16 @@ HP:
         const ctx = getCtx();
         if (!ctx || typeof ctx.setExtensionPrompt !== 'function') return;
         const s = getSettings();
-        const pos = Number(s.promptPosition) === 0 ? 0 : 1;
+        const inPrompt = ctx.extension_prompt_types?.IN_PROMPT ?? 0;
+        const inChat = ctx.extension_prompt_types?.IN_CHAT ?? 1;
+        const sysRole = ctx.extension_prompt_roles?.SYSTEM ?? 0;
+        const pos = Number(s.promptPosition) === 0 ? inPrompt : inChat;
         const depth = Math.max(0, Number(s.promptDepth) || 1);
         const text = s.injectPrompt ? (s.customPrompt || DEFAULT_PROMPT) : '';
         try {
-            ctx.setExtensionPrompt(PROMPT_KEY, text, pos, depth, false, 0);
+            ctx.setExtensionPrompt(PROMPT_KEY, text, pos, depth, false, sysRole);
         } catch (err) {
-            console.warn('[MinimalStatusBar] setExtensionPrompt error:', err);
+            console.warn('[스테이터스 레터] setExtensionPrompt error:', err);
         }
     }
 
@@ -284,7 +285,6 @@ HP:
             const parsed = parseStatusBlock(msg.mes || '');
             if (parsed) {
                 const prevEntry = entries.length ? entries[entries.length - 1] : null;
-                // 직전 턴 대비 증감 및 발동 자동 보정
                 if (prevEntry) {
                     if (parsed.karma.delta === null && !parsed.karma.triggered) {
                         const diff = parsed.karma.value - prevEntry.karma.value;
@@ -311,7 +311,6 @@ HP:
         const prev = entries.length >= 2 ? entries[entries.length - 2] : null;
         const missingLatest = Boolean(latest && lastAiIdx > latest.msgIdx);
 
-        // 퇴장 인물 아카이브 수집
         const currentNames = new Set((latest?.chars || []).map((c) => c.name));
         const archiveMap = new Map();
         for (let i = entries.length - 1; i >= 0; i--) {
@@ -326,7 +325,6 @@ HP:
             }
         }
 
-        // 최근 업보/선행 누적 사유 수집
         const karmaLogs = [];
         const virtueLogs = [];
         for (let i = entries.length - 1; i >= 0; i--) {
@@ -426,7 +424,6 @@ HP:
         return { label: '미미', cls: '' };
     }
 
-    // 바뀐 문장/구절만 색칠 (라벨 없음)
     function renderDiffText(curr, prev) {
         const cStr = String(curr || '').trim();
         const pStr = String(prev || '').trim();
@@ -449,7 +446,6 @@ HP:
                 .join('');
         }
 
-        // 문장 단위 비교
         const pSents = new Set(pStr.split(/(?<=[.!?…])\s+/).map((s) => s.trim()).filter(Boolean));
         const cSents = cStr.split(/(?<=[.!?…])\s+/);
         if (cSents.length > 1) {
@@ -461,7 +457,6 @@ HP:
         return `<span class="msb-diff">${escapeHtml(cStr)}</span>`;
     }
 
-    // 능력치 숫자 꾸밈
     function renderStats(statsText) {
         if (!statsText) return '<span class="msb-muted">-</span>';
         const items = statsText.split(/\s*[,·/]\s*/).map((s) => s.trim()).filter(Boolean);
@@ -485,9 +480,6 @@ HP:
             .join('')}</div>`;
     }
 
-    // =========================================================================
-    // 본문(.mes_text)에서 <status> 자동 숨김 (정규식 설정 불필요)
-    // =========================================================================
     function hideStatusInMessageElement(mesEl) {
         const s = getSettings();
         if (!s.hideInChat || !mesEl) return;
@@ -502,12 +494,10 @@ HP:
         const mesText = mesEl.querySelector('.mes_text');
         if (!mesText) return;
 
-        // 1) 실제 <status> DOM 태그가 살아있는 경우
-        mesText.querySelectorAll('status').forEach((node) => {
+        mesText.querySelectorAll('status, custom-status').forEach((node) => {
             node.classList.add('msb-hidden-status');
         });
 
-        // 2) 이스케이프된 &lt;status... 텍스트가 남아있는 경우
         let html = mesText.innerHTML;
         if (/&lt;status\b/i.test(html)) {
             const cleaned = html
@@ -519,7 +509,6 @@ HP:
             }
         }
 
-        // 3) DOMPurify가 <status>/<char> 태그를 벗겨내고 내부 텍스트만 남긴 경우
         const statusInnerMatch = raw.match(/<status\b[^>]*>([\s\S]*?)(?:<\/status>|$)/i);
         if (!statusInnerMatch) return;
 
@@ -533,7 +522,6 @@ HP:
         );
         if (!looksLikeStatus) return;
 
-        // 마지막 문단들 중 상태 블록만 독립된 블록이면 display:none 처리
         const children = Array.from(mesText.children);
         for (let i = children.length - 1; i >= 0; i--) {
             const child = children[i];
@@ -547,7 +535,6 @@ HP:
             }
         }
 
-        // 본문 마지막 문단 안에 <br>로 이어 붙은 경우만 안전하게 절단
         const idxRegex = /(?:<br\s*\/?>|\n|<p[^>]*>)\s*시간\s*[:：][\s\S]*$/i;
         if (idxRegex.test(html)) {
             const cleaned = html
@@ -569,9 +556,6 @@ HP:
         });
     }
 
-    // =========================================================================
-    // 입력창 바로 위 1줄 상태바 생성 및 렌더링
-    // =========================================================================
     function ensureBarElement() {
         const sendForm = document.getElementById('send_form');
         if (!sendForm || !sendForm.parentElement) return null;
@@ -585,7 +569,6 @@ HP:
             bindBarEvents(bar);
         }
 
-        // 항상 #send_form 바로 직전에 배치 (위의 QR바/다른 확장 바와 겹치지 않음)
         if (bar.nextElementSibling !== sendForm) {
             sendForm.parentElement.insertBefore(bar, sendForm);
         }
@@ -607,7 +590,6 @@ HP:
         bar.style.display = 'block';
         bar.classList.toggle('is-open', state.isOpen);
 
-        // 유효한 탭 보정
         if (state.activeTab.startsWith('char:')) {
             const cIdx = Number(state.activeTab.split(':')[1]);
             if (!latest.chars[cIdx]) state.activeTab = 'user';
@@ -635,7 +617,6 @@ HP:
             `;
         }
 
-        // 업보(보라색) / 선행(금색) 칩 (변동/임박/발동 시에만 표시)
         const moralChips = [];
         const kData = latest.karma;
         const vData = latest.virtue;
@@ -660,7 +641,6 @@ HP:
             ? `<button type="button" class="msb-chip msb-missing" data-action="recover-status" title="최근 응답에 상태 블록이 누락되었습니다. 클릭하여 직전 상태를 복구합니다.">상태 누락 · 복구</button>`
             : '';
 
-        // 드로어 탭 (카오모지 없음)
         const tabsHtml = [
             `<button type="button" class="msb-tab ${state.activeTab === 'user' ? 'is-active' : ''}" data-action="tab" data-tab="user">유저</button>`,
             ...latest.chars.map((c, idx) =>
@@ -1043,9 +1023,6 @@ HP:
         });
     }
 
-    // =========================================================================
-    // 실리태번 확장 설정 패널 (내장 ON / 분리 OFF 전환)
-    // =========================================================================
     function mountSettingsPanel() {
         const container = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
         if (!container || document.getElementById('msb-settings-root')) return;
@@ -1056,7 +1033,7 @@ HP:
         root.className = 'inline-drawer';
         root.innerHTML = `
             <div class="inline-drawer-toggle inline-drawer-header">
-                <b>Minimal Status Bar</b>
+                <b>💌 스테이터스 레터</b>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content msb-settings-body">
@@ -1134,9 +1111,6 @@ HP:
         });
     }
 
-    // =========================================================================
-    // 초기화 및 이벤트 바인딩
-    // =========================================================================
     function init() {
         const ctx = getCtx();
         if (!ctx) return;
@@ -1169,14 +1143,12 @@ HP:
             eventSource.on(event_types.STREAM_TOKEN_RECEIVED, scheduleHideAllStatuses);
         }
 
-        // #chat DOM 변화 감시 (스트리밍·재렌더링 시 깜빡임 방지)
         const chatEl = document.getElementById('chat');
         if (chatEl) {
             const obs = new MutationObserver(() => scheduleHideAllStatuses());
             obs.observe(chatEl, { childList: true, subtree: true });
         }
 
-        // Alt + S 단축키
         document.addEventListener('keydown', (e) => {
             if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 's') {
                 e.preventDefault();
