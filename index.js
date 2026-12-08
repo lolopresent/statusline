@@ -46,13 +46,14 @@ HP:
 </status>`;
 
     const DEFAULT_SETTINGS = {
+        enabled: true,
         injectPrompt: true,
         hideInChat: true,
         showRecoverBtn: false,
-        promptPosition: 1, // 1 = IN_CHAT, 0 = IN_PROMPT
+        promptPosition: 1,
         promptDepth: 0,
         customPrompt: DEFAULT_PROMPT,
-        barMode: 'summary', // 'summary' | 'thought'
+        barMode: 'summary',
     };
 
     const KAOMOJI_DB = [
@@ -99,6 +100,7 @@ HP:
         searchQuery: '',
         kaomojiIndexMap: {},
         expandedArchive: {},
+        initialized: false,
     };
 
     function getCtx() {
@@ -124,6 +126,17 @@ HP:
         if (ctx?.saveSettingsDebounced) ctx.saveSettingsDebounced();
     }
 
+    function applyBodyFlags() {
+        const s = getSettings();
+        const hideActive = Boolean(s.enabled && s.hideInChat);
+        document.body?.classList.toggle('msb-hide-active', hideActive);
+        if (!hideActive) {
+            document.querySelectorAll('.msb-hidden-status').forEach((el) => {
+                el.classList.remove('msb-hidden-status');
+            });
+        }
+    }
+
     function syncExtensionPrompt() {
         const ctx = getCtx();
         if (!ctx || typeof ctx.setExtensionPrompt !== 'function') return;
@@ -133,7 +146,7 @@ HP:
         const sysRole = ctx.extension_prompt_roles?.SYSTEM ?? 0;
         const pos = Number(s.promptPosition) === 0 ? inPrompt : inChat;
         const depth = Math.max(0, Number(s.promptDepth) || 0);
-        const text = s.injectPrompt ? (s.customPrompt || DEFAULT_PROMPT) : '';
+        const text = (s.enabled && s.injectPrompt) ? (s.customPrompt || DEFAULT_PROMPT) : '';
         try {
             ctx.setExtensionPrompt(PROMPT_KEY, text, pos, depth, false, sysRole);
         } catch (err) {
@@ -335,7 +348,7 @@ HP:
     function collectHistory() {
         const ctx = getCtx();
         if (!ctx || !Array.isArray(ctx.chat)) {
-            return { entries: [], latest: null, prev: null, missingLatest: false, lastAiIdx: -1 };
+            return { entries: [], latest: null, prev: null, missingLatest: false, lastAiIdx: -1, archivedChars: [], karmaLogs: [], virtueLogs: [] };
         }
 
         const entries = [];
@@ -510,4 +523,819 @@ HP:
         }
 
         const pSents = new Set(pStr.split(/(?<=[.!?…])\s+/).map((s) => s.trim()).filter(Boolean));
-        const cSents
+        const cSents = cStr.split(/(?<=[.!?…])\s+/);
+        if (cSents.length > 1) {
+            return cSents
+                .map((s) => (pSents.has(s.trim()) ? escapeHtml(s) : `<span class="msb-diff">${escapeHtml(s)}</span>`))
+                .join(' ');
+        }
+
+        return `<span class="msb-diff">${escapeHtml(cStr)}</span>`;
+    }
+
+    function renderStats(statsText) {
+        if (!statsText) return '<span class="msb-muted">-</span>';
+        const items = statsText.split(/\s*[,·/]\s*/).map((s) => s.trim()).filter(Boolean);
+        return `<div class="msb-stats-wrap">${items
+            .map((item) => {
+                const m = item.match(/^(.+?)\s*[:：]?\s*(\d+)(.*)$/);
+                if (!m) return `<span class="msb-stat-chip">${escapeHtml(item)}</span>`;
+                const label = m[1].trim();
+                const num = Number(m[2]);
+                const suffix = m[3] || '';
+                const pct = Math.max(0, Math.min(100, num));
+                const tier = num >= 90 ? 'tier-s' : num >= 75 ? 'tier-a' : num >= 55 ? 'tier-b' : 'tier-c';
+                return `
+                    <span class="msb-stat-chip ${tier}">
+                        <span class="msb-stat-label">${escapeHtml(label)}</span>
+                        <span class="msb-stat-num">${escapeHtml(String(num) + suffix)}</span>
+                        <span class="msb-stat-bar"><i style="width:${pct}%"></i></span>
+                    </span>
+                `;
+            })
+            .join('')}</div>`;
+    }
+
+    function hideStatusInMessageElement(mesEl) {
+        const s = getSettings();
+        if (!s.enabled || !s.hideInChat || !mesEl) return;
+
+        const mesIdAttr = mesEl.getAttribute('mesid');
+        if (mesIdAttr === null) return;
+        const mesId = Number(mesIdAttr);
+        const ctx = getCtx();
+        const raw = ctx?.chat?.[mesId]?.mes || '';
+        if (!/<(?:status|status_block)\b/i.test(raw)) return;
+
+        const mesText = mesEl.querySelector('.mes_text');
+        if (!mesText) return;
+
+        mesText.querySelectorAll('status, custom-status, status_block, custom-status_block').forEach((node) => {
+            node.classList.add('msb-hidden-status');
+        });
+
+        mesText.querySelectorAll('pre').forEach((pre) => {
+            if (/<status\b/i.test(pre.textContent || '')) {
+                pre.classList.add('msb-hidden-status');
+            }
+        });
+
+        let html = mesText.innerHTML;
+        if (/&lt;(?:status|status_block)\b/i.test(html)) {
+            const cleaned = html
+                .replace(/(?:<p[^>]*>\s*)?&lt;(?:status|status_block)\b[\s\S]*?(?:&lt;\/(?:status|status_block)&gt;|$)(?:\s*<\/p>)?/gi, '')
+                .replace(/(?:<br\s*\/?>|\s|<p>\s*<\/p>)+$/gi, '');
+            if (cleaned !== html) {
+                mesText.innerHTML = cleaned;
+                return;
+            }
+        }
+
+        const textContent = mesText.textContent || '';
+        const looksLikeStatus = /시간\s*[:：]/.test(textContent) && (
+            /장소\s*[:：]/.test(textContent) ||
+            /날씨\s*[:：]/.test(textContent) ||
+            /요약\s*[:：]/.test(textContent) ||
+            /호감도\s*[:：]/.test(textContent) ||
+            !/<\/status>/i.test(raw)
+        );
+        if (!looksLikeStatus) return;
+
+        const children = Array.from(mesText.children);
+        for (let i = children.length - 1; i >= 0; i--) {
+            const child = children[i];
+            if (child.classList.contains('msb-hidden-status')) continue;
+            const t = (child.textContent || '').trim();
+            if (/^(?:[-*•·>]\s*)?시간\s*[:：]/.test(t)) {
+                for (let j = i; j < children.length; j++) {
+                    children[j].classList.add('msb-hidden-status');
+                }
+                return;
+            }
+        }
+
+        const idxRegex = /(?:<br\s*\/?>|\n|<p[^>]*>)\s*(?:[-*•·>]\s*)?시간\s*[:：][\s\S]*$/i;
+        if (idxRegex.test(html)) {
+            const cleaned = html
+                .replace(idxRegex, '')
+                .replace(/(?:<br\s*\/?>|\s)+$/gi, '');
+            if (cleaned !== html) {
+                mesText.innerHTML = cleaned;
+            }
+        }
+    }
+
+    let hideRaf = null;
+    function scheduleHideAllStatuses() {
+        if (hideRaf) return;
+        hideRaf = requestAnimationFrame(() => {
+            hideRaf = null;
+            const s = getSettings();
+            if (!s.enabled || !s.hideInChat) return;
+            document.querySelectorAll('#chat .mes').forEach(hideStatusInMessageElement);
+        });
+    }
+
+    function ensureBarElement() {
+        const sendForm = document.getElementById('send_form');
+        if (!sendForm || !sendForm.parentElement) return null;
+
+        sendForm.parentElement.classList.add('msb-parent-allow-overflow');
+        sendForm.parentElement.classList.toggle('msb-parent-open', state.isOpen);
+
+        let bar = document.getElementById(BAR_ID);
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = BAR_ID;
+            bindBarEvents(bar);
+        }
+
+        if (bar.nextElementSibling !== sendForm) {
+            sendForm.parentElement.insertBefore(bar, sendForm);
+        }
+        return bar;
+    }
+
+    function renderBar() {
+        const s = getSettings();
+        if (!s.enabled) {
+            state.isOpen = false;
+            state.editMode = false;
+            const existing = document.getElementById(BAR_ID);
+            if (existing) existing.style.display = 'none';
+            const sendForm = document.getElementById('send_form');
+            sendForm?.parentElement?.classList.remove('msb-parent-open');
+            return;
+        }
+
+        const bar = ensureBarElement();
+        if (!bar) return;
+
+        const isLight = detectLightTheme();
+        bar.classList.toggle('msb-light', isLight);
+        bar.classList.toggle('msb-dark', !isLight);
+
+        const history = collectHistory();
+        const { latest, prev, missingLatest, archivedChars, karmaLogs, virtueLogs, entries } = history;
+
+        if (!latest) {
+            bar.style.display = 'none';
+            return;
+        }
+        bar.style.display = 'block';
+        bar.classList.toggle('msb-open', state.isOpen);
+
+        if (state.activeTab.startsWith('char:')) {
+            const cIdx = Number(state.activeTab.split(':')[1]);
+            if (!latest.chars[cIdx]) state.activeTab = 'user';
+        }
+
+        const envText = [latest.time, latest.location, latest.weather].filter(Boolean).join(' · ');
+        const mainChar = latest.chars[0] || null;
+        const barMode = s.barMode === 'thought' && mainChar ? 'thought' : 'summary';
+
+        let centerHtml = '';
+        if (barMode === 'thought' && mainChar) {
+            const k = getKaomoji(mainChar.name, mainChar.emotion);
+            centerHtml = `
+                <div role="button" tabindex="0" class="msb-mode-btn" data-action="toggle-mode" title="요약 / 속마음 전환">속마음</div>
+                <span class="msb-center-text">
+                    <strong>${escapeHtml(mainChar.name)}</strong>
+                    <span class="msb-inline-kao">${escapeHtml(k)}</span>
+                    <span class="msb-quote">“${escapeHtml(mainChar.thought || '...')}”</span>
+                </span>
+            `;
+        } else {
+            centerHtml = `
+                <div role="button" tabindex="0" class="msb-mode-btn" data-action="toggle-mode" title="요약 / 속마음 전환">요약</div>
+                <span class="msb-center-text">${escapeHtml(latest.summary || '상태 기록됨')}</span>
+            `;
+        }
+
+        const moralChips = [];
+        const kData = latest.karma;
+        const vData = latest.virtue;
+
+        if (kData.triggered) {
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">업보 발동${kData.reason ? ` · ${escapeHtml(kData.reason)}` : ''}</div>`);
+        } else if (kData.value >= 85) {
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">업보 임박 ${kData.value}</div>`);
+        } else if (kData.delta && kData.delta > 0) {
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma" data-action="open-user">업보 +${kData.delta}${kData.reason ? ` · ${escapeHtml(kData.reason)}` : ''}</div>`);
+        }
+
+        if (vData.triggered) {
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">선행 발동${vData.reason ? ` · ${escapeHtml(vData.reason)}` : ''}</div>`);
+        } else if (vData.value >= 85) {
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">선행 임박 ${vData.value}</div>`);
+        } else if (vData.delta && vData.delta > 0) {
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue" data-action="open-user">선행 +${vData.delta}${vData.reason ? ` · ${escapeHtml(vData.reason)}` : ''}</div>`);
+        }
+
+        const missingChip = (s.showRecoverBtn && missingLatest)
+            ? `<div role="button" tabindex="0" class="msb-chip msb-missing" data-action="recover-status" title="최근 응답에 상태 블록이 누락되었습니다. 클릭하여 직전 상태를 복구합니다.">복구</div>`
+            : '';
+
+        const tabsHtml = [
+            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'user' ? 'msb-selected' : ''}" data-action="tab" data-tab="user">유저</div>`,
+            ...latest.chars.map((c, idx) =>
+                `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === `char:${idx}` ? 'msb-selected' : ''}" data-action="tab" data-tab="char:${idx}">${escapeHtml(c.name)}</div>`
+            ),
+            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">기록</div>`,
+        ].join('');
+
+        let drawerBodyHtml = '';
+        if (state.isOpen) {
+            if (state.activeTab === 'user') {
+                drawerBodyHtml = renderUserTab(latest, archivedChars, karmaLogs, virtueLogs);
+            } else if (state.activeTab === 'log') {
+                drawerBodyHtml = renderLogTab(entries);
+            } else if (state.activeTab.startsWith('char:')) {
+                const idx = Number(state.activeTab.split(':')[1]);
+                const c = latest.chars[idx];
+                const prevChar = prev?.chars?.find((pc) => pc.name === c?.name) || null;
+                drawerBodyHtml = c ? renderCharTab(c, prevChar, idx) : '';
+            }
+        }
+
+        bar.innerHTML = `
+            <div class="msb-drawer">
+                <div class="msb-ribbon"></div>
+                <div class="msb-drawer-head">
+                    <span class="msb-drawer-brand" title="스테이터스 레터">💌</span>
+                    <div class="msb-tabs">${tabsHtml}</div>
+                    <div role="button" tabindex="0" class="msb-close-btn" data-action="close" title="닫기 (Alt+S)">✕</div>
+                </div>
+                <div class="msb-drawer-body">${drawerBodyHtml}</div>
+            </div>
+            <div class="msb-line" data-action="toggle-drawer">
+                <span class="msb-emblem">💌</span>
+                ${envText ? `<span class="msb-env" title="${escapeHtml(envText)}">${escapeHtml(envText)}</span><span class="msb-sep">·</span>` : ''}
+                <div class="msb-center">${centerHtml}</div>
+                <div class="msb-right">
+                    ${missingChip}
+                    ${moralChips.join('')}
+                    <span class="msb-count">${latest.chars.length}명</span>
+                    <span class="msb-caret">${state.isOpen ? '▾' : '▴'}</span>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderUserTab(latest, archivedChars, karmaLogs, virtueLogs) {
+        const k = latest.karma;
+        const v = latest.virtue;
+        const kStage = getKarmaStage(k.value, k.triggered);
+        const vStage = getVirtueStage(v.value, v.triggered);
+
+        const renderLogList = (logs, cls) => {
+            if (!logs.length) return '<div class="msb-empty-sub">아직 기록된 사유가 없습니다.</div>';
+            return `<ul class="msb-moral-history">${logs
+                .map((l) => `<li><span class="${cls}">${l.triggered ? '발동' : `+${l.delta}`}</span>${escapeHtml(l.reason || '-')}</li>`)
+                .join('')}</ul>`;
+        };
+
+        const activeCharsHtml = latest.chars.length
+            ? latest.chars
+                .map((c, idx) => {
+                    const rel = getRelationStage(c.affinity);
+                    const kao = getKaomoji(c.name, c.emotion);
+                    return `
+                        <div role="button" tabindex="0" class="msb-char-row" data-action="tab" data-tab="char:${idx}">
+                            <div class="msb-char-row-left">
+                                <strong>${escapeHtml(c.name)}</strong>
+                                ${c.emotion ? `<span class="msb-row-emo">${escapeHtml(c.emotion)}</span>` : ''}
+                                <span class="msb-row-kao">${escapeHtml(kao)}</span>
+                            </div>
+                            <div class="msb-char-row-right">
+                                <span class="msb-rel ${rel.cls}">${rel.label}</span>
+                                <span class="msb-mini-heart">♥ ${c.affinity}</span>
+                                <span class="msb-mini-hp">✚ ${c.hp}</span>
+                            </div>
+                        </div>
+                    `;
+                })
+                .join('')
+            : '<div class="msb-empty-card">현재 장면에 기록된 인물이 없습니다. 다음 본편 응답부터 등장인물이 자동으로 표시됩니다.</div>';
+
+        const archiveHtml = archivedChars.length
+            ? `
+                <div class="msb-section">
+                    <div class="msb-section-title"><span>장면 밖 인물</span><span class="msb-section-pill">${archivedChars.length}</span></div>
+                    <div class="msb-archive-list">
+                        ${archivedChars
+                            .map((c) => {
+                                const open = !!state.expandedArchive[c.name];
+                                const rel = getRelationStage(c.affinity);
+                                return `
+                                    <div class="msb-archive-item ${open ? 'msb-expanded' : ''}">
+                                        <div role="button" tabindex="0" class="msb-archive-head" data-action="toggle-archive" data-name="${escapeHtml(c.name)}">
+                                            <span class="msb-archive-name">
+                                                <strong>${escapeHtml(c.name)}</strong>
+                                                ${c.lastLocation ? `<span class="msb-muted">${escapeHtml(c.lastLocation)}</span>` : ''}
+                                            </span>
+                                            <span class="msb-archive-stats"><span class="msb-rel ${rel.cls}">${rel.label}</span> ♥ ${c.affinity} · ✚ ${c.hp}</span>
+                                        </div>
+                                        ${open ? `
+                                            <div class="msb-archive-body">
+                                                ${c.thought ? `<div class="msb-archive-thought">“${escapeHtml(c.thought)}”</div>` : ''}
+                                                <div class="msb-archive-meta">감정: ${escapeHtml(c.emotion || '-')} · 복장: ${escapeHtml(c.outfit || '-')}</div>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                `;
+                            })
+                            .join('')}
+                    </div>
+                </div>
+            `
+            : '';
+
+        return `
+            <div class="msb-moral-grid">
+                <div class="msb-moral-card msb-karma-card ${kStage.cls}">
+                    <div class="msb-moral-top">
+                        <span class="msb-moral-dot"></span>
+                        <span class="msb-moral-title">업보</span>
+                        <span class="msb-moral-stage">${kStage.label}</span>
+                        <span class="msb-moral-val">${k.value}<small>/100</small></span>
+                    </div>
+                    <div class="msb-gauge"><i style="width:${k.value}%"></i></div>
+                    ${k.triggered ? `<div class="msb-trigger-note">보복 사건 발동${k.reason ? ` — ${escapeHtml(k.reason)}` : ''}</div>` : ''}
+                    ${k.delta && k.delta > 0 ? `<div class="msb-latest-reason">+${k.delta} · ${escapeHtml(k.reason || '변동')}</div>` : ''}
+                    ${renderLogList(karmaLogs, 'msb-karma-tag')}
+                </div>
+                <div class="msb-moral-card msb-virtue-card ${vStage.cls}">
+                    <div class="msb-moral-top">
+                        <span class="msb-moral-dot"></span>
+                        <span class="msb-moral-title">선행</span>
+                        <span class="msb-moral-stage">${vStage.label}</span>
+                        <span class="msb-moral-val">${v.value}<small>/100</small></span>
+                    </div>
+                    <div class="msb-gauge"><i style="width:${v.value}%"></i></div>
+                    ${v.triggered ? `<div class="msb-trigger-note">보답 사건 발동${v.reason ? ` — ${escapeHtml(v.reason)}` : ''}</div>` : ''}
+                    ${v.delta && v.delta > 0 ? `<div class="msb-latest-reason">+${v.delta} · ${escapeHtml(v.reason || '변동')}</div>` : ''}
+                    ${renderLogList(virtueLogs, 'msb-virtue-tag')}
+                </div>
+            </div>
+
+            <div class="msb-section">
+                <div class="msb-section-title"><span>현재 장면 인물</span><span class="msb-section-pill">${latest.chars.length}</span></div>
+                <div class="msb-char-list">${activeCharsHtml}</div>
+            </div>
+
+            ${archiveHtml}
+        `;
+    }
+
+    function renderCharTab(c, prevChar, idx) {
+        const rel = getRelationStage(c.affinity);
+        const kao = getKaomoji(c.name, c.emotion);
+
+        if (state.editMode) {
+            return `
+                <form class="msb-edit-form" data-action="save-edit" data-char-idx="${idx}">
+                    <div class="msb-edit-head">
+                        <strong>${escapeHtml(c.name)} 상태 보정</strong>
+                        <div class="msb-edit-actions">
+                            <button type="submit" class="msb-btn-primary">저장</button>
+                            <div role="button" tabindex="0" class="msb-btn-ghost" data-action="cancel-edit">취소</div>
+                        </div>
+                    </div>
+                    <div class="msb-edit-grid">
+                        <label>감정<input name="emotion" value="${escapeHtml(c.emotion)}" /></label>
+                        <label>호감도 (0~100)<input name="affinity" type="number" min="0" max="100" value="${c.affinity}" /></label>
+                        <label>HP (0~100)<input name="hp" type="number" min="0" max="100" value="${c.hp}" /></label>
+                        <label>속마음<input name="thought" value="${escapeHtml(c.thought)}" /></label>
+                        <label>외형<input name="appearance" value="${escapeHtml(c.appearance)}" /></label>
+                        <label>복장<input name="outfit" value="${escapeHtml(c.outfit)}" /></label>
+                        <label>자세<input name="pose" value="${escapeHtml(c.pose)}" /></label>
+                        <label>능력치<input name="stats" value="${escapeHtml(c.stats)}" /></label>
+                        <label class="msb-span-2">소지품<input name="items" value="${escapeHtml(c.items)}" /></label>
+                    </div>
+                </form>
+            `;
+        }
+
+        return `
+            <div class="msb-char-header">
+                <div class="msb-char-title-group">
+                    <strong class="msb-char-name">${escapeHtml(c.name)}</strong>
+                    ${c.emotion ? `<span class="msb-char-emo">${renderDiffText(c.emotion, prevChar?.emotion)}</span>` : ''}
+                    <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(c.name)}" data-emo="${escapeHtml(c.emotion)}" title="클릭하여 다른 표정 보기">${escapeHtml(kao)}</div>
+                </div>
+                <div class="msb-char-head-right">
+                    <span class="msb-rel ${rel.cls}">${rel.label}</span>
+                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="start-edit">보정</div>
+                </div>
+            </div>
+
+            <div class="msb-bars-row">
+                <div class="msb-bar-item">
+                    <div class="msb-bar-label"><span>호감도</span><strong class="msb-mini-heart">♥ ${c.affinity}</strong></div>
+                    <div class="msb-gauge msb-heart-bar"><i style="width:${c.affinity}%"></i></div>
+                </div>
+                <div class="msb-bar-item">
+                    <div class="msb-bar-label"><span>HP</span><strong class="msb-mini-hp">✚ ${c.hp}</strong></div>
+                    <div class="msb-gauge msb-hp-bar"><i style="width:${c.hp}%"></i></div>
+                </div>
+            </div>
+
+            ${c.thought ? `<div class="msb-thought-box"><span class="msb-quote-mark">“</span><span class="msb-thought-text">${renderDiffText(c.thought, prevChar?.thought)}</span></div>` : ''}
+
+            <div class="msb-detail-card">
+                <div class="msb-detail-row"><span class="msb-dk">외형</span><span class="msb-dv">${renderDiffText(c.appearance, prevChar?.appearance)}</span></div>
+                <div class="msb-detail-row"><span class="msb-dk">복장</span><span class="msb-dv">${renderDiffText(c.outfit, prevChar?.outfit)}</span></div>
+                <div class="msb-detail-row"><span class="msb-dk">자세</span><span class="msb-dv">${renderDiffText(c.pose, prevChar?.pose)}</span></div>
+                <div class="msb-detail-row"><span class="msb-dk">능력치</span><span class="msb-dv">${renderStats(c.stats)}</span></div>
+                <div class="msb-detail-row"><span class="msb-dk">소지품</span><span class="msb-dv">${renderDiffText(c.items, prevChar?.items)}</span></div>
+            </div>
+        `;
+    }
+
+    function renderLogTab(entries) {
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = entries.slice().reverse().filter((e) => {
+            if (!q) return true;
+            const hay = `${e.time} ${e.location} ${e.weather} ${e.summary} ${e.karma.reason} ${e.virtue.reason}`.toLowerCase();
+            return hay.includes(q);
+        });
+
+        let lastSceneKey = '';
+        const listHtml = filtered.length
+            ? filtered
+                .map((e) => {
+                    const sceneKey = `${e.location || ''}`;
+                    let divider = '';
+                    if (sceneKey && sceneKey !== lastSceneKey) {
+                        lastSceneKey = sceneKey;
+                        const label = [e.location, e.weather].filter(Boolean).join(' · ');
+                        divider = `<div class="msb-scene-div"><span>${escapeHtml(label)}</span></div>`;
+                    }
+
+                    const chips = [];
+                    if (e.karma.triggered) {
+                        chips.push(`<span class="msb-log-chip msb-karma-chip">업보 발동${e.karma.reason ? ` · ${escapeHtml(e.karma.reason)}` : ''}</span>`);
+                    } else if (e.karma.delta && e.karma.delta > 0) {
+                        chips.push(`<span class="msb-log-chip msb-karma-chip">업보 +${e.karma.delta}${e.karma.reason ? ` · ${escapeHtml(e.karma.reason)}` : ''}</span>`);
+                    }
+                    if (e.virtue.triggered) {
+                        chips.push(`<span class="msb-log-chip msb-virtue-chip">선행 발동${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
+                    } else if (e.virtue.delta && e.virtue.delta > 0) {
+                        chips.push(`<span class="msb-log-chip msb-virtue-chip">선행 +${e.virtue.delta}${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
+                    }
+
+                    const metaText = [e.time, e.location].filter(Boolean).join(' · ');
+
+                    return `
+                        ${divider}
+                        <div class="msb-log-item">
+                            ${(metaText || chips.length) ? `
+                                <div class="msb-log-meta">
+                                    <span>${escapeHtml(metaText)}</span>
+                                    ${chips.length ? `<span class="msb-log-chips">${chips.join('')}</span>` : ''}
+                                </div>
+                            ` : ''}
+                            <div class="msb-log-summary">${escapeHtml(e.summary || '-')}</div>
+                        </div>
+                    `;
+                })
+                .join('')
+            : '<div class="msb-empty-card">표시할 기록이 없습니다.</div>';
+
+        return `
+            <div class="msb-log-search-wrap">
+                <input type="text" class="msb-log-search" data-action="search-log" placeholder="요약, 장소, 업보·선행 사유 검색..." value="${escapeHtml(state.searchQuery)}" />
+            </div>
+            <div class="msb-log-list">${listHtml}</div>
+        `;
+    }
+
+    async function saveCharacterEdit(form) {
+        const ctx = getCtx();
+        const history = collectHistory();
+        if (!ctx || !history.latest) return;
+
+        const charIdx = Number(form.dataset.charIdx);
+        const updated = JSON.parse(JSON.stringify(history.latest));
+        const target = updated.chars[charIdx];
+        if (!target) return;
+
+        const fd = new FormData(form);
+        target.emotion = String(fd.get('emotion') || '').trim();
+        target.affinity = Math.max(0, Math.min(100, Number(fd.get('affinity')) || 0));
+        target.hp = Math.max(0, Math.min(100, Number(fd.get('hp')) || 0));
+        target.thought = String(fd.get('thought') || '').trim();
+        target.appearance = String(fd.get('appearance') || '').trim();
+        target.outfit = String(fd.get('outfit') || '').trim();
+        target.pose = String(fd.get('pose') || '').trim();
+        target.stats = String(fd.get('stats') || '').trim();
+        target.items = String(fd.get('items') || '').trim();
+
+        const newXml = buildStatusXml(updated);
+        const msg = ctx.chat[history.latest.msgIdx];
+        if (msg && typeof msg.mes === 'string') {
+            msg.mes = msg.mes.replace(/<(?:status|status_block)\b[^>]*>[\s\S]*?(?:<\/(?:status|status_block)>|$)/i, newXml);
+            if (typeof ctx.saveChat === 'function') await ctx.saveChat();
+        }
+        state.editMode = false;
+        renderBar();
+        scheduleHideAllStatuses();
+    }
+
+    async function recoverMissingStatus() {
+        const ctx = getCtx();
+        const history = collectHistory();
+        if (!ctx || !history.latest || history.lastAiIdx < 0) return;
+
+        const msg = ctx.chat[history.lastAiIdx];
+        if (!msg || /<(?:status|status_block)\b/i.test(msg.mes || '')) return;
+
+        msg.mes = `${(msg.mes || '').trimEnd()}\n\n${history.latest.rawBlock}`;
+        if (typeof ctx.saveChat === 'function') await ctx.saveChat();
+        renderBar();
+        scheduleHideAllStatuses();
+    }
+
+    function bindBarEvents(bar) {
+        bar.addEventListener('click', async (e) => {
+            const actionEl = e.target.closest('[data-action]');
+            if (!actionEl) return;
+            const action = actionEl.dataset.action;
+
+            e.stopPropagation();
+
+            if (action === 'toggle-drawer') {
+                state.isOpen = !state.isOpen;
+                state.editMode = false;
+                renderBar();
+            } else if (action === 'close') {
+                state.isOpen = false;
+                state.editMode = false;
+                renderBar();
+            } else if (action === 'toggle-mode') {
+                const s = getSettings();
+                s.barMode = s.barMode === 'thought' ? 'summary' : 'thought';
+                saveSettings();
+                renderBar();
+            } else if (action === 'open-user') {
+                state.isOpen = true;
+                state.activeTab = 'user';
+                state.editMode = false;
+                renderBar();
+            } else if (action === 'tab') {
+                state.activeTab = actionEl.dataset.tab;
+                state.editMode = false;
+                renderBar();
+            } else if (action === 'cycle-kao') {
+                cycleKaomoji(actionEl.dataset.name, actionEl.dataset.emo);
+                renderBar();
+            } else if (action === 'toggle-archive') {
+                const name = actionEl.dataset.name;
+                state.expandedArchive[name] = !state.expandedArchive[name];
+                renderBar();
+            } else if (action === 'start-edit') {
+                state.editMode = true;
+                renderBar();
+            } else if (action === 'cancel-edit') {
+                state.editMode = false;
+                renderBar();
+            } else if (action === 'recover-status') {
+                await recoverMissingStatus();
+            }
+        });
+
+        bar.addEventListener('input', (e) => {
+            if (e.target.matches('[data-action="search-log"]')) {
+                state.searchQuery = e.target.value;
+                const pos = e.target.selectionStart;
+                renderBar();
+                const nextInput = bar.querySelector('[data-action="search-log"]');
+                if (nextInput) {
+                    nextInput.focus();
+                    nextInput.setSelectionRange(pos, pos);
+                }
+            }
+        });
+
+        bar.addEventListener('submit', async (e) => {
+            const form = e.target.closest('[data-action="save-edit"]');
+            if (!form) return;
+            e.preventDefault();
+            e.stopPropagation();
+            await saveCharacterEdit(form);
+        });
+    }
+
+    function mountSettingsPanel() {
+        const container = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
+        if (!container || document.getElementById('msb-settings-root')) return Boolean(document.getElementById('msb-settings-root'));
+
+        const s = getSettings();
+        const root = document.createElement('div');
+        root.id = 'msb-settings-root';
+        root.className = 'inline-drawer';
+        root.innerHTML = `
+            <div class="inline-drawer-toggle inline-drawer-header">
+                <b>💌 스테이터스 레터</b>
+                <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+            </div>
+            <div class="inline-drawer-content msb-settings-body">
+                <label class="checkbox_label msb-master-toggle">
+                    <input id="msb-opt-enabled" type="checkbox" ${s.enabled ? 'checked' : ''} />
+                    <span><b>확장 전체 켜기 (ON / OFF)</b></span>
+                </label>
+                <div id="msb-sub-options" class="msb-sub-options ${s.enabled ? '' : 'msb-disabled'}">
+                    <label class="checkbox_label">
+                        <input id="msb-opt-inject" type="checkbox" ${s.injectPrompt ? 'checked' : ''} />
+                        <span>프롬프트 자동 주입 (ON: 내장 버전 / OFF: 프리셋 분리 사용)</span>
+                    </label>
+                    <label class="checkbox_label">
+                        <input id="msb-opt-hide" type="checkbox" ${s.hideInChat ? 'checked' : ''} />
+                        <span>채팅 본문에서 &lt;status&gt; 자동 숨김</span>
+                    </label>
+                    <label class="checkbox_label">
+                        <input id="msb-opt-recover" type="checkbox" ${s.showRecoverBtn ? 'checked' : ''} />
+                        <span>상태 누락 시 1줄 바에 복구 버튼 표시</span>
+                    </label>
+                    <div class="msb-settings-row">
+                        <label>
+                            <span>주입 위치</span>
+                            <select id="msb-opt-pos" class="text_pole">
+                                <option value="1" ${Number(s.promptPosition) === 1 ? 'selected' : ''}>채팅 내부 (Depth 지정)</option>
+                                <option value="0" ${Number(s.promptPosition) === 0 ? 'selected' : ''}>메인 프롬프트 뒤</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span>Depth (권장 0)</span>
+                            <input id="msb-opt-depth" type="number" min="0" max="20" class="text_pole" value="${Number(s.promptDepth) || 0}" />
+                        </label>
+                    </div>
+                    <label class="msb-prompt-label">
+                        <span>내장 상태 기록 규칙 프롬프트</span>
+                        <textarea id="msb-opt-prompt" class="text_pole" rows="8">${escapeHtml(s.customPrompt)}</textarea>
+                    </label>
+                    <button type="button" id="msb-opt-reset" class="menu_button">프롬프트 기본값 복원</button>
+                </div>
+            </div>
+        `;
+
+        container.appendChild(root);
+
+        root.querySelector('#msb-opt-enabled').addEventListener('change', (e) => {
+            const on = e.target.checked;
+            getSettings().enabled = on;
+            root.querySelector('#msb-sub-options')?.classList.toggle('msb-disabled', !on);
+            saveSettings();
+            applyBodyFlags();
+            syncExtensionPrompt();
+            renderBar();
+            if (on) scheduleHideAllStatuses();
+        });
+
+        root.querySelector('#msb-opt-inject').addEventListener('change', (e) => {
+            getSettings().injectPrompt = e.target.checked;
+            saveSettings();
+            syncExtensionPrompt();
+        });
+
+        root.querySelector('#msb-opt-hide').addEventListener('change', (e) => {
+            getSettings().hideInChat = e.target.checked;
+            saveSettings();
+            applyBodyFlags();
+            if (e.target.checked) scheduleHideAllStatuses();
+        });
+
+        root.querySelector('#msb-opt-recover').addEventListener('change', (e) => {
+            getSettings().showRecoverBtn = e.target.checked;
+            saveSettings();
+            renderBar();
+        });
+
+        root.querySelector('#msb-opt-pos').addEventListener('change', (e) => {
+            getSettings().promptPosition = Number(e.target.value);
+            saveSettings();
+            syncExtensionPrompt();
+        });
+
+        root.querySelector('#msb-opt-depth').addEventListener('input', (e) => {
+            getSettings().promptDepth = Math.max(0, Number(e.target.value) || 0);
+            saveSettings();
+            syncExtensionPrompt();
+        });
+
+        root.querySelector('#msb-opt-prompt').addEventListener('input', (e) => {
+            getSettings().customPrompt = e.target.value;
+            saveSettings();
+            syncExtensionPrompt();
+        });
+
+        root.querySelector('#msb-opt-reset').addEventListener('click', () => {
+            const st = getSettings();
+            st.customPrompt = DEFAULT_PROMPT;
+            st.promptDepth = 0;
+            root.querySelector('#msb-opt-prompt').value = DEFAULT_PROMPT;
+            root.querySelector('#msb-opt-depth').value = '0';
+            saveSettings();
+            syncExtensionPrompt();
+        });
+
+        return true;
+    }
+
+    function bindGlobalEvents(ctx) {
+        const { eventSource, event_types } = ctx;
+        const onUpdate = () => {
+            try {
+                mountSettingsPanel();
+                applyBodyFlags();
+                renderBar();
+                scheduleHideAllStatuses();
+            } catch (err) {
+                console.error('[스테이터스 레터] update error:', err);
+            }
+        };
+
+        if (eventSource && event_types) {
+            [
+                event_types.APP_READY,
+                event_types.CHARACTER_MESSAGE_RENDERED,
+                event_types.USER_MESSAGE_RENDERED,
+                event_types.CHAT_CHANGED,
+                event_types.MESSAGE_EDITED,
+                event_types.MESSAGE_DELETED,
+                event_types.MESSAGE_SWIPED,
+                event_types.MESSAGE_UPDATED,
+                event_types.GENERATION_ENDED,
+            ]
+                .filter(Boolean)
+                .forEach((ev) => eventSource.on(ev, onUpdate));
+
+            if (event_types.STREAM_TOKEN_RECEIVED) {
+                eventSource.on(event_types.STREAM_TOKEN_RECEIVED, scheduleHideAllStatuses);
+            }
+        }
+
+        const chatEl = document.getElementById('chat');
+        if (chatEl) {
+            const obs = new MutationObserver(() => scheduleHideAllStatuses());
+            obs.observe(chatEl, { childList: true, subtree: true });
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!state.isOpen) return;
+            const bar = document.getElementById(BAR_ID);
+            if (!bar) return;
+            const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+            if (!path.includes(bar) && !bar.contains(e.target)) {
+                state.isOpen = false;
+                state.editMode = false;
+                renderBar();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!getSettings().enabled) return;
+            if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                state.isOpen = !state.isOpen;
+                state.editMode = false;
+                renderBar();
+            }
+        });
+    }
+
+    function tryBoot() {
+        const ctx = getCtx();
+        const container = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
+        if (!ctx || !container) return false;
+
+        if (!state.initialized) {
+            state.initialized = true;
+            try { mountSettingsPanel(); } catch (err) { console.error('[스테이터스 레터] settings mount error:', err); }
+            try { applyBodyFlags(); } catch (err) { console.error('[스테이터스 레터] body flag error:', err); }
+            try { syncExtensionPrompt(); } catch (err) { console.error('[스테이터스 레터] prompt sync error:', err); }
+            try { renderBar(); } catch (err) { console.error('[스테이터스 레터] render error:', err); }
+            try { scheduleHideAllStatuses(); } catch (err) { console.error('[스테이터스 레터] hide error:', err); }
+            try { bindGlobalEvents(ctx); } catch (err) { console.error('[스테이터스 레터] events error:', err); }
+        } else {
+            try { mountSettingsPanel(); } catch (_) {}
+        }
+        return true;
+    }
+
+    // 모바일/느린 환경에서도 설정 패널이 뜰 때까지 최대 15초 재시도
+    let bootAttempts = 0;
+    const bootTimer = setInterval(() => {
+        bootAttempts++;
+        if (tryBoot() || bootAttempts >= 60) {
+            clearInterval(bootTimer);
+        }
+    }, 250);
+
+    if (window.jQuery) {
+        window.jQuery(() => tryBoot());
+    } else {
+        window.addEventListener('DOMContentLoaded', () => tryBoot());
+    }
+})();
