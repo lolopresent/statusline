@@ -256,7 +256,7 @@ body.msb-hide-active .msb-hidden-status {
     font-size: 11px;
 }
 
-/* 인물별 세력 낙관 (魏·蜀·吳·漢·群·野) */
+/* 인물별 세력 낙관 (탭: 한자↔한글 전환 / 꾸욱: 설명) */
 .msb-faction-seal {
     display: inline-flex;
     align-items: center;
@@ -272,6 +272,15 @@ body.msb-hide-active .msb-hidden-status {
     flex-shrink: 0;
     border: 1px solid currentColor;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.msb-faction-seal:active {
+    transform: scale(0.9);
 }
 
 #st-minimal-status-bar.msb-theme-letter .msb-faction-seal {
@@ -298,6 +307,70 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar.msb-dark .msb-faction-seal.fac-qun { color: #c096f0; background: rgba(192, 150, 240, 0.16); }
 #st-minimal-status-bar.msb-dark .msb-faction-seal.fac-ya,
 #st-minimal-status-bar.msb-dark .msb-faction-seal.fac-other { color: #bfb09a; background: rgba(191, 176, 154, 0.14); }
+
+/* 세력 낙관 꾸욱 누르기 설명 말풍선 */
+.msb-faction-tip {
+    position: fixed;
+    z-index: 10050;
+    max-width: min(255px, calc(100vw - 24px));
+    padding: 9px 11px;
+    border-radius: var(--msb-radius-sm);
+    background: var(--msb-panel);
+    border: 1px solid var(--msb-border-strong);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    color: var(--msb-text);
+    font-family: var(--msb-font-body);
+    font-size: 11.5px;
+    line-height: 1.45;
+    animation: msbTipIn 0.14s ease-out;
+}
+
+@keyframes msbTipIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.msb-ftip-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.msb-ftip-badge {
+    pointer-events: none;
+}
+
+.msb-ftip-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--msb-text);
+}
+
+.msb-ftip-raw {
+    padding: 0 5px;
+    border-radius: var(--msb-radius-sm);
+    background: var(--msb-card);
+    border: 1px solid var(--msb-border);
+    color: var(--msb-muted);
+    font-size: 10px;
+}
+
+.msb-ftip-desc {
+    color: var(--msb-text);
+    word-break: keep-all;
+}
+
+.msb-ftip-hint {
+    margin-top: 5px;
+    padding-top: 4px;
+    border-top: 1px dashed var(--msb-border);
+    font-size: 10px;
+    color: var(--msb-muted);
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    font-weight: 500;
+}
 
 #st-minimal-status-bar.msb-open {
     z-index: 9999 !important;
@@ -1495,7 +1568,7 @@ body.msb-hide-active .msb-hidden-status {
 }
 
 /* =========================================================
-   확장 목록 설정 화면 리디자인 (#msb-settings-root)
+   확장 목록 설정 화면 (#msb-settings-root)
    ========================================================= */
 #msb-settings-root.msb-settings-drawer {
     margin: 6px 0;
@@ -1596,7 +1669,6 @@ body.msb-hide-active .msb-hidden-status {
     gap: 12px;
 }
 
-/* 마스터 ON/OFF 카드 */
 .msb-set-master {
     display: flex !important;
     align-items: center;
@@ -1652,7 +1724,6 @@ body.msb-hide-active .msb-hidden-status {
     letter-spacing: 0.02em;
 }
 
-/* 테마 선택 카드 2열 */
 .msb-theme-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1746,7 +1817,6 @@ body.msb-hide-active .msb-hidden-status {
     display: inline-block;
 }
 
-/* 분할 버튼 (세그먼트 컨트롤) */
 .msb-seg-group {
     display: grid;
     gap: 4px;
@@ -1786,7 +1856,6 @@ body.msb-hide-active .msb-hidden-status {
     font-weight: 700;
 }
 
-/* 커스텀 토글 스위치 리스트 */
 .msb-set-toggle-list {
     display: flex;
     flex-direction: column;
@@ -1839,7 +1908,6 @@ body.msb-hide-active .msb-hidden-status {
     line-height: 1.35;
 }
 
-/* iOS 스타일 스위치 (실리태번 기본 체크박스 완전 격리) */
 .msb-switch {
     position: relative;
     display: inline-flex;
@@ -1889,7 +1957,6 @@ body.msb-hide-active .msb-hidden-status {
     transform: translateX(15px);
 }
 
-/* 접이식 고급 설정 · 내장 프롬프트 */
 .msb-adv-box {
     border-radius: var(--msb-radius-sm);
     border: 1px dashed var(--msb-border);
