@@ -4,11 +4,11 @@
     const BAR_ID = 'st-minimal-status-bar';
 
     const DEFAULT_PROMPT = `[상태 기록 규칙]
-응답 본문이 끝나면 빈 줄을 두 번 띄운 뒤, 맨 끝에 아래 형식의 상태 블록을 반드시 붙인다.
-- 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게 같은 마크다운을 쓰지 않는다.
+응답 본문이 끝나면 빈 줄을 두 번 띄운 뒤, 맨 끝에 아래 형식의 상태 블록을 반드시 붙인다. 본문에서 생략하지 않는다.
+- 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게·글머리 기호(-) 같은 마크다운을 절대 쓰지 않는다.
 - 모든 항목은 짧게 쓴다. 숫자 항목을 뺀 나머지는 각각 15자 안팎.
 - {{user}}를 '당신', '너'라고 부르지 않고 이름({{user}})으로 쓴다.
-- 장면에 등장한 인물마다 <char> 블록을 하나씩(중요한 순서로 최대 6명) 쓴다. {{user}}는 쓰지 않는다.
+- 현재 장면에 등장하거나 언급되어 함께 있는 인물마다 <char> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 쓰지 않는다.
 - 그룹 채팅에서도 자기 캐릭터만이 아니라 장면에 있는 모든 인물을 적는다. 장면을 떠난 인물은 뺀다.
 - 감정: 지금 감정을 낱말 1~2개로 (예: 설렘, 당황, 경계, 졸림).
 - 속마음: 그 인물이 말하지 않는 진짜 생각, 1인칭 한 문장.
@@ -48,47 +48,48 @@ HP:
     const DEFAULT_SETTINGS = {
         injectPrompt: true,
         hideInChat: true,
-        promptPosition: 1,
-        promptDepth: 1,
+        promptPosition: 1, // 1 = IN_CHAT, 0 = IN_PROMPT
+        promptDepth: 0,    // 대화 맨 끝 주입 (누락 최소화)
         customPrompt: DEFAULT_PROMPT,
-        barMode: 'summary',
+        barMode: 'summary', // 'summary' | 'thought'
     };
 
     const KAOMOJI_DB = [
-        { k: ['설렘', '두근', '심쿵', '호감', '사랑', '애정', '좋아', '반함'], v: ['(♡˙︶˙♡)', '(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '(｡♥‿♥｡)', '(˶˃ ᵕ ˂˶)', '(♡ˊ͈ ꒳ ˋ͈)', '(///∇///)', '( ˶ˆ꒳ˆ˵ )', '(*ﾉωﾉ)', '( ˘ ³˘)♥', '(♡˙³˙)'] },
-        { k: ['기쁨', '행복', '즐거', '신남', '환희', '미소', '웃음', '유쾌'], v: ['(≧▽≦)', '( ˙꒳​˙ )', '(*^▽^*)', '(๑˃̵ᴗ˂̵)و', '(✿◠‿◠)', '(´▽`ʃ♡ƪ)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', '٩(ˊᗜˋ*)و', '(❁´◡`❁)', '(•̀ᴗ•́)و'] },
-        { k: ['온화', '평온', '안도', '편안', '차분', '느긋', '여유', '다정'], v: ['( ˘ ᵕ ˘ )', '(´ー｀)', '( ᴗ ̫ ᴗ )', '( ⁎ᵕᴗᵕ⁎ )', '(˘︶˘).｡.:*♡', '(´-ω-`)', '( ˘ω˘ )', '(ˊᵕˋ)', '( ᵕ́ૢ‧̮ᵕ̀ૢ)‧̊·*', '(´◡`)'] },
-        { k: ['경계', '의심', '불신', '견제', '예민', '긴장', '조심', '살핌'], v: ['(¬_¬ )', '(눈_눈)', '(・_・;)', '( ⚆ _ ⚆ )', '(ー_ー;)', '(-_-メ)', '(・へ・)', '(ಠ_ಠ)', '( ･ั﹏･ั)', '( ･᷄ὢ･᷅ )'] },
-        { k: ['당황', '곤란', '난처', '허둥', '어쩔', '당혹', '쩔쩔'], v: ['(°ロ°;)', '(;° ロ°)', '(・・;)', '(ﾟДﾟ;)', '(;´д｀)', '(⊙_⊙;)', '(°□°;)', '(;・∀・)', '(;;;*_*)', '(°▽°;)'] },
-        { k: ['놀람', '충격', '경악', '깜짝', '헉', '멘붕'], v: ['(⊙_⊙)', '(ﾟoﾟ;;', '(°Д°)', 'Σ(°△°|||)', '(ΩДΩ)', 'Σ(ﾟДﾟ)', '(ﾟдﾟ)！', '((((；ﾟДﾟ))))', '(O_O;)', '( ﾟДﾟ)'] },
-        { k: ['분노', '화남', '격노', '열받', '짜증', '성남', '울컥', '분개'], v: ['(╬ಠ益ಠ)', '( ` ω ´ )', '(ಠ_ಠ)', '(ง •̀_•́)ง', '(╯°□°)╯︵ ┻━┻', '(メ｀ロ´)', '(-"-;)', '(｀Д´*)', '(ノಠ益ಠ)ノ', '(╬ Ò﹏Ó)'] },
-        { k: ['냉정', '무표정', '무심', '냉담', '차가', '건조', '담담', '침착'], v: ['(・_・)', '(ー_ー)', '( -_- )', '(￣ー￣)', '(・-・)', '( ˙-˙ )', '(￣_￣)', '(._. )', '(ㅡ_ㅡ)', '( ﾟ_ﾟ )'] },
-        { k: ['슬픔', '우울', '눈물', '비통', '서러', '울음', '상심', '절망'], v: ['(っ˘̩╭╮˘̩)っ', '(;_;)', '(´；ω；`)', '(T_T)', '(ಥ﹏ಥ)', '(｡•́︿•̀｡)', '(ノД`)・゜・。', '(つ﹏<)･ﾟ｡', '( ; ω ; )', '(இ﹏இ`｡)'] },
-        { k: ['불안', '초조', '걱정', '두려', '공포', '겁', '떨림', '위축'], v: ['(；´д｀)ゞ', '(´･_･`)', '( ;´ - `;)', '((+_+))', '(´·ω·`)', '(;°;ω;°;)', '(⊙﹏⊙)', '(´Д｀;)', '((´д｀))', '(°﹏°;)'] },
-        { k: ['능글', '계략', '음흉', '여유만만', '장난', '놀림', '짖궂', '도발'], v: ['(¬‿¬ )', '(￣ー￣)ﾆﾔﾘ', '( ͡° ͜ʖ ͡°)', '( ‾́ ◡ ‾́ )', '(¯﹃¯)', '(✧ω✧)', '( ･ิω･ิ)', '(￣ω￣;)', '( ՞ਊ ՞)', '(¬_¬)ﾉ'] },
-        { k: ['결의', '비장', '집중', '진지', '각오', '단호', '의지', '투지'], v: ['(ง •̀_•́)ง', '( •̀ ω •́ )✧', '(•̀_•́)', '(๑•̀ㅂ•́)و✧', '( ｰ`дｰ´)ｷﾘｯ', '(｀・ω・´)', '( •̀_•́ )', '(ง •̀_•́)ง✧', '(҂` ﾛ ´)凸', '(•̀o•́)ง'] },
-        { k: ['부끄', '수줍', '민망', '얼굴붉', '쑥스', '창피', '머쓱'], v: ['(*/ω＼*)', '(〃ﾉωﾉ)', '(⁄ ⁄•⁄-⁄•⁄ ⁄)', '(｡ﾉω＼｡)', '(//∇//)', '(〃▽〃)', '(´///ω///`)', '( ⸝⸝•ᴗ•⸝⸝ )', '(*ﾉ∀`*)', '(〃ﾟ3ﾟ〃)'] },
-        { k: ['피곤', '졸림', '지침', '나른', '무기력', '탈진', '허탈', '체념'], v: ['(－_－) zzZ', '(´〜｀*) zzz', '(=_=)', '(´-ωก`)', '( ˘o˘ )', '(:3[▓▓]', '(¦3[▓▓]', '(´Д⊂ヽ', '(-_-;)', '( × _ × )'] },
-        { k: ['호기심', '궁금', '흥미', '관심', '의아', '갸웃', '의문'], v: ['(・_・?)', '(・・?)', '(?_?)', '( ˙꒳​˙ )?', '(・ω・?)', '( ﾟдﾟ)?', '(⊙_☉)?', '(・∀・?)', '(´･ω･`)?', '( ˘•ω•˘ )?'] },
-        { k: ['거만', '비웃', '경멸', '조소', '한심', '오만', '우월'], v: ['(￣^￣)', '( ￣っ￣)', '(￢_￢)', '(￣へ￣)', '( ˘ ³˘)ﾉ', '(¬_¬")', '(￣ー￣)ゞ', '( ‾ʖ̫‾)', '( ´_ゝ`)', '(눈_눈)'] },
-        { k: ['삐짐', '툴툴', '심통', '토라', '투정', '불만', '시무룩'], v: ['(˘･з･˘)', '( `ε´ )', '(・3・)', '(´ε｀ )', '( ｰ̀εｰ́ )', '( ˘•~•˘ )', '(´・ω・`)', '(｡•́ - •̀｡)', '( ･ั₃･ั)', '(=`ｪ´=)'] },
-        { k: ['집착', '얀데레', '광기', '섬뜩', '소름', '서늘', '위험', '살기'], v: ['(◉‿◉)', '(◎_◎;)', '( ◜‿◝ )', '(⊙ᗜ⊙)', '(눈‿눈)', '(✿◡‿◡)', '( ﾟ∀ﾟ)', '(●´ω｀●)', '(◉_◉)', '(✧∀✧)'] },
-        { k: ['아련', '그리움', '애틋', '회상', '쓸쓸', '외로', '허전', '공허'], v: ['(´･_･`)', '( ˘_˘ )', '(´-`).｡oO', '( ._.)', '(´・ω・`)', '( ｡･-･｡ )', '(´；д；`)', '( ᵕ_ᵕ̩̩ )', '( ･-･ )', '(´ー` )'] },
-        { k: ['애교', '어리광', '귀여', '앙탈', '응석', '매달'], v: ['(｡•ㅅ•｡)♡', '(๑>ᴗ<๑)', '(つ≧▽≦)つ', '(っ´ω`c)', '( ˘ ³˘)♥', '(๑•́ ₃ •̀๑)', '(*/ω＼*)', '(≧◡≦)', '(・ω<)', '(✿╹◡╹)'] },
-        { k: ['질투', '시기', '견제', '심술', '째려'], v: ['(눈_눈)', '(￢_￢;)', '( `皿´ )', '( ･᷅ὢ･᷅ )', '(ー_ーメ)', '( •̀_•́ )', '(╬ Ò﹏Ó)', '(￣^￣)ゞ', '(¬_¬ )', '( ` ω ´ )'] },
-        { k: ['죄책', '미안', '사과', '후회', '반성', '자책', '송구'], v: ['m(_ _)m', '(´；ω；`)', '(｡•́︿•̀｡)', '(;´Д｀)', '(._.` )', '(｡ŏ﹏ŏ)', '(´･_･`)', '(人 •͈ᴗ•͈)', '(´；д；`)', '( ˃̣̣̥ω˂̣̣̥ )'] },
-        { k: ['감사', '고마', '감동', '뭉클', '기특', '뿌듯', '자랑'], v: ['(人 •͈ᴗ•͈)', '(´▽`ʃ♡ƪ)', '(๑˃̵ᴗ˂̵)و', '(❁´◡`❁)', '(ﾉ´ヮ`)ﾉ*: ･ﾟ', '(´；ω；`)♡', '(*˘︶˘*).｡.:*♡', '( ⁎ᵕᴗᵕ⁎ )', '(♡´▽`♡)', 'ヽ(>∀<☆)ノ'] },
-        { k: ['고민', '생각', '사색', '숙고', '계산', '갈등', '망설'], v: ['( ˘•ω•˘ )', '(´-ω-`)', '(ー_ー;)', '(・へ・)', '(´・_・`)', '( ˙-˙ )', '(￣~￣;)', '(;´･ω･)', '( ˘-˘ )', '(´･_･`)'] },
+        { k: ['설렘', '두근', '심쿵', '호감', '사랑', '애정', '좋아', '반함', '연심'], v: ['(♡˙︶˙♡)', '(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '(｡♥‿♥｡)', '(˶˃ ᵕ ˂˶)', '(♡ˊ͈ ꒳ ˋ͈)', '(///∇///)', '( ˶ˆ꒳ˆ˵ )', '(*ﾉωﾉ)', '( ˘ ³˘)♥', '(♡˙³˙)'] },
+        { k: ['기쁨', '행복', '즐거', '신남', '환희', '미소', '웃음', '유쾌', '기분좋'], v: ['(≧▽≦)', '( ˙꒳​˙ )', '(*^▽^*)', '(๑˃̵ᴗ˂̵)و', '(✿◠‿◠)', '(´▽`ʃ♡ƪ)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', '٩(ˊᗜˋ*)و', '(❁´◡`❁)', '(•̀ᴗ•́)و'] },
+        { k: ['온화', '평온', '안도', '편안', '차분', '느긋', '여유', '다정', '부드러'], v: ['( ˘ ᵕ ˘ )', '(´ー｀)', '( ᴗ ̫ ᴗ )', '( ⁎ᵕᴗᵕ⁎ )', '(˘︶˘).｡.:*♡', '(´-ω-`)', '( ˘ω˘ )', '(ˊᵕˋ)', '( ᵕ́ૢ‧̮ᵕ̀ૢ)‧̊·*', '(´◡`)'] },
+        { k: ['경계', '의심', '불신', '견제', '예민', '긴장', '조심', '살핌', '경직'], v: ['(¬_¬ )', '(눈_눈)', '(・_・;)', '( ⚆ _ ⚆ )', '(ー_ー;)', '(-_-メ)', '(・へ・)', '(ಠ_ಠ)', '( ･ั﹏･ั)', '( ･᷄ὢ･᷅ )'] },
+        { k: ['당황', '곤란', '난처', '허둥', '어쩔', '당혹', '쩔쩔', '당황스'], v: ['(°ロ°;)', '(;° ロ°)', '(・・;)', '(ﾟДﾟ;)', '(;´д｀)', '(⊙_⊙;)', '(°□°;)', '(;・∀・)', '(;;;*_*)', '(°▽°;)'] },
+        { k: ['놀람', '충격', '경악', '깜짝', '헉', '멘붕', '경이'], v: ['(⊙_⊙)', '(ﾟoﾟ;;', '(°Д°)', 'Σ(°△°|||)', '(ΩДΩ)', 'Σ(ﾟДﾟ)', '(ﾟдﾟ)！', '((((；ﾟДﾟ))))', '(O_O;)', '( ﾟДﾟ)'] },
+        { k: ['분노', '화남', '격노', '열받', '짜증', '성남', '울컥', '분개', '적의'], v: ['(╬ಠ益ಠ)', '( ` ω ´ )', '(ಠ_ಠ)', '(ง •̀_•́)ง', '(╯°□°)╯︵ ┻━┻', '(メ｀ロ´)', '(-"-;)', '(｀Д´*)', '(ノಠ益ಠ)ノ', '(╬ Ò﹏Ó)'] },
+        { k: ['냉정', '무표정', '무심', '냉담', '차가', '건조', '담담', '침착', '냉철'], v: ['(・_・)', '(ー_ー)', '( -_- )', '(￣ー￣)', '(・-・)', '( ˙-˙ )', '(￣_￣)', '(._. )', '(ㅡ_ㅡ)', '( ﾟ_ﾟ )'] },
+        { k: ['슬픔', '우울', '눈물', '비통', '서러', '울음', '상심', '절망', '침울'], v: ['(っ˘̩╭╮˘̩)っ', '(;_;)', '(´；ω；`)', '(T_T)', '(ಥ﹏ಥ)', '(｡•́︿•̀｡)', '(ノД`)・゜・。', '(つ﹏<)･ﾟ｡', '( ; ω ; )', '(இ﹏இ`｡)'] },
+        { k: ['불안', '초조', '걱정', '두려', '공포', '겁', '떨림', '위축', '긴박'], v: ['(；´д｀)ゞ', '(´･_･`)', '( ;´ - `;)', '((+_+))', '(´·ω·`)', '(;°;ω;°;)', '(⊙﹏⊙)', '(´Д｀;)', '((´д｀))', '(°﹏°;)'] },
+        { k: ['능글', '계략', '음흉', '여유만만', '장난', '놀림', '짖궂', '도발', '흥미진진'], v: ['(¬‿¬ )', '(￣ー￣)ﾆﾔﾘ', '( ͡° ͜ʖ ͡°)', '( ‾́ ◡ ‾́ )', '(¯﹃¯)', '(✧ω✧)', '( ･ิω･ิ)', '(￣ω￣;)', '( ՞ਊ ՞)', '(¬_¬)ﾉ'] },
+        { k: ['결의', '비장', '집중', '진지', '각오', '단호', '의지', '투지', '몰입'], v: ['(ง •̀_•́)ง', '( •̀ ω •́ )✧', '(•̀_•́)', '(๑•̀ㅂ•́)و✧', '( ｰ`дｰ´)ｷﾘｯ', '(｀・ω・´)', '( •̀_•́ )', '(ง •̀_•́)ง✧', '(•̀o•́)ง', '( •̀ᴗ•́ )و'] },
+        { k: ['부끄', '수줍', '민망', '얼굴붉', '쑥스', '창피', '머쓱', '어색'], v: ['(*/ω＼*)', '(〃ﾉωﾉ)', '(⁄ ⁄•⁄-⁄•⁄ ⁄)', '(｡ﾉω＼｡)', '(//∇//)', '(〃▽〃)', '(´///ω///`)', '( ⸝⸝•ᴗ•⸝⸝ )', '(*ﾉ∀`*)', '(〃ﾟ3ﾟ〃)'] },
+        { k: ['피곤', '졸림', '지침', '나른', '무기력', '탈진', '허탈', '체념', '피로'], v: ['(－_－) zzZ', '(´〜｀*) zzz', '(=_=)', '(´-ωก`)', '( ˘o˘ )', '(:3[▓▓]', '(¦3[▓▓]', '(´Д⊂ヽ', '(-_-;)', '( × _ × )'] },
+        { k: ['호기심', '궁금', '흥미', '관심', '의아', '갸웃', '의문', '탐구'], v: ['(・_・?)', '(・・?)', '(?_?)', '( ˙꒳​˙ )?', '(・ω・?)', '( ﾟдﾟ)?', '(⊙_☉)?', '(・∀・?)', '(´･ω･`)?', '( ˘•ω•˘ )?'] },
+        { k: ['거만', '비웃', '경멸', '조소', '한심', '오만', '우월', '냉소'], v: ['(￣^￣)', '( ￣っ￣)', '(￢_￢)', '(￣へ￣)', '( ˘ ³˘)ﾉ', '(¬_¬")', '(￣ー￣)ゞ', '( ‾ʖ̫‾)', '( ´_ゝ`)', '(눈_눈)'] },
+        { k: ['삐짐', '툴툴', '심통', '토라', '투정', '불만', '시무룩', '뾰루퉁'], v: ['(˘･з･˘)', '( `ε´ )', '(・3・)', '(´ε｀ )', '( ｰ̀εｰ́ )', '( ˘•~•˘ )', '(´・ω・`)', '(｡•́ - •̀｡)', '( ･ั₃･ั)', '(=`ｪ´=)'] },
+        { k: ['집착', '얀데레', '광기', '섬뜩', '소름', '서늘', '위험', '살기', '압박'], v: ['(◉‿◉)', '(◎_◎;)', '( ◜‿◝ )', '(⊙ᗜ⊙)', '(눈‿눈)', '(✿◡‿◡)', '( ﾟ∀ﾟ)', '(●´ω｀●)', '(◉_◉)', '(✧∀✧)'] },
+        { k: ['아련', '그리움', '애틋', '회상', '쓸쓸', '외로', '허전', '공허', '고독'], v: ['(´･_･`)', '( ˘_˘ )', '(´-`).｡oO', '( ._.)', '(´・ω・`)', '( ｡･-･｡ )', '(´；д；`)', '( ᵕ_ᵕ̩̩ )', '( ･-･ )', '(´ー` )'] },
+        { k: ['애교', '어리광', '귀여', '앙탈', '응석', '매달', '살갑'], v: ['(｡•ㅅ•｡)♡', '(๑>ᴗ<๑)', '(つ≧▽≦)つ', '(っ´ω`c)', '( ˘ ³˘)♥', '(๑•́ ₃ •̀๑)', '(*/ω＼*)', '(≧◡≦)', '(・ω<)', '(✿╹◡╹)'] },
+        { k: ['질투', '시기', '심술', '째려', '독점'], v: ['(눈_눈)', '(￢_￢;)', '( `皿´ )', '( ･᷅ὢ･᷅ )', '(ー_ーメ)', '( •̀_•́ )', '(╬ Ò﹏Ó)', '(￣^￣)ゞ', '(¬_¬ )', '( ` ω ´ )'] },
+        { k: ['죄책', '미안', '사과', '후회', '반성', '자책', '송구', '안타'], v: ['m(_ _)m', '(´；ω；`)', '(｡•́︿•̀｡)', '(;´Д｀)', '(._.` )', '(｡ŏ﹏ŏ)', '(´･_･`)', '(人 •͈ᴗ•͈)', '(´；д；`)', '( ˃̣̣̥ω˂̣̣̥ )'] },
+        { k: ['감사', '고마', '감동', '뭉클', '기특', '뿌듯', '자랑', '존경'], v: ['(人 •͈ᴗ•͈)', '(´▽`ʃ♡ƪ)', '(๑˃̵ᴗ˂̵)و', '(❁´◡`❁)', '(ﾉ´ヮ`)ﾉ*: ･ﾟ', '(´；ω；`)♡', '(*˘︶˘*).｡.:*♡', '( ⁎ᵕᴗᵕ⁎ )', '(♡´▽`♡)', 'ヽ(>∀<☆)ノ'] },
+        { k: ['고민', '생각', '사색', '숙고', '계산', '갈등', '망설', '관찰', '분석'], v: ['( ˘•ω•˘ )', '(´-ω-`)', '(ー_ー;)', '(・へ・)', '(´・_・`)', '( ˙-˙ )', '(￣~￣;)', '(;´･ω･)', '( ˘-˘ )', '(´･_･`)'] },
         { k: ['어이', '황당', '허무', '헛웃', '기막', '실소', '멍'], v: ['(・_・;)', '(￣▽￣;)', '( ˙-˙ )', '¯\\_(ツ)_/¯', '(ﾟ∀ﾟ;)', '(;´∀｀)', '(￣∀￣;)', '( ﾟ,_ゝﾟ)', '(・∀・;)', '(´-∀-`；)'] },
-        { k: ['고통', '아픔', '부상', '괴로', '신음', '기절', '위독'], v: ['(>﹏<)', '(×_×;)', '(ノ_<。)', '(;´д｀)', '(つД`)', '(X_X)', '(+_+)', '(｡•́︿•̀｡)', '(´Д｀;)', '(＠_＠;)'] },
-        { k: ['취함', '알딸', '몽롱', '어지', '헤롱', '혼란'], v: ['(@_@)', '(＠_＠;)', '(~_~;)', '(〃´o｀)=3', '( ˘▽˘)っ♨', '(´∀｀*)', '( ˊ̱˂˃ˋ̱ )', '(๑¯ω¯๑)', '(´-ω-｀)', '(°∀° )'] },
-        { k: ['자신', '당당', '승리', '기세', '통쾌', '만족'], v: ['( •̀ ω •́ )✧', '(￣^￣)ゞ', '(๑•̀ㅂ•́)و✧', '( ｰ`дｰ´)', 'ヽ(•̀ω•́ )ゝ', '(✧ω✧)', '( • ̀ω•́ )✧', '(•̀ᴗ•́)و', '(￣▽￣)V', '(≧∇≦)b'] },
+        { k: ['고통', '아픔', '부상', '괴로', '신음', '기절', '위독', '고뇌'], v: ['(>﹏<)', '(×_×;)', '(ノ_<。)', '(;´д｀)', '(つД`)', '(X_X)', '(+_+)', '(｡•́︿•̀｡)', '(´Д｀;)', '(＠_＠;)'] },
+        { k: ['취함', '알딸', '몽롱', '어지', '헤롱', '혼란', '어리둥절'], v: ['(@_@)', '(＠_＠;)', '(~_~;)', '(〃´o｀)=3', '( ˘▽˘)っ♨', '(´∀｀*)', '( ˊ̱˂˃ˋ̱ )', '(๑¯ω¯๑)', '(´-ω-｀)', '(°∀° )'] },
+        { k: ['자신', '당당', '승리', '기세', '통쾌', '만족', '확신'], v: ['( •̀ ω •́ )✧', '(￣^￣)ゞ', '(๑•̀ㅂ•́)و✧', '( ｰ`дｰ´)', 'ヽ(•̀ω•́ )ゝ', '(✧ω✧)', '( • ̀ω•́ )✧', '(•̀ᴗ•́)و', '(￣▽￣)V', '(≧∇≦)b'] },
         { k: ['배고', '식욕', '먹방', '맛있', '군침'], v: ['(๑´ڡ`๑)', '(´～｀)', '(¯﹃¯)', '( ˘▽˘)っ', '(っ˘ڡ˘ς)', '(๑´ㅂ`๑)', '(๑˃̵ᴗ˂̵)', 'ψ(｀∇´)ψ', '( ´∀`)', '(๑•̀ㅂ•́)و'] },
-        { k: ['숨김', '훔쳐', '몰래', '은밀', '조용', '비밀'], v: ['|ω・)', '|дﾟ)', '壁|ω･`)', '(・ω|', '|･ω･`)', '( ˙꒳​˙ )', '(/ω＼)', '(¬_¬ )', '( ･×･ )', '( ˘ ³˘)'] },
-        { k: ['도망', '회피', '급함', '바쁨', '분주'], v: ['ε=ε=┏( >_<)┛', '三( o･ω･)o', '(((┏(;￣▽￣)┛', 'ε=ε=(っ*´□`)っ', '┗(｀ー´)┓', 'ヽ(￣д￣;)ノ', 'ε=(/*~▽)/', '(((((;°Д°)'] },
+        { k: ['숨김', '훔쳐', '몰래', '은밀', '조용', '비밀', '눈치'], v: ['|ω・)', '|дﾟ)', '壁|ω･`)', '(・ω|', '|･ω･`)', '( ˙꒳​˙ )', '(/ω＼)', '(¬_¬ )', '( ･×･ )', '( ˘ ³˘)'] },
+        { k: ['도망', '회피', '급함', '바쁨', '분주', '초조'], v: ['ε=ε=┏( >_<)┛', '三( o･ω･)o', '(((┏(;￣▽￣)┛', 'ε=ε=(っ*´□`)っ', '┗(｀ー´)┓', 'ヽ(￣д￣;)ノ', 'ε=(/*~▽)/', '(((((;°Д°)'] },
         { k: ['고양이', '냥', '동물', '순함', '폭신'], v: ['(=^･ω･^=)', '(=´ω`=)', '(=①ω①=)', '(=｀ω´=)', '(^・ω・^ )', '(=^･^=)', '(=^･ｪ･^=)', 'ฅ^•ﻌ•^ฅ', '(ﾐⓛᆽⓛﾐ)', '(=ＴェＴ=)'] },
     ];
     const DEFAULT_KAOMOJIS = ['(・_・)', '( ˙-˙ )', '(´ー｀)', '( ˘ ᵕ ˘ )', '(・_・;)'];
+    const EMPTY_PLACEHOLDERS = new Set(['', '-', '—', '–', '없음', '미정', 'n/a', 'none', 'null', '불명', '모름']);
 
     const state = {
         isOpen: false,
@@ -130,7 +131,7 @@ HP:
         const inChat = ctx.extension_prompt_types?.IN_CHAT ?? 1;
         const sysRole = ctx.extension_prompt_roles?.SYSTEM ?? 0;
         const pos = Number(s.promptPosition) === 0 ? inPrompt : inChat;
-        const depth = Math.max(0, Number(s.promptDepth) || 1);
+        const depth = Math.max(0, Number(s.promptDepth) || 0);
         const text = s.injectPrompt ? (s.customPrompt || DEFAULT_PROMPT) : '';
         try {
             ctx.setExtensionPrompt(PROMPT_KEY, text, pos, depth, false, sysRole);
@@ -149,9 +150,47 @@ HP:
             .replace(/'/g, '&#39;');
     }
 
-    // 줄바꿈을 넘기지 않고 같은 줄의 값만 추출 (빈 항목 밀림 방지)
-    function extractField(block, key) {
-        const regex = new RegExp(`^[ \\t]*${key}[ \\t]*[:：][ \\t]*(.*)$`, 'm');
+    // 실리태번 테마의 글자/배경 명도로 라이트·다크 자동 판별
+    function detectLightTheme() {
+        try {
+            const parseRgb = (colorStr) => {
+                const m = String(colorStr || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+                if (!m) return null;
+                return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+            };
+            const textColor = parseRgb(getComputedStyle(document.body).color);
+            if (textColor) {
+                const textLum = 0.299 * textColor.r + 0.587 * textColor.g + 0.114 * textColor.b;
+                return textLum < 135; // 글자가 어두우면 라이트 테마
+            }
+        } catch (_) {}
+        return false;
+    }
+
+    function isPlaceholder(val) {
+        return EMPTY_PLACEHOLDERS.has(String(val || '').trim().toLowerCase());
+    }
+
+    // 마크다운 기호(-, *, **, `, >)를 벗겨내 파싱 안정성 확보
+    function normalizeStatusLines(text) {
+        return String(text || '')
+            .split(/\r?\n/)
+            .map((line) =>
+                line
+                    .replace(/^\s*(?:[-*•·>]+|\d+[.)])\s+/, '')
+                    .replace(/\*\*/g, '')
+                    .replace(/__/g, '')
+                    .replace(/`/g, '')
+                    .trimEnd()
+            )
+            .join('\n');
+    }
+
+    // 줄바꿈을 넘기지 않고 같은 줄 값만 추출 + 별칭 키 지원
+    function extractFieldAny(block, keys) {
+        const keyList = Array.isArray(keys) ? keys : [keys];
+        const keyPattern = keyList.join('|');
+        const regex = new RegExp(`^[ \\t]*(?:${keyPattern})[ \\t]*[:：][ \\t]*(.*)$`, 'mi');
         const m = block.match(regex);
         return m ? m[1].trim() : '';
     }
@@ -190,42 +229,76 @@ HP:
         return { value, delta, reason, triggered, raw: text };
     }
 
+    function parseCharChunk(rawChunk) {
+        const chunk = normalizeStatusLines(rawChunk);
+        const name = extractFieldAny(chunk, ['이름', '인물', '캐릭터', 'Name']);
+        if (!name || isPlaceholder(name)) return null;
+        return {
+            name,
+            emotion: extractFieldAny(chunk, ['감정', '기분', '심리']),
+            appearance: extractFieldAny(chunk, ['외형', '외모', '인상']),
+            outfit: extractFieldAny(chunk, ['복장', '의상', '옷차림', '착장']),
+            pose: extractFieldAny(chunk, ['자세', '행동', '동작', '태도']),
+            affinity: Math.max(0, Math.min(100, parseNumber(extractFieldAny(chunk, ['호감도', '호감', '친밀도']), 0))),
+            thought: extractFieldAny(chunk, ['속마음', '내면', '생각', '속생각']),
+            hp: Math.max(0, Math.min(100, parseNumber(extractFieldAny(chunk, ['HP', '체력', '생명력']), 100))),
+            stats: extractFieldAny(chunk, ['능력치', '스탯', '특성']),
+            items: extractFieldAny(chunk, ['소지품', '아이템', '물건']),
+        };
+    }
+
     function parseStatusBlock(rawText) {
         if (!rawText) return null;
-        const match = rawText.match(/<status>([\s\S]*?)<\/status>/i);
+        // 닫는 태그가 잘렸더라도 메시지 끝까지 최대한 복구 파싱
+        const match = rawText.match(/<(?:status|status_block)\b[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/i);
         if (!match) return null;
-        const body = match[1];
 
+        const body = match[1];
         const chars = [];
-        const charRegex = /<char>([\s\S]*?)<\/char>/gi;
+
+        // 1) <char>, <character>, <npc> 태그 기반 파싱 (닫힘 누락도 허용)
+        const charTagRegex = /<(?:char|character|npc)\b[^>]*>([\s\S]*?)(?:<\/(?:char|character|npc)>|(?=<(?:char|character|npc)\b)|(?=\n\s*(?:업보|선행|요약)\s*[:：])|$)/gi;
         let cm;
-        while ((cm = charRegex.exec(body)) !== null) {
-            const cBody = cm[1];
-            const name = extractField(cBody, '이름');
-            if (!name) continue;
-            chars.push({
-                name,
-                emotion: extractField(cBody, '감정'),
-                appearance: extractField(cBody, '외형'),
-                outfit: extractField(cBody, '복장'),
-                pose: extractField(cBody, '자세'),
-                affinity: Math.max(0, Math.min(100, parseNumber(extractField(cBody, '호감도'), 0))),
-                thought: extractField(cBody, '속마음'),
-                hp: Math.max(0, Math.min(100, parseNumber(extractField(cBody, 'HP'), 100))),
-                stats: extractField(cBody, '능력치'),
-                items: extractField(cBody, '소지품'),
-            });
+        while ((cm = charTagRegex.exec(body)) !== null) {
+            const parsedChar = parseCharChunk(cm[1]);
+            if (parsedChar) chars.push(parsedChar);
         }
 
-        const outside = body.replace(/<char>[\s\S]*?<\/char>/gi, '');
+        // 2) AI가 <char> 태그를 빼먹고 '이름:'부터 바로 나열한 경우 자동 복구 파싱
+        let outside = body.replace(charTagRegex, '');
+        if (chars.length === 0) {
+            const normBody = normalizeStatusLines(body);
+            const firstCharMatch = normBody.match(/^[ \t]*(?:이름|인물|캐릭터|Name)[ \t]*[:：]/mi);
+            if (firstCharMatch) {
+                const startIdx = firstCharMatch.index;
+                const afterStart = normBody.slice(startIdx);
+                const endMatch = afterStart.match(/^[ \t]*(?:업보|선행|요약)[ \t]*[:：]/mi);
+                const charsRegion = endMatch ? afterStart.slice(0, endMatch.index) : afterStart;
+                const tailRegion = endMatch ? afterStart.slice(endMatch.index) : '';
+                outside = normBody.slice(0, startIdx) + '\n' + tailRegion;
+
+                const chunks = charsRegion.split(/(?=^[ \t]*(?:이름|인물|캐릭터|Name)[ \t]*[:：])/gmi);
+                for (const chunk of chunks) {
+                    const parsedChar = parseCharChunk(chunk);
+                    if (parsedChar) chars.push(parsedChar);
+                }
+            }
+        }
+
+        const normOutside = normalizeStatusLines(outside);
+        const time = extractFieldAny(normOutside, ['시간', '시각', '날짜']);
+        const location = extractFieldAny(normOutside, ['장소', '위치', '공간']);
+        const weather = extractFieldAny(normOutside, ['날씨', '기후', '분위기']);
+        const summary = extractFieldAny(normOutside, ['요약', '흐름', '정리']);
+
         return {
-            time: extractField(outside, '시간'),
-            location: extractField(outside, '장소'),
-            weather: extractField(outside, '날씨'),
+            time: isPlaceholder(time) ? '' : time,
+            location: isPlaceholder(location) ? '' : location,
+            weather: isPlaceholder(weather) ? '' : weather,
             chars,
-            karma: parseMoralField(extractField(outside, '업보')),
-            virtue: parseMoralField(extractField(outside, '선행')),
-            summary: extractField(outside, '요약'),
+            karma: parseMoralField(extractFieldAny(normOutside, ['업보', '악행'])),
+            virtue: parseMoralField(extractFieldAny(normOutside, ['선행', '덕행'])),
+            summary: isPlaceholder(summary) ? '' : summary,
             rawBlock: match[0],
         };
     }
@@ -400,6 +473,18 @@ HP:
         state.kaomojiIndexMap[charName] = (curr + 1) % pool.length;
     }
 
+    function getSealTone(name) {
+        let h = 0;
+        const s = String(name || '');
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return `seal-${h % 6}`;
+    }
+
+    function getInitial(name) {
+        const s = String(name || '').trim();
+        return s ? s.charAt(0) : '·';
+    }
+
     function getRelationStage(aff) {
         if (aff < 20) return { label: '적대', cls: 'rel-hostile' };
         if (aff < 40) return { label: '경계', cls: 'rel-wary' };
@@ -481,6 +566,7 @@ HP:
             .join('')}</div>`;
     }
 
+    // 본문에서 <status> 자동 숨김 (태그·이스케이프·코드블록·텍스트 폴백 전부 대응)
     function hideStatusInMessageElement(mesEl) {
         const s = getSettings();
         if (!s.hideInChat || !mesEl) return;
@@ -490,28 +576,31 @@ HP:
         const mesId = Number(mesIdAttr);
         const ctx = getCtx();
         const raw = ctx?.chat?.[mesId]?.mes || '';
-        if (!/<status\b/i.test(raw)) return;
+        if (!/<(?:status|status_block)\b/i.test(raw)) return;
 
         const mesText = mesEl.querySelector('.mes_text');
         if (!mesText) return;
 
-        mesText.querySelectorAll('status, custom-status').forEach((node) => {
+        mesText.querySelectorAll('status, custom-status, status_block, custom-status_block').forEach((node) => {
             node.classList.add('msb-hidden-status');
         });
 
+        mesText.querySelectorAll('pre').forEach((pre) => {
+            if (/<status\b/i.test(pre.textContent || '')) {
+                pre.classList.add('msb-hidden-status');
+            }
+        });
+
         let html = mesText.innerHTML;
-        if (/&lt;status\b/i.test(html)) {
+        if (/&lt;(?:status|status_block)\b/i.test(html)) {
             const cleaned = html
-                .replace(/(?:<p[^>]*>\s*)?&lt;status\b[\s\S]*?(?:&lt;\/status&gt;|$)(?:\s*<\/p>)?/gi, '')
+                .replace(/(?:<p[^>]*>\s*)?&lt;(?:status|status_block)\b[\s\S]*?(?:&lt;\/(?:status|status_block)&gt;|$)(?:\s*<\/p>)?/gi, '')
                 .replace(/(?:<br\s*\/?>|\s|<p>\s*<\/p>)+$/gi, '');
             if (cleaned !== html) {
                 mesText.innerHTML = cleaned;
                 return;
             }
         }
-
-        const statusInnerMatch = raw.match(/<status\b[^>]*>([\s\S]*?)(?:<\/status>|$)/i);
-        if (!statusInnerMatch) return;
 
         const textContent = mesText.textContent || '';
         const looksLikeStatus = /시간\s*[:：]/.test(textContent) && (
@@ -528,7 +617,7 @@ HP:
             const child = children[i];
             if (child.classList.contains('msb-hidden-status')) continue;
             const t = (child.textContent || '').trim();
-            if (/^시간\s*[:：]/.test(t)) {
+            if (/^(?:[-*•·>]\s*)?시간\s*[:：]/.test(t)) {
                 for (let j = i; j < children.length; j++) {
                     children[j].classList.add('msb-hidden-status');
                 }
@@ -536,7 +625,7 @@ HP:
             }
         }
 
-        const idxRegex = /(?:<br\s*\/?>|\n|<p[^>]*>)\s*시간\s*[:：][\s\S]*$/i;
+        const idxRegex = /(?:<br\s*\/?>|\n|<p[^>]*>)\s*(?:[-*•·>]\s*)?시간\s*[:：][\s\S]*$/i;
         if (idxRegex.test(html)) {
             const cleaned = html
                 .replace(idxRegex, '')
@@ -562,6 +651,7 @@ HP:
         if (!sendForm || !sendForm.parentElement) return null;
 
         sendForm.parentElement.classList.add('msb-parent-allow-overflow');
+        sendForm.parentElement.classList.toggle('msb-parent-open', state.isOpen);
 
         let bar = document.getElementById(BAR_ID);
         if (!bar) {
@@ -579,6 +669,10 @@ HP:
     function renderBar() {
         const bar = ensureBarElement();
         if (!bar) return;
+
+        const isLight = detectLightTheme();
+        bar.classList.toggle('msb-light', isLight);
+        bar.classList.toggle('msb-dark', !isLight);
 
         const s = getSettings();
         const history = collectHistory();
@@ -666,14 +760,17 @@ HP:
 
         bar.innerHTML = `
             <div class="msb-drawer">
+                <div class="msb-ribbon"></div>
                 <div class="msb-drawer-head">
+                    <span class="msb-drawer-brand" title="스테이터스 레터">💌</span>
                     <div class="msb-tabs">${tabsHtml}</div>
                     <button type="button" class="msb-close-btn" data-action="close" title="닫기 (Alt+S)">✕</button>
                 </div>
                 <div class="msb-drawer-body">${drawerBodyHtml}</div>
             </div>
             <div class="msb-line" data-action="toggle-drawer">
-                ${envText ? `<span class="msb-env" title="${escapeHtml(envText)}">${escapeHtml(envText)}</span><span class="msb-sep">|</span>` : ''}
+                <span class="msb-emblem">💌</span>
+                ${envText ? `<span class="msb-env" title="${escapeHtml(envText)}">${escapeHtml(envText)}</span><span class="msb-sep">·</span>` : ''}
                 <div class="msb-center">${centerHtml}</div>
                 <div class="msb-right">
                     ${missingChip}
@@ -692,9 +789,9 @@ HP:
         const vStage = getVirtueStage(v.value, v.triggered);
 
         const renderLogList = (logs, cls) => {
-            if (!logs.length) return '<div class="msb-empty-sub">누적 기록 없음</div>';
+            if (!logs.length) return '<div class="msb-empty-sub">아직 기록된 사유가 없습니다.</div>';
             return `<ul class="msb-moral-history">${logs
-                .map((l) => `<li><span class="${cls}">${l.triggered ? '발동' : `+${l.delta}`}</span> ${escapeHtml(l.reason || '-')}</li>`)
+                .map((l) => `<li><span class="${cls}">${l.triggered ? '발동' : `+${l.delta}`}</span>${escapeHtml(l.reason || '-')}</li>`)
                 .join('')}</ul>`;
         };
 
@@ -706,8 +803,9 @@ HP:
                     return `
                         <button type="button" class="msb-char-row" data-action="tab" data-tab="char:${idx}">
                             <div class="msb-char-row-left">
+                                <span class="msb-seal ${getSealTone(c.name)}">${escapeHtml(getInitial(c.name))}</span>
                                 <strong>${escapeHtml(c.name)}</strong>
-                                <span class="msb-row-emo">${escapeHtml(c.emotion)}</span>
+                                ${c.emotion ? `<span class="msb-row-emo">${escapeHtml(c.emotion)}</span>` : ''}
                                 <span class="msb-row-kao">${escapeHtml(kao)}</span>
                             </div>
                             <div class="msb-char-row-right">
@@ -719,12 +817,12 @@ HP:
                     `;
                 })
                 .join('')
-            : '<div class="msb-empty-sub">현재 장면에 등장한 인물이 없습니다.</div>';
+            : '<div class="msb-empty-card">현재 장면에 기록된 인물이 없습니다. 다음 본편 응답부터 등장인물이 자동으로 표시됩니다.</div>';
 
         const archiveHtml = archivedChars.length
             ? `
                 <div class="msb-section">
-                    <div class="msb-section-title">장면 밖 인물 (${archivedChars.length})</div>
+                    <div class="msb-section-title"><span>장면 밖 인물</span><span class="msb-section-pill">${archivedChars.length}</span></div>
                     <div class="msb-archive-list">
                         ${archivedChars
                             .map((c) => {
@@ -733,8 +831,12 @@ HP:
                                 return `
                                     <div class="msb-archive-item ${open ? 'is-expanded' : ''}">
                                         <button type="button" class="msb-archive-head" data-action="toggle-archive" data-name="${escapeHtml(c.name)}">
-                                            <span><strong>${escapeHtml(c.name)}</strong> <span class="msb-muted">${escapeHtml(c.lastLocation || '')}</span></span>
-                                            <span><span class="msb-rel ${rel.cls}">${rel.label}</span> ♥ ${c.affinity} · ✚ ${c.hp}</span>
+                                            <span class="msb-archive-name">
+                                                <span class="msb-seal sm ${getSealTone(c.name)}">${escapeHtml(getInitial(c.name))}</span>
+                                                <strong>${escapeHtml(c.name)}</strong>
+                                                ${c.lastLocation ? `<span class="msb-muted">${escapeHtml(c.lastLocation)}</span>` : ''}
+                                            </span>
+                                            <span class="msb-archive-stats"><span class="msb-rel ${rel.cls}">${rel.label}</span> ♥ ${c.affinity} · ✚ ${c.hp}</span>
                                         </button>
                                         ${open ? `
                                             <div class="msb-archive-body">
@@ -755,6 +857,7 @@ HP:
             <div class="msb-moral-grid">
                 <div class="msb-moral-card is-karma ${kStage.cls}">
                     <div class="msb-moral-top">
+                        <span class="msb-moral-dot"></span>
                         <span class="msb-moral-title">업보</span>
                         <span class="msb-moral-stage">${kStage.label}</span>
                         <span class="msb-moral-val">${k.value}<small>/100</small></span>
@@ -766,6 +869,7 @@ HP:
                 </div>
                 <div class="msb-moral-card is-virtue ${vStage.cls}">
                     <div class="msb-moral-top">
+                        <span class="msb-moral-dot"></span>
                         <span class="msb-moral-title">선행</span>
                         <span class="msb-moral-stage">${vStage.label}</span>
                         <span class="msb-moral-val">${v.value}<small>/100</small></span>
@@ -778,7 +882,7 @@ HP:
             </div>
 
             <div class="msb-section">
-                <div class="msb-section-title">현재 장면 인물 (${latest.chars.length})</div>
+                <div class="msb-section-title"><span>현재 장면 인물</span><span class="msb-section-pill">${latest.chars.length}</span></div>
                 <div class="msb-char-list">${activeCharsHtml}</div>
             </div>
 
@@ -818,8 +922,9 @@ HP:
         return `
             <div class="msb-char-header">
                 <div class="msb-char-title-group">
+                    <span class="msb-seal lg ${getSealTone(c.name)}">${escapeHtml(getInitial(c.name))}</span>
                     <strong class="msb-char-name">${escapeHtml(c.name)}</strong>
-                    <span class="msb-char-emo">${renderDiffText(c.emotion, prevChar?.emotion)}</span>
+                    ${c.emotion ? `<span class="msb-char-emo">${renderDiffText(c.emotion, prevChar?.emotion)}</span>` : ''}
                     <button type="button" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(c.name)}" data-emo="${escapeHtml(c.emotion)}" title="클릭하여 다른 표정 보기">${escapeHtml(kao)}</button>
                 </div>
                 <div class="msb-char-head-right">
@@ -839,9 +944,9 @@ HP:
                 </div>
             </div>
 
-            ${c.thought ? `<div class="msb-thought-box">“${renderDiffText(c.thought, prevChar?.thought)}”</div>` : ''}
+            ${c.thought ? `<div class="msb-thought-box"><span class="msb-quote-mark">“</span><span class="msb-thought-text">${renderDiffText(c.thought, prevChar?.thought)}</span></div>` : ''}
 
-            <div class="msb-detail-list">
+            <div class="msb-detail-card">
                 <div class="msb-detail-row"><span class="msb-dk">외형</span><span class="msb-dv">${renderDiffText(c.appearance, prevChar?.appearance)}</span></div>
                 <div class="msb-detail-row"><span class="msb-dk">복장</span><span class="msb-dv">${renderDiffText(c.outfit, prevChar?.outfit)}</span></div>
                 <div class="msb-detail-row"><span class="msb-dk">자세</span><span class="msb-dv">${renderDiffText(c.pose, prevChar?.pose)}</span></div>
@@ -899,7 +1004,7 @@ HP:
                     `;
                 })
                 .join('')
-            : '<div class="msb-empty-sub">표시할 기록이 없습니다.</div>';
+            : '<div class="msb-empty-card">표시할 기록이 없습니다.</div>';
 
         return `
             <div class="msb-log-search-wrap">
@@ -933,7 +1038,7 @@ HP:
         const newXml = buildStatusXml(updated);
         const msg = ctx.chat[history.latest.msgIdx];
         if (msg && typeof msg.mes === 'string') {
-            msg.mes = msg.mes.replace(/<status>[\s\S]*?<\/status>/i, newXml);
+            msg.mes = msg.mes.replace(/<(?:status|status_block)\b[^>]*>[\s\S]*?(?:<\/(?:status|status_block)>|$)/i, newXml);
             if (typeof ctx.saveChat === 'function') await ctx.saveChat();
         }
         state.editMode = false;
@@ -947,7 +1052,7 @@ HP:
         if (!ctx || !history.latest || history.lastAiIdx < 0) return;
 
         const msg = ctx.chat[history.lastAiIdx];
-        if (!msg || /<status>/i.test(msg.mes || '')) return;
+        if (!msg || /<(?:status|status_block)\b/i.test(msg.mes || '')) return;
 
         msg.mes = `${(msg.mes || '').trimEnd()}\n\n${history.latest.rawBlock}`;
         if (typeof ctx.saveChat === 'function') await ctx.saveChat();
@@ -961,16 +1066,13 @@ HP:
             if (!actionEl) return;
             const action = actionEl.dataset.action;
 
+            e.stopPropagation();
+
             if (action === 'toggle-drawer') {
                 state.isOpen = !state.isOpen;
                 state.editMode = false;
                 renderBar();
-                return;
-            }
-
-            e.stopPropagation();
-
-            if (action === 'close') {
+            } else if (action === 'close') {
                 state.isOpen = false;
                 state.editMode = false;
                 renderBar();
@@ -1059,8 +1161,8 @@ HP:
                         </select>
                     </label>
                     <label>
-                        <span>Depth</span>
-                        <input id="msb-opt-depth" type="number" min="0" max="20" class="text_pole" value="${Number(s.promptDepth) || 1}" />
+                        <span>Depth (권장 0)</span>
+                        <input id="msb-opt-depth" type="number" min="0" max="20" class="text_pole" value="${Number(s.promptDepth) || 0}" />
                     </label>
                 </div>
                 <label class="msb-prompt-label">
@@ -1110,7 +1212,9 @@ HP:
         root.querySelector('#msb-opt-reset').addEventListener('click', () => {
             const st = getSettings();
             st.customPrompt = DEFAULT_PROMPT;
+            st.promptDepth = 0;
             root.querySelector('#msb-opt-prompt').value = DEFAULT_PROMPT;
+            root.querySelector('#msb-opt-depth').value = '0';
             saveSettings();
             syncExtensionPrompt();
         });
@@ -1154,6 +1258,20 @@ HP:
             obs.observe(chatEl, { childList: true, subtree: true });
         }
 
+        // 바깥 클릭 시 드로어 닫기
+        document.addEventListener('click', (e) => {
+            if (!state.isOpen) return;
+            const bar = document.getElementById(BAR_ID);
+            if (!bar) return;
+            const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+            if (!path.includes(bar) && !bar.contains(e.target)) {
+                state.isOpen = false;
+                state.editMode = false;
+                renderBar();
+            }
+        });
+
+        // Alt + S 단축키
         document.addEventListener('keydown', (e) => {
             if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 's') {
                 e.preventDefault();
