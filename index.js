@@ -67,9 +67,11 @@ HP:
         injectPrompt: true,
         hideInChat: true,
         showRecoverBtn: false,
+        perChatPrefs: true,    // 채팅방별 테마·ON/OFF 개별 기억
+        chatPrefs: {},         // { [chatKey]: { enabled?: boolean, theme?: string } }
         theme: 'samgukji',     // 'letter' | 'samgukji'
         barLayout: 'compact',  // 'compact' (시간·장소만) | 'summary' (요약 포함)
-        detailMode: 'slim',    // 'slim' (외형·복장·자세 제외) | 'outfit' (복장만) | 'full' (전체)
+        detailMode: 'slim',    // 'slim' | 'outfit' | 'full'
         promptPosition: 1,
         promptDepth: 0,
         customPrompt: DEFAULT_PROMPT,
@@ -124,10 +126,11 @@ HP:
         searchQuery: '',
         kaomojiIndexMap: {},
         lastRenderedTab: 'user',
+        lastChatKey: '',
+        lastPersonaName: '',
         initialized: false,
     };
 
-    // 테마별 UI 라벨 (내부 데이터 키는 범용 유지, 화면 표시만 자동 치환)
     function getLabels(isSamgukji) {
         if (isSamgukji) {
             return {
@@ -181,7 +184,6 @@ HP:
         };
     }
 
-    // 인물별 세력 낙관 1글자 판별
     function renderFactionSeal(factionText, isSamgukji) {
         const raw = String(factionText || '').trim();
         if (!raw || isPlaceholder(raw)) return '';
@@ -219,6 +221,15 @@ HP:
         return window.SillyTavern?.getContext?.() || null;
     }
 
+    // 현재 채팅 고유 키 (캐릭터/그룹 + 채팅 ID)
+    function getChatKey() {
+        const ctx = getCtx();
+        if (!ctx) return '';
+        const chatId = typeof ctx.getCurrentChatId === 'function' ? ctx.getCurrentChatId() : (ctx.chatId || '');
+        const scope = ctx.groupId ? `g:${ctx.groupId}` : `c:${ctx.characterId ?? ''}`;
+        return `${scope}|${chatId}`;
+    }
+
     function getPersonaName() {
         const ctx = getCtx();
         const candidates = [
@@ -238,13 +249,48 @@ HP:
         if (!ctx) return { ...DEFAULT_SETTINGS };
         if (!ctx.extensionSettings) ctx.extensionSettings = {};
         if (!ctx.extensionSettings[EXT_KEY]) {
-            ctx.extensionSettings[EXT_KEY] = { ...DEFAULT_SETTINGS };
+            ctx.extensionSettings[EXT_KEY] = { ...DEFAULT_SETTINGS, chatPrefs: {} };
         }
         const s = ctx.extensionSettings[EXT_KEY];
         for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
-            if (s[k] === undefined) s[k] = v;
+            if (s[k] === undefined) s[k] = k === 'chatPrefs' ? {} : v;
         }
+        if (!s.chatPrefs || typeof s.chatPrefs !== 'object') s.chatPrefs = {};
         return s;
+    }
+
+    function getEffectiveEnabled() {
+        const s = getSettings();
+        if (s.perChatPrefs) {
+            const key = getChatKey();
+            if (key && s.chatPrefs[key] && typeof s.chatPrefs[key].enabled === 'boolean') {
+                return s.chatPrefs[key].enabled;
+            }
+        }
+        return Boolean(s.enabled);
+    }
+
+    function getEffectiveTheme() {
+        const s = getSettings();
+        if (s.perChatPrefs) {
+            const key = getChatKey();
+            if (key && s.chatPrefs[key] && s.chatPrefs[key].theme) {
+                return s.chatPrefs[key].theme;
+            }
+        }
+        return s.theme || 'samgukji';
+    }
+
+    function setChatOrGlobalPref(field, value) {
+        const s = getSettings();
+        const key = getChatKey();
+        if (s.perChatPrefs && key) {
+            if (!s.chatPrefs[key]) s.chatPrefs[key] = {};
+            s.chatPrefs[key][field] = value;
+        } else {
+            s[field] = value;
+        }
+        saveSettings();
     }
 
     function saveSettings() {
@@ -252,9 +298,35 @@ HP:
         if (ctx?.saveSettingsDebounced) ctx.saveSettingsDebounced();
     }
 
+    function syncSettingsPanelUI() {
+        const root = document.getElementById('msb-settings-root');
+        if (!root) return;
+        const enabled = getEffectiveEnabled();
+        const theme = getEffectiveTheme();
+
+        const enabledEl = root.querySelector('#msb-opt-enabled');
+        const subEl = root.querySelector('#msb-sub-options');
+        const themeEl = root.querySelector('#msb-opt-theme');
+        if (enabledEl) enabledEl.checked = enabled;
+        if (subEl) subEl.classList.toggle('msb-disabled', !enabled);
+        if (themeEl) themeEl.value = theme;
+    }
+
+    function resetTransientState() {
+        state.isOpen = false;
+        state.activeTab = 'user';
+        state.archiveTrayOpen = false;
+        state.karmaOpen = false;
+        state.virtueOpen = false;
+        state.editMode = false;
+        state.userEditMode = false;
+        state.searchQuery = '';
+        state.kaomojiIndexMap = {};
+    }
+
     function applyBodyFlags() {
         const s = getSettings();
-        const hideActive = Boolean(s.enabled && s.hideInChat);
+        const hideActive = Boolean(getEffectiveEnabled() && s.hideInChat);
         document.body?.classList.toggle('msb-hide-active', hideActive);
         if (!hideActive) {
             document.querySelectorAll('.msb-hidden-status').forEach((el) => {
@@ -272,7 +344,7 @@ HP:
         const sysRole = ctx.extension_prompt_roles?.SYSTEM ?? 0;
         const pos = Number(s.promptPosition) === 0 ? inPrompt : inChat;
         const depth = Math.max(0, Number(s.promptDepth) || 0);
-        const text = (s.enabled && s.injectPrompt) ? (s.customPrompt || DEFAULT_PROMPT) : '';
+        const text = (getEffectiveEnabled() && s.injectPrompt) ? (s.customPrompt || DEFAULT_PROMPT) : '';
         try {
             ctx.setExtensionPrompt(PROMPT_KEY, text, pos, depth, false, sysRole);
         } catch (err) {
@@ -408,7 +480,6 @@ HP:
 
     function parseStatusBlock(rawText) {
         if (!rawText) return null;
-        // 추론(<think>) 내부의 <status> 오인 방지
         const cleaned = String(rawText).replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, '');
         const allMatches = Array.from(cleaned.matchAll(/<(?:status|status_block)\b[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/gi));
         if (!allMatches.length) return null;
@@ -544,22 +615,23 @@ HP:
             const parsed = parseStatusBlock(msg.mes || '');
             if (parsed) {
                 const prevEntry = entries.length ? entries[entries.length - 1] : null;
+                parsed.karmaDiff = prevEntry ? (parsed.karma.value - prevEntry.karma.value) : parsed.karma.value;
+                parsed.virtueDiff = prevEntry ? (parsed.virtue.value - prevEntry.virtue.value) : parsed.virtue.value;
+
                 if (prevEntry) {
                     const isAdjacent = (i - prevEntry.msgIdx) <= 3;
                     if (parsed.karma.delta === null && !parsed.karma.triggered && isAdjacent) {
-                        const diff = parsed.karma.value - prevEntry.karma.value;
                         if (prevEntry.karma.value >= 85 && parsed.karma.value === 0) {
                             parsed.karma.triggered = true;
-                        } else if (diff !== 0) {
-                            parsed.karma.delta = diff;
+                        } else if (parsed.karmaDiff !== 0) {
+                            parsed.karma.delta = parsed.karmaDiff;
                         }
                     }
                     if (parsed.virtue.delta === null && !parsed.virtue.triggered && isAdjacent) {
-                        const diff = parsed.virtue.value - prevEntry.virtue.value;
                         if (prevEntry.virtue.value >= 85 && parsed.virtue.value === 0) {
                             parsed.virtue.triggered = true;
-                        } else if (diff !== 0) {
-                            parsed.virtue.delta = diff;
+                        } else if (parsed.virtueDiff !== 0) {
+                            parsed.virtue.delta = parsed.virtueDiff;
                         }
                     }
                 }
@@ -585,24 +657,62 @@ HP:
             }
         }
 
+        // 악명·덕망 누적 이력 수집 (사유가 비어 있던 구 턴 증가분도 누락하지 않되, 요약 문장은 절대 복사하지 않음)
         const karmaLogs = [];
         const virtueLogs = [];
         for (let i = entries.length - 1; i >= 0; i--) {
             const e = entries[i];
-            if (e.karma.triggered || (e.karma.delta && e.karma.delta > 0 && e.karma.reason)) {
+            const isFirst = (i === 0);
+
+            if (e.karma.triggered) {
                 karmaLogs.push({
-                    delta: e.karma.delta,
-                    triggered: e.karma.triggered,
+                    delta: null,
+                    triggered: true,
                     reason: e.karma.reason || '사건 발동',
                     location: e.location,
+                    muted: !e.karma.reason,
+                });
+            } else if (e.karma.delta && e.karma.delta > 0) {
+                karmaLogs.push({
+                    delta: e.karma.delta,
+                    triggered: false,
+                    reason: e.karma.reason || '사유 미기재',
+                    location: e.location,
+                    muted: !e.karma.reason,
+                });
+            } else if (e.karmaDiff > 0) {
+                karmaLogs.push({
+                    delta: e.karmaDiff,
+                    triggered: false,
+                    reason: e.karma.reason || (isFirst ? '초기 기록' : '사유 미기재'),
+                    location: e.location,
+                    muted: !e.karma.reason,
                 });
             }
-            if (e.virtue.triggered || (e.virtue.delta && e.virtue.delta > 0 && e.virtue.reason)) {
+
+            if (e.virtue.triggered) {
                 virtueLogs.push({
-                    delta: e.virtue.delta,
-                    triggered: e.virtue.triggered,
+                    delta: null,
+                    triggered: true,
                     reason: e.virtue.reason || '사건 발동',
                     location: e.location,
+                    muted: !e.virtue.reason,
+                });
+            } else if (e.virtue.delta && e.virtue.delta > 0) {
+                virtueLogs.push({
+                    delta: e.virtue.delta,
+                    triggered: false,
+                    reason: e.virtue.reason || '사유 미기재',
+                    location: e.location,
+                    muted: !e.virtue.reason,
+                });
+            } else if (e.virtueDiff > 0) {
+                virtueLogs.push({
+                    delta: e.virtueDiff,
+                    triggered: false,
+                    reason: e.virtue.reason || (isFirst ? '초기 기록' : '사유 미기재'),
+                    location: e.location,
+                    muted: !e.virtue.reason,
                 });
             }
         }
@@ -691,6 +801,26 @@ HP:
         return 'cond-good';
     }
 
+    // 감정을 인물 이름과 명확히 구분되는 소형 태그 칩으로 렌더링
+    function renderEmotionTags(curr, prev) {
+        const cStr = String(curr || '').trim();
+        if (!cStr || isPlaceholder(cStr)) return '';
+        const pStr = String(prev || '').trim();
+        const prevSet = pStr
+            ? new Set(pStr.split(/\s*[,·/]\s*/).map((s) => s.trim()).filter(Boolean))
+            : null;
+
+        const tokens = cStr.split(/\s*[,·/]\s*/).map((s) => s.trim()).filter(Boolean);
+        if (!tokens.length) return '';
+
+        return `<span class="msb-emo-wrap">${tokens
+            .map((tok) => {
+                const isNew = prevSet && !prevSet.has(tok);
+                return `<span class="msb-emo-tag ${isNew ? 'msb-emo-new' : ''}">${escapeHtml(tok)}</span>`;
+            })
+            .join('')}</span>`;
+    }
+
     function renderDiffText(curr, prev) {
         const cStr = String(curr || '').trim();
         const pStr = String(prev || '').trim();
@@ -724,7 +854,6 @@ HP:
         return `<span class="msb-diff">${escapeHtml(cStr)}</span>`;
     }
 
-    // 삼국지 5대 능력치 전용 색감 + 범용 티어 색감
     function getStatColorClass(label, num, isSamgukji) {
         if (isSamgukji) {
             if (/통솔|지휘|병법/.test(label)) return 'stat-lead';
@@ -761,7 +890,7 @@ HP:
 
     function hideStatusInMessageElement(mesEl) {
         const s = getSettings();
-        if (!s.enabled || !s.hideInChat || !mesEl) return;
+        if (!getEffectiveEnabled() || !s.hideInChat || !mesEl) return;
 
         const mesIdAttr = mesEl.getAttribute('mesid');
         if (mesIdAttr === null) return;
@@ -834,7 +963,7 @@ HP:
         hideRaf = requestAnimationFrame(() => {
             hideRaf = null;
             const s = getSettings();
-            if (!s.enabled || !s.hideInChat) return;
+            if (!getEffectiveEnabled() || !s.hideInChat) return;
             document.querySelectorAll('#chat .mes').forEach(hideStatusInMessageElement);
         });
     }
@@ -861,7 +990,7 @@ HP:
 
     function renderBar() {
         const s = getSettings();
-        if (!s.enabled) {
+        if (!getEffectiveEnabled()) {
             state.isOpen = false;
             state.archiveTrayOpen = false;
             state.editMode = false;
@@ -880,7 +1009,7 @@ HP:
         const prevScrollTop = prevBody ? prevBody.scrollTop : 0;
 
         const isLight = detectLightTheme();
-        const isSamgukji = s.theme === 'samgukji';
+        const isSamgukji = getEffectiveTheme() === 'samgukji';
         const L = getLabels(isSamgukji);
 
         bar.classList.toggle('msb-light', isLight);
@@ -889,6 +1018,8 @@ HP:
         bar.classList.toggle('msb-theme-letter', !isSamgukji);
 
         const personaName = getPersonaName();
+        state.lastPersonaName = personaName;
+
         const history = collectHistory();
         const { latest, prev, missingLatest, archivedChars, karmaLogs, virtueLogs, entries } = history;
 
@@ -1118,7 +1249,7 @@ HP:
             const badgeCls = isKarma ? 'msb-karma-badge' : 'msb-virtue-badge';
             const triggerPrefix = isKarma ? L.karmaEvent : L.virtueEvent;
 
-            const countText = logs.length ? `누적 기록 ${logs.length}건` : '기록된 사유 없음';
+            const countText = logs.length ? `누적 기록 ${logs.length}건` : '기록된 변동 없음';
             const toggleLabel = logs.length ? (isOpen ? '접기 ▴' : '펼치기 ▾') : '';
 
             const historyHtml = (isOpen && logs.length)
@@ -1127,7 +1258,7 @@ HP:
                         ${logs.map((l) => `
                             <li>
                                 <span class="msb-hist-badge ${badgeCls}">${l.triggered ? '발동' : `+${l.delta}`}</span>
-                                <span class="msb-hist-text">
+                                <span class="msb-hist-text ${l.muted ? 'msb-hist-muted' : ''}">
                                     ${escapeHtml(l.reason)}
                                     ${l.location ? `<span class="msb-hist-loc"> · ${escapeHtml(l.location)}</span>` : ''}
                                 </span>
@@ -1161,12 +1292,13 @@ HP:
                 .map((c, idx) => {
                     const rel = getRelationStage(c.affinity);
                     const kao = getKaomoji(c.name, c.emotion);
+                    const emoTags = renderEmotionTags(c.emotion, null);
                     return `
                         <div role="button" tabindex="0" class="msb-char-row" data-action="tab" data-tab="char:${idx}">
                             <div class="msb-char-row-left">
                                 ${renderFactionSeal(c.faction, isSamgukji)}
                                 <strong class="msb-brush-name">${escapeHtml(c.name)}</strong>
-                                ${c.emotion ? `<span class="msb-row-emo">${escapeHtml(c.emotion)}</span>` : ''}
+                                ${emoTags}
                                 <span class="msb-row-kao">${escapeHtml(kao)}</span>
                             </div>
                             <div class="msb-char-row-right">
@@ -1197,12 +1329,12 @@ HP:
                 <div class="msb-char-title-group">
                     ${renderFactionSeal(u.faction, isSamgukji)}
                     <strong class="msb-char-name msb-brush-title">${escapeHtml(personaName)}</strong>
-                    ${u.emotion ? `<span class="msb-char-emo">${renderDiffText(u.emotion, pu?.emotion)}</span>` : ''}
+                    ${renderEmotionTags(u.emotion, pu?.emotion)}
                     <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(`__user__:${personaName}`)}" data-emo="${escapeHtml(u.emotion || '여유')}" title="클릭하여 다른 표정 보기">${escapeHtml(userKao)}</div>
                 </div>
                 <div class="msb-char-head-right">
                     ${u.role ? `<span class="msb-role-pill">${escapeHtml(u.role)}</span>` : ''}
-                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="start-user-edit">보정</div>
+                    <div role="button" tabindex="0" class="msb-icon-edit" data-action="start-user-edit" title="상태·평판 보정">✎</div>
                 </div>
             </div>
 
@@ -1288,12 +1420,12 @@ HP:
                 <div class="msb-char-title-group">
                     ${renderFactionSeal(c.faction, isSamgukji)}
                     <strong class="msb-char-name msb-brush-title">${escapeHtml(c.name)}</strong>
-                    ${c.emotion ? `<span class="msb-char-emo">${renderDiffText(c.emotion, prevChar?.emotion)}</span>` : ''}
+                    ${renderEmotionTags(c.emotion, prevChar?.emotion)}
                     <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(c.name)}" data-emo="${escapeHtml(c.emotion)}" title="클릭하여 다른 표정 보기">${escapeHtml(kao)}</div>
                 </div>
                 <div class="msb-char-head-right">
                     <span class="msb-rel ${rel.cls}">${rel.label}</span>
-                    ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-btn-ghost" data-action="start-edit">보정</div>`}
+                    ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-icon-edit" data-action="start-edit" title="인물 상태 보정">✎</div>`}
                 </div>
             </div>
 
@@ -1578,6 +1710,9 @@ HP:
         if (!container || document.getElementById('msb-settings-root')) return Boolean(document.getElementById('msb-settings-root'));
 
         const s = getSettings();
+        const enabled = getEffectiveEnabled();
+        const theme = getEffectiveTheme();
+
         const root = document.createElement('div');
         root.id = 'msb-settings-root';
         root.className = 'inline-drawer';
@@ -1588,16 +1723,16 @@ HP:
             </div>
             <div class="inline-drawer-content msb-settings-body">
                 <label class="checkbox_label msb-master-toggle">
-                    <input id="msb-opt-enabled" type="checkbox" ${s.enabled ? 'checked' : ''} />
+                    <input id="msb-opt-enabled" type="checkbox" ${enabled ? 'checked' : ''} />
                     <span><b>확장 전체 켜기 (ON / OFF)</b></span>
                 </label>
-                <div id="msb-sub-options" class="msb-sub-options ${s.enabled ? '' : 'msb-disabled'}">
+                <div id="msb-sub-options" class="msb-sub-options ${enabled ? '' : 'msb-disabled'}">
                     <div class="msb-settings-grid-3">
                         <label>
                             <span>테마</span>
                             <select id="msb-opt-theme" class="text_pole">
-                                <option value="samgukji" ${s.theme === 'samgukji' ? 'selected' : ''}>📜 삼국지 (이순신체)</option>
-                                <option value="letter" ${s.theme === 'letter' ? 'selected' : ''}>💌 레터 (기본)</option>
+                                <option value="samgukji" ${theme === 'samgukji' ? 'selected' : ''}>📜 삼국지 (이순신체)</option>
+                                <option value="letter" ${theme === 'letter' ? 'selected' : ''}>💌 레터 (기본)</option>
                             </select>
                         </label>
                         <label>
@@ -1616,6 +1751,10 @@ HP:
                             </select>
                         </label>
                     </div>
+                    <label class="checkbox_label">
+                        <input id="msb-opt-perchat" type="checkbox" ${s.perChatPrefs ? 'checked' : ''} />
+                        <span>채팅방별로 테마 · ON/OFF 따로 기억</span>
+                    </label>
                     <label class="checkbox_label">
                         <input id="msb-opt-inject" type="checkbox" ${s.injectPrompt ? 'checked' : ''} />
                         <span>프롬프트 자동 주입 (ON: 내장 버전 / OFF: 프리셋 분리 사용)</span>
@@ -1654,9 +1793,8 @@ HP:
 
         root.querySelector('#msb-opt-enabled').addEventListener('change', (e) => {
             const on = e.target.checked;
-            getSettings().enabled = on;
-            root.querySelector('#msb-sub-options')?.classList.toggle('msb-disabled', !on);
-            saveSettings();
+            setChatOrGlobalPref('enabled', on);
+            syncSettingsPanelUI();
             applyBodyFlags();
             syncExtensionPrompt();
             renderBar();
@@ -1664,9 +1802,18 @@ HP:
         });
 
         root.querySelector('#msb-opt-theme').addEventListener('change', (e) => {
-            getSettings().theme = e.target.value;
-            saveSettings();
+            setChatOrGlobalPref('theme', e.target.value);
             renderBar();
+        });
+
+        root.querySelector('#msb-opt-perchat').addEventListener('change', (e) => {
+            getSettings().perChatPrefs = e.target.checked;
+            saveSettings();
+            syncSettingsPanelUI();
+            applyBodyFlags();
+            syncExtensionPrompt();
+            renderBar();
+            if (getEffectiveEnabled()) scheduleHideAllStatuses();
         });
 
         root.querySelector('#msb-opt-barlayout').addEventListener('change', (e) => {
@@ -1731,11 +1878,45 @@ HP:
         return true;
     }
 
+    function handleChatSwitch() {
+        state.lastChatKey = getChatKey();
+        state.lastPersonaName = getPersonaName();
+        resetTransientState();
+        syncSettingsPanelUI();
+        applyBodyFlags();
+        syncExtensionPrompt();
+        renderBar();
+        scheduleHideAllStatuses();
+
+        // 모바일/느린 DOM 렌더링 대비 지연 재동기화
+        setTimeout(() => {
+            try {
+                syncSettingsPanelUI();
+                applyBodyFlags();
+                syncExtensionPrompt();
+                renderBar();
+                scheduleHideAllStatuses();
+            } catch (_) {}
+        }, 200);
+        setTimeout(() => {
+            try {
+                renderBar();
+                scheduleHideAllStatuses();
+            } catch (_) {}
+        }, 650);
+    }
+
     function bindGlobalEvents(ctx) {
         const { eventSource, event_types } = ctx;
         const onUpdate = () => {
             try {
                 mountSettingsPanel();
+                const curKey = getChatKey();
+                if (curKey && curKey !== state.lastChatKey) {
+                    handleChatSwitch();
+                    return;
+                }
+                syncSettingsPanelUI();
                 applyBodyFlags();
                 renderBar();
                 scheduleHideAllStatuses();
@@ -1745,11 +1926,16 @@ HP:
         };
 
         if (eventSource && event_types) {
+            if (event_types.CHAT_CHANGED) {
+                eventSource.on(event_types.CHAT_CHANGED, () => {
+                    try { handleChatSwitch(); } catch (err) { console.error('[스테이터스 레터] chat switch error:', err); }
+                });
+            }
+
             [
                 event_types.APP_READY,
                 event_types.CHARACTER_MESSAGE_RENDERED,
                 event_types.USER_MESSAGE_RENDERED,
-                event_types.CHAT_CHANGED,
                 event_types.MESSAGE_EDITED,
                 event_types.MESSAGE_DELETED,
                 event_types.MESSAGE_SWIPED,
@@ -1764,6 +1950,22 @@ HP:
                 eventSource.on(event_types.STREAM_TOKEN_RECEIVED, scheduleHideAllStatuses);
             }
         }
+
+        // 채팅방 전환 & 페르소나 변경 즉시 감지 안전장치 (0.8초 주기)
+        setInterval(() => {
+            try {
+                const curKey = getChatKey();
+                if (curKey && curKey !== state.lastChatKey) {
+                    handleChatSwitch();
+                    return;
+                }
+                const curPersona = getPersonaName();
+                if (curPersona && curPersona !== state.lastPersonaName) {
+                    state.lastPersonaName = curPersona;
+                    renderBar();
+                }
+            } catch (_) {}
+        }, 800);
 
         const chatEl = document.getElementById('chat');
         if (chatEl) {
@@ -1786,7 +1988,7 @@ HP:
         });
 
         document.addEventListener('keydown', (e) => {
-            if (!getSettings().enabled) return;
+            if (!getEffectiveEnabled()) return;
             if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 's') {
                 e.preventDefault();
                 state.isOpen = !state.isOpen;
@@ -1805,6 +2007,8 @@ HP:
 
         if (!state.initialized) {
             state.initialized = true;
+            state.lastChatKey = getChatKey();
+            state.lastPersonaName = getPersonaName();
             try { mountSettingsPanel(); } catch (err) { console.error('[스테이터스 레터] settings mount error:', err); }
             try { applyBodyFlags(); } catch (err) { console.error('[스테이터스 레터] body flag error:', err); }
             try { syncExtensionPrompt(); } catch (err) { console.error('[스테이터스 레터] prompt sync error:', err); }
