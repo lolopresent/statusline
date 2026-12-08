@@ -10,6 +10,7 @@
 - 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게·글머리 기호(-) 같은 마크다운을 절대 쓰지 않는다.
 - 모든 항목은 짧게 쓴다. 숫자 항목을 뺀 나머지는 각각 15자 안팎.
 - {{user}}를 '당신', '너'라고 부르지 않고 이름({{user}})으로 쓴다.
+- 세력: 위·촉·오·한·군웅·재야 등 소속 진영을 1~2자로 적는다(불명확하면 재야).
 - <user> 블록에는 {{user}}의 현재 상태를 적는다.
   · 감정: 본문에 드러난 {{user}}의 겉분위기·태도 낱말 1~2개 (예: 여유, 경계, 집중).
   · HP는 0~100, 컨디션은 신체·피로 상태(예: 양호, 가벼운 피로, 왼팔 찰과상).
@@ -34,6 +35,7 @@
 장소: 
 날씨: 
 <user>
+세력: 
 신분: 
 감정: 
 HP: 
@@ -44,6 +46,7 @@ HP:
 </user>
 <char>
 이름: 
+세력: 
 감정: 
 외형: 
 복장: 
@@ -112,10 +115,10 @@ HP:
 
     const state = {
         isOpen: false,
-        activeTab: 'user',       // 'user' | 'char:0' | 'archive:이름' | 'log'
-        archiveTrayOpen: false,  // 장면 밖 접이식 트레이
-        karmaOpen: false,        // 업보 이력 (기본 접힘)
-        virtueOpen: false,       // 선행 이력 (기본 접힘)
+        activeTab: 'user',
+        archiveTrayOpen: false,
+        karmaOpen: false,
+        virtueOpen: false,
         editMode: false,
         userEditMode: false,
         searchQuery: '',
@@ -123,6 +126,94 @@ HP:
         lastRenderedTab: 'user',
         initialized: false,
     };
+
+    // 테마별 UI 라벨 (내부 데이터 키는 범용 유지, 화면 표시만 자동 치환)
+    function getLabels(isSamgukji) {
+        if (isSamgukji) {
+            return {
+                karma: '악명',
+                virtue: '덕망',
+                karmaEvent: '응보 사건 발동',
+                virtueEvent: '보답 사건 발동',
+                affinity: '신임',
+                hp: '기력',
+                thought: '속내',
+                summary: '전황',
+                appearance: '풍채',
+                outfit: '의복',
+                pose: '거동',
+                stats: '능력',
+                items: '행장',
+                role: '관직·신분',
+                condition: '상태',
+                faction: '세력',
+                activeChars: '동석 인물',
+                archiveTab: '외지',
+                archiveBanner: '외지 마지막 기록',
+                archiveOpenerPrefix: '외지 인물',
+                log: '연대기',
+                logSearch: '전황, 장소, 악명·덕망 사유 검색...',
+            };
+        }
+        return {
+            karma: '업보',
+            virtue: '선행',
+            karmaEvent: '보복 사건 발동',
+            virtueEvent: '보답 사건 발동',
+            affinity: '호감도',
+            hp: 'HP',
+            thought: '속마음',
+            summary: '요약',
+            appearance: '외형',
+            outfit: '복장',
+            pose: '자세',
+            stats: '능력치',
+            items: '소지품',
+            role: '신분·칭호',
+            condition: '컨디션',
+            faction: '세력·소속',
+            activeChars: '현재 장면 인물',
+            archiveTab: '장면 밖',
+            archiveBanner: '장면 밖 마지막 기록',
+            archiveOpenerPrefix: '장면 밖 인물',
+            log: '기록',
+            logSearch: '요약, 장소, 업보·선행 사유 검색...',
+        };
+    }
+
+    // 인물별 세력 낙관 1글자 판별
+    function renderFactionSeal(factionText, isSamgukji) {
+        const raw = String(factionText || '').trim();
+        if (!raw || isPlaceholder(raw)) return '';
+
+        const lower = raw.toLowerCase();
+        let ch = '';
+        let cls = 'fac-other';
+
+        if (/^(위|위나라|조위|조조|wei|魏)|조조군|위군/.test(lower)) {
+            ch = '魏';
+            cls = 'fac-wei';
+        } else if (/^(촉|촉한|촉나라|유비|shu|蜀)|유비군|촉군/.test(lower)) {
+            ch = '蜀';
+            cls = 'fac-shu';
+        } else if (/^(오|동오|손오|손권|손책|wu|吳|吴)|손가|오군/.test(lower)) {
+            ch = '吳';
+            cls = 'fac-wu';
+        } else if (/^(한|한실|황실|후한|동한|헌제|유협|han|漢|汉)|조정/.test(lower)) {
+            ch = '漢';
+            cls = 'fac-han';
+        } else if (/군웅|원소|원술|여포|유표|유장|마등|마초|공손찬|동탁|장로|황건|맹획|남만|群/.test(lower)) {
+            ch = '群';
+            cls = 'fac-qun';
+        } else if (/재야|무소속|중립|방랑|유사|야인|객사|민간|野/.test(lower)) {
+            ch = '野';
+            cls = 'fac-ya';
+        } else {
+            ch = isSamgukji ? Array.from(raw)[0] : raw.slice(0, 3);
+        }
+
+        return `<span class="msb-faction-seal ${cls}" title="${escapeHtml(raw)}">${escapeHtml(ch)}</span>`;
+    }
 
     function getCtx() {
         return window.SillyTavern?.getContext?.() || null;
@@ -271,18 +362,20 @@ HP:
 
     function parseUserChunk(rawChunk) {
         const chunk = normalizeStatusLines(rawChunk);
-        const role = extractFieldAny(chunk, ['신분', '칭호', '직위', '역할', '소속']);
+        const faction = extractFieldAny(chunk, ['세력', '진영', '소속', 'Faction']);
+        const role = extractFieldAny(chunk, ['신분', '칭호', '관직', '직위', '역할']);
         const emotion = extractFieldAny(chunk, ['감정', '분위기', '기분', '태도']);
-        const hpRaw = extractFieldAny(chunk, ['HP', '체력', '생명력']);
+        const hpRaw = extractFieldAny(chunk, ['HP', '체력', '기력', '생명력']);
         const condition = extractFieldAny(chunk, ['컨디션', '상태', '부상', '몸상태']);
-        const outfit = extractFieldAny(chunk, ['복장', '의상', '옷차림', '착장']);
-        const stats = extractFieldAny(chunk, ['능력치', '스탯', '특성']);
-        const items = extractFieldAny(chunk, ['소지품', '아이템', '물건']);
+        const outfit = extractFieldAny(chunk, ['복장', '의상', '의복', '옷차림', '착장']);
+        const stats = extractFieldAny(chunk, ['능력치', '능력', '스탯', '특성']);
+        const items = extractFieldAny(chunk, ['소지품', '행장', '아이템', '물건']);
 
-        const hasAny = [role, emotion, hpRaw, condition, outfit, stats, items].some((v) => !isPlaceholder(v));
+        const hasAny = [faction, role, emotion, hpRaw, condition, outfit, stats, items].some((v) => !isPlaceholder(v));
         if (!hasAny) return null;
 
         return {
+            faction: isPlaceholder(faction) ? '' : faction,
             role: isPlaceholder(role) ? '' : role,
             emotion: isPlaceholder(emotion) ? '' : emotion,
             hp: hpRaw ? Math.max(0, Math.min(100, parseNumber(hpRaw, 100))) : 100,
@@ -297,39 +390,42 @@ HP:
         const chunk = normalizeStatusLines(rawChunk);
         const name = extractFieldAny(chunk, ['이름', '인물', '캐릭터', 'Name']);
         if (!name || isPlaceholder(name)) return null;
+        const faction = extractFieldAny(chunk, ['세력', '진영', '소속', 'Faction']);
         return {
             name,
+            faction: isPlaceholder(faction) ? '' : faction,
             emotion: extractFieldAny(chunk, ['감정', '기분', '심리']),
-            appearance: extractFieldAny(chunk, ['외형', '외모', '인상']),
-            outfit: extractFieldAny(chunk, ['복장', '의상', '옷차림', '착장']),
-            pose: extractFieldAny(chunk, ['자세', '행동', '동작', '태도']),
-            affinity: Math.max(0, Math.min(100, parseNumber(extractFieldAny(chunk, ['호감도', '호감', '친밀도']), 0))),
-            thought: extractFieldAny(chunk, ['속마음', '내면', '생각', '속생각']),
-            hp: Math.max(0, Math.min(100, parseNumber(extractFieldAny(chunk, ['HP', '체력', '생명력']), 100))),
-            stats: extractFieldAny(chunk, ['능력치', '스탯', '특성']),
-            items: extractFieldAny(chunk, ['소지품', '아이템', '물건']),
+            appearance: extractFieldAny(chunk, ['외형', '풍채', '외모', '인상']),
+            outfit: extractFieldAny(chunk, ['복장', '의상', '의복', '옷차림', '착장']),
+            pose: extractFieldAny(chunk, ['자세', '거동', '행동', '동작', '태도']),
+            affinity: Math.max(0, Math.min(100, parseNumber(extractFieldAny(chunk, ['호감도', '신임', '호감', '친밀도']), 0))),
+            thought: extractFieldAny(chunk, ['속마음', '속내', '내면', '생각', '속생각']),
+            hp: Math.max(0, Math.min(100, parseNumber(extractFieldAny(chunk, ['HP', '체력', '기력', '생명력']), 100))),
+            stats: extractFieldAny(chunk, ['능력치', '능력', '스탯', '특성']),
+            items: extractFieldAny(chunk, ['소지품', '행장', '아이템', '물건']),
         };
     }
 
     function parseStatusBlock(rawText) {
         if (!rawText) return null;
-        const match = rawText.match(/<(?:status|status_block)\b[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/i);
-        if (!match) return null;
+        // 추론(<think>) 내부의 <status> 오인 방지
+        const cleaned = String(rawText).replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, '');
+        const allMatches = Array.from(cleaned.matchAll(/<(?:status|status_block)\b[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/gi));
+        if (!allMatches.length) return null;
+        const match = allMatches[allMatches.length - 1];
 
         const body = match[1];
 
-        // 1) <user> 블록 분리 파싱
         let user = null;
-        const userTagRegex = /<(?:user|persona)\b[^>]*>([\s\S]*?)(?:<\/(?:user|persona)>|(?=<(?:char|character|npc)\b)|(?=\n\s*(?:업보|선행|요약)\s*[:：])|$)/gi;
+        const userTagRegex = /<(?:user|persona)\b[^>]*>([\s\S]*?)(?:<\/(?:user|persona)>|(?=<(?:char|character|npc)\b)|(?=\n\s*(?:업보|악명|선행|덕망|요약|전황)\s*[:：])|$)/gi;
         const userMatch = userTagRegex.exec(body);
         if (userMatch) {
             user = parseUserChunk(userMatch[1]);
         }
         const bodyWithoutUser = body.replace(userTagRegex, '');
 
-        // 2) <char> 블록 파싱
         const chars = [];
-        const charTagRegex = /<(?:char|character|npc)\b[^>]*>([\s\S]*?)(?:<\/(?:char|character|npc)>|(?=<(?:char|character|npc)\b)|(?=\n\s*(?:업보|선행|요약)\s*[:：])|$)/gi;
+        const charTagRegex = /<(?:char|character|npc)\b[^>]*>([\s\S]*?)(?:<\/(?:char|character|npc)>|(?=<(?:char|character|npc)\b)|(?=\n\s*(?:업보|악명|선행|덕망|요약|전황)\s*[:：])|$)/gi;
         let cm;
         while ((cm = charTagRegex.exec(bodyWithoutUser)) !== null) {
             const parsedChar = parseCharChunk(cm[1]);
@@ -343,7 +439,7 @@ HP:
             if (firstCharMatch) {
                 const startIdx = firstCharMatch.index;
                 const afterStart = normBody.slice(startIdx);
-                const endMatch = afterStart.match(/^[ \t]*(?:업보|선행|요약)[ \t]*[:：]/mi);
+                const endMatch = afterStart.match(/^[ \t]*(?:업보|악명|선행|덕망|요약|전황)[ \t]*[:：]/mi);
                 const charsRegion = endMatch ? afterStart.slice(0, endMatch.index) : afterStart;
                 const tailRegion = endMatch ? afterStart.slice(endMatch.index) : '';
                 outside = normBody.slice(0, startIdx) + '\n' + tailRegion;
@@ -360,7 +456,7 @@ HP:
         const time = extractFieldAny(normOutside, ['시간', '시각', '날짜']);
         const location = extractFieldAny(normOutside, ['장소', '위치', '공간']);
         const weather = extractFieldAny(normOutside, ['날씨', '기후', '분위기']);
-        const summary = extractFieldAny(normOutside, ['요약', '흐름', '정리']);
+        const summary = extractFieldAny(normOutside, ['요약', '전황', '흐름', '정리']);
 
         return {
             time: isPlaceholder(time) ? '' : time,
@@ -368,8 +464,8 @@ HP:
             weather: isPlaceholder(weather) ? '' : weather,
             user,
             chars,
-            karma: parseMoralField(extractFieldAny(normOutside, ['업보', '악행'])),
-            virtue: parseMoralField(extractFieldAny(normOutside, ['선행', '덕행'])),
+            karma: parseMoralField(extractFieldAny(normOutside, ['업보', '악명', '악행'])),
+            virtue: parseMoralField(extractFieldAny(normOutside, ['선행', '덕망', '덕행'])),
             summary: isPlaceholder(summary) ? '' : summary,
             rawBlock: match[0],
         };
@@ -388,6 +484,7 @@ HP:
         const userBlock = data.user
             ? [
                 '<user>',
+                `세력: ${data.user.faction || ''}`,
                 `신분: ${data.user.role || ''}`,
                 `감정: ${data.user.emotion || ''}`,
                 `HP: ${data.user.hp ?? 100}`,
@@ -403,6 +500,7 @@ HP:
             .map((c) => [
                 '<char>',
                 `이름: ${c.name}`,
+                `세력: ${c.faction || ''}`,
                 `감정: ${c.emotion}`,
                 `외형: ${c.appearance}`,
                 `복장: ${c.outfit}`,
@@ -495,7 +593,7 @@ HP:
                 karmaLogs.push({
                     delta: e.karma.delta,
                     triggered: e.karma.triggered,
-                    reason: e.karma.reason || '보복 사건 발동',
+                    reason: e.karma.reason || '사건 발동',
                     location: e.location,
                 });
             }
@@ -503,7 +601,7 @@ HP:
                 virtueLogs.push({
                     delta: e.virtue.delta,
                     triggered: e.virtue.triggered,
-                    reason: e.virtue.reason || '보답 사건 발동',
+                    reason: e.virtue.reason || '사건 발동',
                     location: e.location,
                 });
             }
@@ -570,9 +668,9 @@ HP:
         return { label: '각별', cls: 'rel-bond' };
     }
 
-    function getKarmaStage(val, triggered) {
-        if (triggered) return { label: '보복 발동', cls: 'msb-alert' };
-        if (val >= 85) return { label: '보복 임박', cls: 'msb-alert' };
+    function getKarmaStage(val, triggered, isSamgukji) {
+        if (triggered) return { label: isSamgukji ? '응보 발동' : '보복 발동', cls: 'msb-alert' };
+        if (val >= 85) return { label: isSamgukji ? '응보 임박' : '보복 임박', cls: 'msb-alert' };
         if (val >= 70) return { label: '경고', cls: 'msb-warn' };
         if (val >= 30) return { label: '누적', cls: '' };
         return { label: '평온', cls: '' };
@@ -626,7 +724,19 @@ HP:
         return `<span class="msb-diff">${escapeHtml(cStr)}</span>`;
     }
 
-    function renderStats(statsText) {
+    // 삼국지 5대 능력치 전용 색감 + 범용 티어 색감
+    function getStatColorClass(label, num, isSamgukji) {
+        if (isSamgukji) {
+            if (/통솔|지휘|병법/.test(label)) return 'stat-lead';
+            if (/무력|무예|검술|창술|궁술|무공|격투/.test(label)) return 'stat-war';
+            if (/지력|지략|모략|계략|지모|전략/.test(label)) return 'stat-int';
+            if (/정치|내정|행정|치세|경세/.test(label)) return 'stat-pol';
+            if (/매력|인망|언변|처세|덕망|카리스마/.test(label)) return 'stat-cha';
+        }
+        return num >= 90 ? 'tier-s' : num >= 75 ? 'tier-a' : num >= 55 ? 'tier-b' : 'tier-c';
+    }
+
+    function renderStats(statsText, isSamgukji) {
         if (!statsText) return '<span class="msb-muted">-</span>';
         const items = statsText.split(/\s*[,·/]\s*/).map((s) => s.trim()).filter(Boolean);
         return `<div class="msb-stats-wrap">${items
@@ -637,9 +747,9 @@ HP:
                 const num = Number(m[2]);
                 const suffix = m[3] || '';
                 const pct = Math.max(0, Math.min(100, num));
-                const tier = num >= 90 ? 'tier-s' : num >= 75 ? 'tier-a' : num >= 55 ? 'tier-b' : 'tier-c';
+                const colorCls = getStatColorClass(label, num, isSamgukji);
                 return `
-                    <span class="msb-stat-chip ${tier}">
+                    <span class="msb-stat-chip ${colorCls}">
                         <span class="msb-stat-label">${escapeHtml(label)}</span>
                         <span class="msb-stat-num">${escapeHtml(String(num) + suffix)}</span>
                         <span class="msb-stat-bar"><i style="width:${pct}%"></i></span>
@@ -771,6 +881,8 @@ HP:
 
         const isLight = detectLightTheme();
         const isSamgukji = s.theme === 'samgukji';
+        const L = getLabels(isSamgukji);
+
         bar.classList.toggle('msb-light', isLight);
         bar.classList.toggle('msb-dark', !isLight);
         bar.classList.toggle('msb-theme-samgukji', isSamgukji);
@@ -811,19 +923,19 @@ HP:
         const vData = latest.virtue;
 
         if (kData.triggered) {
-            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">업보 발동</div>`);
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">${L.karma} 발동</div>`);
         } else if (kData.value >= 85) {
-            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">업보 임박 ${kData.value}</div>`);
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">${L.karma} 임박 ${kData.value}</div>`);
         } else if (kData.delta && kData.delta > 0 && s.barLayout !== 'compact') {
-            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma" data-action="open-user">업보 +${kData.delta}</div>`);
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma" data-action="open-user">${L.karma} +${kData.delta}</div>`);
         }
 
         if (vData.triggered) {
-            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">선행 발동</div>`);
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">${L.virtue} 발동</div>`);
         } else if (vData.value >= 85) {
-            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">선행 임박 ${vData.value}</div>`);
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">${L.virtue} 임박 ${vData.value}</div>`);
         } else if (vData.delta && vData.delta > 0 && s.barLayout !== 'compact') {
-            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue" data-action="open-user">선행 +${vData.delta}</div>`);
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue" data-action="open-user">${L.virtue} +${vData.delta}</div>`);
         }
 
         const missingChip = (s.showRecoverBtn && missingLatest)
@@ -839,7 +951,7 @@ HP:
             if (barMode === 'thought' && mainChar) {
                 const k = getKaomoji(mainChar.name, mainChar.emotion);
                 centerInner = `
-                    <div role="button" tabindex="0" class="msb-mode-btn" data-action="toggle-mode" title="요약 / 속마음 전환">속마음</div>
+                    <div role="button" tabindex="0" class="msb-mode-btn" data-action="toggle-mode" title="${L.summary} / ${L.thought} 전환">${L.thought}</div>
                     <span class="msb-center-text">
                         <strong>${escapeHtml(mainChar.name)}</strong>
                         <span class="msb-inline-kao">${escapeHtml(k)}</span>
@@ -848,7 +960,7 @@ HP:
                 `;
             } else {
                 centerInner = `
-                    <div role="button" tabindex="0" class="msb-mode-btn" data-action="toggle-mode" title="요약 / 속마음 전환">요약</div>
+                    <div role="button" tabindex="0" class="msb-mode-btn" data-action="toggle-mode" title="${L.summary} / ${L.thought} 전환">${L.summary}</div>
                     <span class="msb-center-text">${escapeHtml(latest.summary || '상태 기록됨')}</span>
                 `;
             }
@@ -858,7 +970,6 @@ HP:
             `;
         }
 
-        // 메인 탭 구성 (장면 밖 인물은 별도 접이식 트레이로 분리)
         const isArchiveSelected = state.activeTab.startsWith('archive:');
         const tabItems = [
             `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'user' ? 'msb-selected' : ''}" data-action="tab" data-tab="user">${escapeHtml(personaName)}</div>`,
@@ -869,12 +980,12 @@ HP:
 
         if (archivedChars.length) {
             tabItems.push(
-                `<div role="button" tabindex="0" class="msb-tab msb-tab-archive ${(state.archiveTrayOpen || isArchiveSelected) ? 'msb-selected' : ''}" data-action="toggle-archive-tray">장면 밖 <span class="msb-tab-cnt">${archivedChars.length}</span> <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▾'}</span></div>`
+                `<div role="button" tabindex="0" class="msb-tab msb-tab-archive ${(state.archiveTrayOpen || isArchiveSelected) ? 'msb-selected' : ''}" data-action="toggle-archive-tray">${L.archiveTab} <span class="msb-tab-cnt">${archivedChars.length}</span> <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▾'}</span></div>`
             );
         }
 
         tabItems.push(
-            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">기록</div>`
+            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`
         );
 
         const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && archivedChars.length)
@@ -885,6 +996,7 @@ HP:
                         const rel = getRelationStage(c.affinity);
                         return `
                             <div role="button" tabindex="0" class="msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}">
+                                ${renderFactionSeal(c.faction, isSamgukji)}
                                 <strong>${escapeHtml(c.name)}</strong>
                                 <span class="msb-rel ${rel.cls}">${rel.label}</span>
                                 <span class="msb-mini-heart">♥${c.affinity}</span>
@@ -898,7 +1010,7 @@ HP:
         const summaryStripHtml = (state.isOpen && latest.summary)
             ? `
                 <div class="msb-summary-strip">
-                    <span class="msb-summary-tag">${isSamgukji ? '전황' : '요약'}</span>
+                    <span class="msb-summary-tag">${L.summary}</span>
                     <span class="msb-summary-body">${escapeHtml(latest.summary)}</span>
                 </div>
             `
@@ -907,16 +1019,16 @@ HP:
         let drawerBodyHtml = '';
         if (state.isOpen) {
             if (state.activeTab === 'user') {
-                drawerBodyHtml = renderUserTab(latest, prev, archivedChars, karmaLogs, virtueLogs, personaName, s.detailMode);
+                drawerBodyHtml = renderUserTab(latest, prev, archivedChars, karmaLogs, virtueLogs, personaName, s.detailMode, isSamgukji, L);
             } else if (state.activeTab === 'log') {
-                drawerBodyHtml = renderLogTab(entries);
+                drawerBodyHtml = renderLogTab(entries, L);
             } else if (state.activeTab.startsWith('char:')) {
                 const idx = Number(state.activeTab.split(':')[1]);
                 const c = latest.chars[idx];
                 const prevChar = prev?.chars?.find((pc) => pc.name === c?.name) || null;
-                drawerBodyHtml = c ? renderCharTab(c, prevChar, idx, false, personaName, s.detailMode) : '';
+                drawerBodyHtml = c ? renderCharTab(c, prevChar, idx, false, personaName, s.detailMode, isSamgukji, L) : '';
             } else if (activeArchivedChar) {
-                drawerBodyHtml = renderCharTab(activeArchivedChar, null, -1, true, personaName, s.detailMode);
+                drawerBodyHtml = renderCharTab(activeArchivedChar, null, -1, true, personaName, s.detailMode, isSamgukji, L);
             }
         }
 
@@ -951,12 +1063,12 @@ HP:
         state.lastRenderedTab = state.activeTab;
     }
 
-    function renderUserTab(latest, prev, archivedChars, karmaLogs, virtueLogs, personaName, detailMode) {
-        const u = latest.user || { role: '', emotion: '', hp: 100, condition: '', outfit: '', stats: '', items: '' };
+    function renderUserTab(latest, prev, archivedChars, karmaLogs, virtueLogs, personaName, detailMode, isSamgukji, L) {
+        const u = latest.user || { faction: '', role: '', emotion: '', hp: 100, condition: '', outfit: '', stats: '', items: '' };
         const pu = prev?.user || null;
         const k = latest.karma;
         const v = latest.virtue;
-        const kStage = getKarmaStage(k.value, k.triggered);
+        const kStage = getKarmaStage(k.value, k.triggered, isSamgukji);
         const vStage = getVirtueStage(v.value, v.triggered);
         const userKao = getKaomoji(`__user__:${personaName}`, u.emotion || '여유');
 
@@ -971,17 +1083,18 @@ HP:
                         </div>
                     </div>
                     <div class="msb-edit-grid">
-                        <label>신분·칭호<input name="role" value="${escapeHtml(u.role)}" /></label>
+                        <label>${L.faction} (예: 위/촉/오/재야)<input name="faction" value="${escapeHtml(u.faction)}" /></label>
+                        <label>${L.role}<input name="role" value="${escapeHtml(u.role)}" /></label>
                         <label>분위기·감정<input name="emotion" value="${escapeHtml(u.emotion)}" /></label>
-                        <label>HP (0~100)<input name="hp" type="number" min="0" max="100" value="${u.hp ?? 100}" /></label>
-                        <label>컨디션<input name="condition" value="${escapeHtml(u.condition)}" /></label>
-                        <label>복장<input name="outfit" value="${escapeHtml(u.outfit)}" /></label>
-                        <label>능력치<input name="stats" value="${escapeHtml(u.stats)}" /></label>
-                        <label class="msb-span-2">소지품<input name="items" value="${escapeHtml(u.items)}" /></label>
-                        <label>업보 (0~100)<input name="karmaValue" type="number" min="0" max="100" value="${k.value}" /></label>
-                        <label>선행 (0~100)<input name="virtueValue" type="number" min="0" max="100" value="${v.value}" /></label>
-                        <label>업보 사유 (비우면 숫자만)<input name="karmaReason" value="${escapeHtml(k.reason)}" /></label>
-                        <label>선행 사유 (비우면 숫자만)<input name="virtueReason" value="${escapeHtml(v.reason)}" /></label>
+                        <label>${L.hp} (0~100)<input name="hp" type="number" min="0" max="100" value="${u.hp ?? 100}" /></label>
+                        <label>${L.condition}<input name="condition" value="${escapeHtml(u.condition)}" /></label>
+                        <label>${L.outfit}<input name="outfit" value="${escapeHtml(u.outfit)}" /></label>
+                        <label>${L.stats}<input name="stats" value="${escapeHtml(u.stats)}" /></label>
+                        <label>${L.items}<input name="items" value="${escapeHtml(u.items)}" /></label>
+                        <label>${L.karma} (0~100)<input name="karmaValue" type="number" min="0" max="100" value="${k.value}" /></label>
+                        <label>${L.virtue} (0~100)<input name="virtueValue" type="number" min="0" max="100" value="${v.value}" /></label>
+                        <label>${L.karma} 사유 (비우면 숫자만)<input name="karmaReason" value="${escapeHtml(k.reason)}" /></label>
+                        <label>${L.virtue} 사유 (비우면 숫자만)<input name="virtueReason" value="${escapeHtml(v.reason)}" /></label>
                     </div>
                 </form>
             `;
@@ -989,21 +1102,21 @@ HP:
 
         const userDetailRows = [];
         if (detailMode !== 'slim' && u.outfit) {
-            userDetailRows.push(`<div class="msb-detail-row"><span class="msb-dk">복장</span><span class="msb-dv">${renderDiffText(u.outfit, pu?.outfit)}</span></div>`);
+            userDetailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.outfit}</span><span class="msb-dv">${renderDiffText(u.outfit, pu?.outfit)}</span></div>`);
         }
         if (u.stats) {
-            userDetailRows.push(`<div class="msb-detail-row"><span class="msb-dk">능력치</span><span class="msb-dv">${renderStats(u.stats)}</span></div>`);
+            userDetailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.stats}</span><span class="msb-dv">${renderStats(u.stats, isSamgukji)}</span></div>`);
         }
         if (u.items) {
-            userDetailRows.push(`<div class="msb-detail-row"><span class="msb-dk">소지품</span><span class="msb-dv">${renderDiffText(u.items, pu?.items)}</span></div>`);
+            userDetailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.items}</span><span class="msb-dv">${renderDiffText(u.items, pu?.items)}</span></div>`);
         }
 
         const renderMoralCard = (type, data, stage, logs, isOpen) => {
             const isKarma = type === 'karma';
-            const title = isKarma ? '업보' : '선행';
+            const title = isKarma ? L.karma : L.virtue;
             const cardCls = isKarma ? 'msb-karma-card' : 'msb-virtue-card';
             const badgeCls = isKarma ? 'msb-karma-badge' : 'msb-virtue-badge';
-            const triggerPrefix = isKarma ? '보복 사건 발동' : '보답 사건 발동';
+            const triggerPrefix = isKarma ? L.karmaEvent : L.virtueEvent;
 
             const countText = logs.length ? `누적 기록 ${logs.length}건` : '기록된 사유 없음';
             const toggleLabel = logs.length ? (isOpen ? '접기 ▴' : '펼치기 ▾') : '';
@@ -1051,6 +1164,7 @@ HP:
                     return `
                         <div role="button" tabindex="0" class="msb-char-row" data-action="tab" data-tab="char:${idx}">
                             <div class="msb-char-row-left">
+                                ${renderFactionSeal(c.faction, isSamgukji)}
                                 <strong class="msb-brush-name">${escapeHtml(c.name)}</strong>
                                 ${c.emotion ? `<span class="msb-row-emo">${escapeHtml(c.emotion)}</span>` : ''}
                                 <span class="msb-row-kao">${escapeHtml(kao)}</span>
@@ -1064,12 +1178,12 @@ HP:
                     `;
                 })
                 .join('')
-            : '<div class="msb-empty-card">현재 장면에 기록된 인물이 없습니다.</div>';
+            : '<div class="msb-empty-card">현재 기록된 인물이 없습니다.</div>';
 
         const archiveTriggerHtml = archivedChars.length
             ? `
                 <div role="button" tabindex="0" class="msb-archive-opener" data-action="toggle-archive-tray">
-                    <span>장면 밖 인물 ${archivedChars.length}명 ${state.archiveTrayOpen ? '접기' : '펼쳐보기'}</span>
+                    <span>${L.archiveOpenerPrefix} ${archivedChars.length}명 ${state.archiveTrayOpen ? '접기' : '펼쳐보기'}</span>
                     <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▸'}</span>
                 </div>
             `
@@ -1081,6 +1195,7 @@ HP:
         return `
             <div class="msb-char-header">
                 <div class="msb-char-title-group">
+                    ${renderFactionSeal(u.faction, isSamgukji)}
                     <strong class="msb-char-name msb-brush-title">${escapeHtml(personaName)}</strong>
                     ${u.emotion ? `<span class="msb-char-emo">${renderDiffText(u.emotion, pu?.emotion)}</span>` : ''}
                     <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(`__user__:${personaName}`)}" data-emo="${escapeHtml(u.emotion || '여유')}" title="클릭하여 다른 표정 보기">${escapeHtml(userKao)}</div>
@@ -1094,7 +1209,7 @@ HP:
             ${latest.user ? `
                 <div class="msb-user-hp-card">
                     <div class="msb-user-hp-top">
-                        <span>HP <strong class="msb-mini-hp ${hpTone}">✚ ${hpVal}</strong><small class="msb-muted">/100</small></span>
+                        <span>${L.hp} <strong class="msb-mini-hp ${hpTone}">✚ ${hpVal}</strong><small class="msb-muted">/100</small></span>
                         ${u.condition ? `<span class="msb-cond-pill ${getConditionTone(u.condition)}"><i></i>${renderDiffText(u.condition, pu?.condition)}</span>` : ''}
                     </div>
                     <div class="msb-gauge msb-hp-bar ${hpTone}"><i style="width:${hpVal}%"></i></div>
@@ -1109,7 +1224,7 @@ HP:
             </div>
 
             <div class="msb-section">
-                <div class="msb-section-title"><span>현재 장면 인물</span><span class="msb-section-pill">${latest.chars.length}</span></div>
+                <div class="msb-section-title"><span>${L.activeChars}</span><span class="msb-section-pill">${latest.chars.length}</span></div>
                 <div class="msb-char-list">${activeCharsHtml}</div>
             </div>
 
@@ -1117,7 +1232,7 @@ HP:
         `;
     }
 
-    function renderCharTab(c, prevChar, idx, isArchived, personaName, detailMode) {
+    function renderCharTab(c, prevChar, idx, isArchived, personaName, detailMode, isSamgukji, L) {
         const rel = getRelationStage(c.affinity);
         const kao = getKaomoji(c.name, c.emotion);
 
@@ -1132,15 +1247,16 @@ HP:
                         </div>
                     </div>
                     <div class="msb-edit-grid">
+                        <label>${L.faction} (예: 위/촉/오/재야)<input name="faction" value="${escapeHtml(c.faction)}" /></label>
                         <label>감정<input name="emotion" value="${escapeHtml(c.emotion)}" /></label>
-                        <label>호감도 (0~100)<input name="affinity" type="number" min="0" max="100" value="${c.affinity}" /></label>
-                        <label>HP (0~100)<input name="hp" type="number" min="0" max="100" value="${c.hp}" /></label>
-                        <label>속마음<input name="thought" value="${escapeHtml(c.thought)}" /></label>
-                        <label>외형<input name="appearance" value="${escapeHtml(c.appearance)}" /></label>
-                        <label>복장<input name="outfit" value="${escapeHtml(c.outfit)}" /></label>
-                        <label>자세<input name="pose" value="${escapeHtml(c.pose)}" /></label>
-                        <label>능력치<input name="stats" value="${escapeHtml(c.stats)}" /></label>
-                        <label class="msb-span-2">소지품<input name="items" value="${escapeHtml(c.items)}" /></label>
+                        <label>${L.affinity} (0~100)<input name="affinity" type="number" min="0" max="100" value="${c.affinity}" /></label>
+                        <label>${L.hp} (0~100)<input name="hp" type="number" min="0" max="100" value="${c.hp}" /></label>
+                        <label class="msb-span-2">${L.thought}<input name="thought" value="${escapeHtml(c.thought)}" /></label>
+                        <label>${L.appearance}<input name="appearance" value="${escapeHtml(c.appearance)}" /></label>
+                        <label>${L.outfit}<input name="outfit" value="${escapeHtml(c.outfit)}" /></label>
+                        <label>${L.pose}<input name="pose" value="${escapeHtml(c.pose)}" /></label>
+                        <label>${L.stats}<input name="stats" value="${escapeHtml(c.stats)}" /></label>
+                        <label class="msb-span-2">${L.items}<input name="items" value="${escapeHtml(c.items)}" /></label>
                     </div>
                 </form>
             `;
@@ -1149,7 +1265,7 @@ HP:
         const archiveBanner = isArchived
             ? `
                 <div class="msb-archive-banner">
-                    <span>장면 밖 마지막 기록${(c.lastTime || c.lastLocation) ? ` · ${escapeHtml([c.lastTime, c.lastLocation].filter(Boolean).join(' · '))}` : ''}</span>
+                    <span>${L.archiveBanner}${(c.lastTime || c.lastLocation) ? ` · ${escapeHtml([c.lastTime, c.lastLocation].filter(Boolean).join(' · '))}` : ''}</span>
                     <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tab" data-tab="user">← ${escapeHtml(personaName)}</div>
                 </div>
             `
@@ -1157,19 +1273,20 @@ HP:
 
         const detailRows = [];
         if (detailMode === 'full') {
-            detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">외형</span><span class="msb-dv">${renderDiffText(c.appearance, prevChar?.appearance)}</span></div>`);
-            detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">복장</span><span class="msb-dv">${renderDiffText(c.outfit, prevChar?.outfit)}</span></div>`);
-            detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">자세</span><span class="msb-dv">${renderDiffText(c.pose, prevChar?.pose)}</span></div>`);
+            detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.appearance}</span><span class="msb-dv">${renderDiffText(c.appearance, prevChar?.appearance)}</span></div>`);
+            detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.outfit}</span><span class="msb-dv">${renderDiffText(c.outfit, prevChar?.outfit)}</span></div>`);
+            detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.pose}</span><span class="msb-dv">${renderDiffText(c.pose, prevChar?.pose)}</span></div>`);
         } else if (detailMode === 'outfit') {
-            detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">복장</span><span class="msb-dv">${renderDiffText(c.outfit, prevChar?.outfit)}</span></div>`);
+            detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.outfit}</span><span class="msb-dv">${renderDiffText(c.outfit, prevChar?.outfit)}</span></div>`);
         }
-        detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">능력치</span><span class="msb-dv">${renderStats(c.stats)}</span></div>`);
-        detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">소지품</span><span class="msb-dv">${renderDiffText(c.items, prevChar?.items)}</span></div>`);
+        detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.stats}</span><span class="msb-dv">${renderStats(c.stats, isSamgukji)}</span></div>`);
+        detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.items}</span><span class="msb-dv">${renderDiffText(c.items, prevChar?.items)}</span></div>`);
 
         return `
             ${archiveBanner}
             <div class="msb-char-header">
                 <div class="msb-char-title-group">
+                    ${renderFactionSeal(c.faction, isSamgukji)}
                     <strong class="msb-char-name msb-brush-title">${escapeHtml(c.name)}</strong>
                     ${c.emotion ? `<span class="msb-char-emo">${renderDiffText(c.emotion, prevChar?.emotion)}</span>` : ''}
                     <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(c.name)}" data-emo="${escapeHtml(c.emotion)}" title="클릭하여 다른 표정 보기">${escapeHtml(kao)}</div>
@@ -1182,11 +1299,11 @@ HP:
 
             <div class="msb-bars-row">
                 <div class="msb-bar-item">
-                    <div class="msb-bar-label"><span>호감도</span><strong class="msb-mini-heart">♥ ${c.affinity}</strong></div>
+                    <div class="msb-bar-label"><span>${L.affinity}</span><strong class="msb-mini-heart">♥ ${c.affinity}</strong></div>
                     <div class="msb-gauge msb-heart-bar"><i style="width:${c.affinity}%"></i></div>
                 </div>
                 <div class="msb-bar-item">
-                    <div class="msb-bar-label"><span>HP</span><strong class="msb-mini-hp">✚ ${c.hp}</strong></div>
+                    <div class="msb-bar-label"><span>${L.hp}</span><strong class="msb-mini-hp">✚ ${c.hp}</strong></div>
                     <div class="msb-gauge msb-hp-bar"><i style="width:${c.hp}%"></i></div>
                 </div>
             </div>
@@ -1197,7 +1314,7 @@ HP:
         `;
     }
 
-    function renderLogTab(entries) {
+    function renderLogTab(entries, L) {
         const q = state.searchQuery.trim().toLowerCase();
         const filtered = entries.slice().reverse().filter((e) => {
             if (!q) return true;
@@ -1219,14 +1336,14 @@ HP:
 
                     const chips = [];
                     if (e.karma.triggered) {
-                        chips.push(`<span class="msb-log-chip msb-karma-chip">업보 발동${e.karma.reason ? ` · ${escapeHtml(e.karma.reason)}` : ''}</span>`);
+                        chips.push(`<span class="msb-log-chip msb-karma-chip">${L.karma} 발동${e.karma.reason ? ` · ${escapeHtml(e.karma.reason)}` : ''}</span>`);
                     } else if (e.karma.delta && e.karma.delta > 0 && e.karma.reason) {
-                        chips.push(`<span class="msb-log-chip msb-karma-chip">업보 +${e.karma.delta} · ${escapeHtml(e.karma.reason)}</span>`);
+                        chips.push(`<span class="msb-log-chip msb-karma-chip">${L.karma} +${e.karma.delta} · ${escapeHtml(e.karma.reason)}</span>`);
                     }
                     if (e.virtue.triggered) {
-                        chips.push(`<span class="msb-log-chip msb-virtue-chip">선행 발동${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
+                        chips.push(`<span class="msb-log-chip msb-virtue-chip">${L.virtue} 발동${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
                     } else if (e.virtue.delta && e.virtue.delta > 0 && e.virtue.reason) {
-                        chips.push(`<span class="msb-log-chip msb-virtue-chip">선행 +${e.virtue.delta} · ${escapeHtml(e.virtue.reason)}</span>`);
+                        chips.push(`<span class="msb-log-chip msb-virtue-chip">${L.virtue} +${e.virtue.delta} · ${escapeHtml(e.virtue.reason)}</span>`);
                     }
 
                     const metaText = [e.time, e.location].filter(Boolean).join(' · ');
@@ -1249,7 +1366,7 @@ HP:
 
         return `
             <div class="msb-log-search-wrap">
-                <input type="text" class="msb-log-search" data-action="search-log" placeholder="요약, 장소, 업보·선행 사유 검색..." value="${escapeHtml(state.searchQuery)}" />
+                <input type="text" class="msb-log-search" data-action="search-log" placeholder="${escapeHtml(L.logSearch)}" value="${escapeHtml(state.searchQuery)}" />
             </div>
             <div class="msb-log-list">${listHtml}</div>
         `;
@@ -1266,6 +1383,7 @@ HP:
         if (!target) return;
 
         const fd = new FormData(form);
+        target.faction = String(fd.get('faction') || '').trim();
         target.emotion = String(fd.get('emotion') || '').trim();
         target.affinity = Math.max(0, Math.min(100, Number(fd.get('affinity')) || 0));
         target.hp = Math.max(0, Math.min(100, Number(fd.get('hp')) || 0));
@@ -1298,6 +1416,7 @@ HP:
         const prevV = history.prev?.virtue?.value ?? 0;
 
         updated.user = {
+            faction: String(fd.get('faction') || '').trim(),
             role: String(fd.get('role') || '').trim(),
             emotion: String(fd.get('emotion') || '').trim(),
             hp: Math.max(0, Math.min(100, Number(fd.get('hp')) || 0)),
@@ -1491,9 +1610,9 @@ HP:
                         <label>
                             <span>상세 항목</span>
                             <select id="msb-opt-detail" class="text_pole">
-                                <option value="slim" ${s.detailMode === 'slim' ? 'selected' : ''}>슬림 (능력치·소지품)</option>
-                                <option value="outfit" ${s.detailMode === 'outfit' ? 'selected' : ''}>복장만 추가</option>
-                                <option value="full" ${s.detailMode === 'full' ? 'selected' : ''}>전체 (외형·복장·자세)</option>
+                                <option value="slim" ${s.detailMode === 'slim' ? 'selected' : ''}>슬림 (능력·행장)</option>
+                                <option value="outfit" ${s.detailMode === 'outfit' ? 'selected' : ''}>의복만 추가</option>
+                                <option value="full" ${s.detailMode === 'full' ? 'selected' : ''}>전체 표시</option>
                             </select>
                         </label>
                     </div>
