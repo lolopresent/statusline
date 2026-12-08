@@ -7,12 +7,13 @@
     const BUILT_IN_PROMPT = `[필수 시스템 규칙: 스테이터스 레터]
 다른 형식(<state>, <choices> 등)과 완전히 별개로, 모든 응답 출력(</choices> 포함)이 끝난 진짜 맨 마지막 줄에 반드시 아래 <status> 블록을 추가한다.
 - <state> 블록은 <status>를 대신할 수 없으며, 직전 턴에 <status>가 누락되었더라도 이번 응답에서는 무조건 출력한다.
+- 이전 턴의 <status>에 <user> 블록이나 세력 항목이 빠져 있었더라도, 이번 턴부터는 반드시 아래 최신 양식(<user> 블록과 세력 항목 포함)을 빠짐없이 출력한다.
 - 본문이 외국어로 작성되더라도 <status> 블록 안의 항목명과 내용은 반드시 한국어로 적는다.
 - 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게·글머리 기호(-) 같은 마크다운을 절대 쓰지 않는다.
 - 모든 항목은 짧게 쓴다. 숫자 항목을 뺀 나머지는 각각 15자 안팎.
 - {{user}}를 '당신', '너'라고 부르지 않고 이름({{user}})으로 쓴다.
-- 세력: 소속 진영·단체가 있으면 1~2자로 적는다(삼국지는 위·촉·오·한·군웅·재야, 해당 없으면 비움).
-- <user> 블록에는 {{user}}의 현재 상태를 적는다.
+- 세력: {{user}}와 각 인물의 소속 나라·진영을 반드시 적는다. 삼국지 배경이면 '위·촉·오·한·군웅·재야' 중 하나를 적으며, 정식 소속 나라가 없으면 비우지 말고 반드시 '재야'로 적는다.
+- <user> 블록에는 {{user}}의 현재 상태를 반드시 적는다.
   · 감정: 본문에 드러난 {{user}}의 겉분위기·태도 낱말 1~2개 (예: 여유, 경계, 집중).
   · HP는 0~100, 컨디션은 신체·피로 상태(예: 양호, 가벼운 피로, 왼팔 찰과상).
 - 현재 장면에 있거나 방금 대화·설전한 인물마다 <char> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 <char>에 쓰지 않는다. 장면을 완전히 떠난 인물은 뺀다.
@@ -27,9 +28,9 @@
   · 중대(8~12): 업보(배신·중상·누명·파멸 유도) / 선행(손해 감수 구출·희생·용서)
   · 극단(13~15): 업보(살해·고문·대규모 피해) / 선행(목숨 건 구원·다수 구출)
   · 수단과 결과가 엇갈리는 회색지대 행동은 해당하는 쪽을 둘 다 반영한다.
-- 업보·선행 출력 형식: 변동이 없으면 직전 숫자만 적는다(예: 42). 변동이 있을 때만 '누적점수 (+증감, {{user}}의 행동 사유)' 형식으로 적는다(예: 42 (+5, 거짓 밀서로 함정 유도)). 턴 요약 문장을 사유에 복사하지 않는다.
+- 업보·선행 출력 형식: 변동이 없으면 직전 숫자만 적는다(예: 42). 변동이 있을 때만 '누적점수 (+증감, {{user}}의 행동 사유)' 형식으로 적는다(예: 42 (+5, 거짓 밀서로 함정 유도)). 사유는 15자 이내 명사구로 통일하며 턴 요약 문장을 복사하지 않는다.
 - 업보가 100에 닿으면 악행이 되돌아오는 큰 사건을, 선행이 100에 닿으면 보답받는 큰 사건을 그 응답에서 일으키고 해당 수치를 0으로 되돌리며 '0 (보복 발동, 사유)' 또는 '0 (보답 발동, 사유)'로 적는다.
-- 요약: 지금까지의 흐름을 한국어 1문장으로.
+- 요약: 지금까지의 흐름을 한국어 1문장으로 적되, 반드시 '~한다.' 또는 '~했다.' 형태의 평서체(해라체)로 말투를 통일하고 마침표(.)로 끝낸다. '~함', '~임', '~하는 자리' 같은 개조식·명사형 종결은 절대 쓰지 않는다.
 
 <status>
 시간: 
@@ -124,6 +125,7 @@ HP:
     ];
     const DEFAULT_KAOMOJIS = ['(・_・)', '( ˙-˙ )', '(´ー｀)', '( ˘ ᵕ ˘ )', '(・_・;)'];
     const EMPTY_PLACEHOLDERS = new Set(['', '-', '—', '–', '없음', '미정', 'n/a', 'none', 'null', '불명', '모름']);
+    const EMPTY_FACTION_ONLY = new Set(['', '-', '—', '–', '미정', 'n/a', 'none', 'null', '불명', '모름']);
 
     const state = {
         isOpen: false,
@@ -201,19 +203,33 @@ HP:
         };
     }
 
+    function formatSummaryDisplay(text) {
+        const s = String(text || '').trim();
+        if (!s) return '';
+        if (/다$/.test(s)) return `${s}.`;
+        return s;
+    }
+
     function resolveFaction(factionText, isSamgukji) {
         const raw = String(factionText || '').trim();
-        if (!raw || isPlaceholder(raw)) return null;
+        if (!raw || EMPTY_FACTION_ONLY.has(raw.toLowerCase())) return null;
 
         const lower = raw.toLowerCase();
         let key = 'other';
 
-        if (/^(위|위나라|조위|조조|wei|魏)|조조군|위군/.test(lower)) key = 'wei';
-        else if (/^(촉|촉한|촉나라|유비|shu|蜀)|유비군|촉군/.test(lower)) key = 'shu';
-        else if (/^(오|동오|손오|손권|손책|wu|吳|吴)|손가|오군/.test(lower)) key = 'wu';
-        else if (/^(한|한실|황실|후한|동한|헌제|유협|han|漢|汉)|조정/.test(lower)) key = 'han';
-        else if (/군웅|원소|원술|여포|유표|유장|마등|마초|공손찬|동탁|장로|황건|맹획|남만|群/.test(lower)) key = 'qun';
-        else if (/재야|무소속|중립|방랑|유사|야인|객사|민간|野/.test(lower)) key = 'ya';
+        if (/(?:^|[\s(·,])(?:위|위국|위나라|조위|조조|wei|魏)(?:$|[\s)군국나라·,])|조조|조위|위나라|위군/.test(lower)) {
+            key = 'wei';
+        } else if (/(?:^|[\s(·,])(?:촉|촉국|촉한|촉나라|유비|shu|蜀)(?:$|[\s)군국나라·,])|유비|촉한|촉나라|촉군/.test(lower)) {
+            key = 'shu';
+        } else if (/(?:^|[\s(·,])(?:오|오국|동오|손오|오나라|손권|손책|손견|wu|吳|吴)(?:$|[\s)군국나라·,])|동오|손오|오나라|손권|손책|오군/.test(lower)) {
+            key = 'wu';
+        } else if (/(?:^|[\s(·,])(?:한|한실|후한|동한|한나라|황실|조정|헌제|유협|han|漢|汉)(?:$|[\s)군국나라·,])|한실|후한|동한|황실|조정|헌제/.test(lower)) {
+            key = 'han';
+        } else if (/군웅|군벌|원소|원술|여포|유표|유장|마등|마초|공손찬|동탁|장로|황건|맹획|남만|도겸|장수|한수|유언|群/.test(lower)) {
+            key = 'qun';
+        } else if (/재야|무소속|미소속|없음|중립|방랑|유사|야인|객사|민간|유랑|野/.test(lower)) {
+            key = 'ya';
+        }
 
         const meta = FACTION_META[key];
         if (meta) {
@@ -230,8 +246,11 @@ HP:
         };
     }
 
-    function renderFactionSeal(factionText, isSamgukji) {
-        const f = resolveFaction(factionText, isSamgukji);
+    function renderFactionSeal(factionText, isSamgukji, fallbackYa = false) {
+        let f = resolveFaction(factionText, isSamgukji);
+        if (!f && fallbackYa && isSamgukji) {
+            f = { key: 'ya', raw: '미기재', ...FACTION_META.ya };
+        }
         if (!f) return '';
         const script = getSettings().factionScript === 'hangul' ? 'hangul' : 'hanja';
         const displayChar = script === 'hangul' ? f.hangul : f.hanja;
@@ -256,7 +275,7 @@ HP:
         const badgeChar = meta ? (isHangul ? meta.hangul : meta.hanja) : (sealEl.textContent || '').trim();
         const title = meta ? meta.title : (raw || badgeChar);
         const desc = meta ? meta.desc : `${raw} 소속`;
-        const showRawSub = Boolean(meta && raw && !['위', '촉', '오', '한', '군', '야', '군웅', '재야', meta.hanja].includes(raw));
+        const showRawSub = Boolean(meta && raw && !['위', '촉', '오', '한', '군', '야', '군웅', '재야', '없음', '미기재', meta.hanja].includes(raw));
 
         tip.innerHTML = `
             <div class="msb-ftip-head">
@@ -265,7 +284,7 @@ HP:
                 ${showRawSub ? `<span class="msb-ftip-raw">${escapeHtml(raw)}</span>` : ''}
             </div>
             <div class="msb-ftip-desc">${escapeHtml(desc)}</div>
-            <div class="msb-ftip-hint">짧게 누르면 한자·한글 전환</div>
+            <div class="msb-ftip-hint">짧게 누르면 한자·한글 전환${raw === '미기재' ? ' · ✎ 보정으로 직접 지정 가능' : ''}</div>
         `;
 
         tip.style.visibility = 'hidden';
@@ -496,7 +515,7 @@ HP:
 
     function parseUserChunk(rawChunk) {
         const chunk = normalizeStatusLines(rawChunk);
-        const faction = extractFieldAny(chunk, ['세력', '진영', '소속', 'Faction']);
+        const faction = extractFieldAny(chunk, ['세력', '나라', '국가', '소속국', '진영', '소속', 'Faction']);
         const role = extractFieldAny(chunk, ['신분', '칭호', '관직', '직위', '역할']);
         const emotion = extractFieldAny(chunk, ['감정', '분위기', '기분', '태도']);
         const hpRaw = extractFieldAny(chunk, ['HP', '체력', '기력', '생명력']);
@@ -505,11 +524,12 @@ HP:
         const stats = extractFieldAny(chunk, ['능력치', '능력', '스탯', '특성']);
         const items = extractFieldAny(chunk, ['소지품', '행장', '아이템', '물건']);
 
-        const hasAny = [faction, role, emotion, hpRaw, condition, outfit, stats, items].some((v) => !isPlaceholder(v));
+        const cleanFaction = EMPTY_FACTION_ONLY.has(faction.trim().toLowerCase()) ? '' : faction;
+        const hasAny = Boolean(cleanFaction) || [role, emotion, hpRaw, condition, outfit, stats, items].some((v) => !isPlaceholder(v));
         if (!hasAny) return null;
 
         return {
-            faction: isPlaceholder(faction) ? '' : faction,
+            faction: cleanFaction,
             role: isPlaceholder(role) ? '' : role,
             emotion: isPlaceholder(emotion) ? '' : emotion,
             hp: hpRaw ? Math.max(0, Math.min(100, parseNumber(hpRaw, 100))) : 100,
@@ -524,10 +544,10 @@ HP:
         const chunk = normalizeStatusLines(rawChunk);
         const name = extractFieldAny(chunk, ['이름', '인물', '캐릭터', 'Name']);
         if (!name || isPlaceholder(name)) return null;
-        const faction = extractFieldAny(chunk, ['세력', '진영', '소속', 'Faction']);
+        const faction = extractFieldAny(chunk, ['세력', '나라', '국가', '소속국', '진영', '소속', 'Faction']);
         return {
             name,
-            faction: isPlaceholder(faction) ? '' : faction,
+            faction: EMPTY_FACTION_ONLY.has(faction.trim().toLowerCase()) ? '' : faction,
             emotion: extractFieldAny(chunk, ['감정', '기분', '심리']),
             appearance: extractFieldAny(chunk, ['외형', '풍채', '외모', '인상']),
             outfit: extractFieldAny(chunk, ['복장', '의상', '의복', '옷차림', '착장']),
@@ -1106,6 +1126,7 @@ HP:
         const envShort = [latest.time, latest.location].filter(Boolean).join(' · ');
         const envFull = [latest.time, latest.location, latest.weather].filter(Boolean).join(' · ');
         const mainChar = latest.chars[0] || null;
+        const summaryFormatted = formatSummaryDisplay(latest.summary);
         const emblemHtml = isSamgukji
             ? `<span class="msb-stamp">印</span>`
             : `<span class="msb-emblem">💌</span>`;
@@ -1136,7 +1157,7 @@ HP:
 
         let barMiddleHtml = '';
         if (s.barLayout === 'compact') {
-            barMiddleHtml = `<span class="msb-env-only" title="${escapeHtml(envFull)}">${escapeHtml(envShort || latest.summary || '상태 기록됨')}</span>`;
+            barMiddleHtml = `<span class="msb-env-only" title="${escapeHtml(envFull)}">${escapeHtml(envShort || summaryFormatted || '상태 기록됨')}</span>`;
         } else {
             const barMode = s.barMode === 'thought' && mainChar ? 'thought' : 'summary';
             let centerInner = '';
@@ -1153,7 +1174,7 @@ HP:
             } else {
                 centerInner = `
                     <div role="button" tabindex="0" class="msb-mode-btn" data-action="toggle-mode" title="${L.summary} / ${L.thought} 전환">${L.summary}</div>
-                    <span class="msb-center-text">${escapeHtml(latest.summary || '상태 기록됨')}</span>
+                    <span class="msb-center-text">${escapeHtml(summaryFormatted || '상태 기록됨')}</span>
                 `;
             }
             barMiddleHtml = `
@@ -1199,11 +1220,11 @@ HP:
             `
             : '';
 
-        const summaryStripHtml = (state.isOpen && latest.summary)
+        const summaryStripHtml = (state.isOpen && summaryFormatted)
             ? `
                 <div class="msb-summary-strip">
                     <span class="msb-summary-tag">${L.summary}</span>
-                    <span class="msb-summary-body">${escapeHtml(latest.summary)}</span>
+                    <span class="msb-summary-body">${escapeHtml(summaryFormatted)}</span>
                 </div>
             `
             : '';
@@ -1390,7 +1411,7 @@ HP:
         return `
             <div class="msb-char-header">
                 <div class="msb-char-title-group">
-                    ${renderFactionSeal(u.faction, isSamgukji)}
+                    ${renderFactionSeal(u.faction, isSamgukji, true)}
                     <strong class="msb-char-name msb-brush-title">${escapeHtml(personaName)}</strong>
                     ${renderEmotionTags(u.emotion, pu?.emotion)}
                     <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(`__user__:${personaName}`)}" data-emo="${escapeHtml(u.emotion || '여유')}" title="클릭하여 다른 표정 보기">${escapeHtml(userKao)}</div>
@@ -1542,6 +1563,7 @@ HP:
                     }
 
                     const metaText = [e.time, e.location].filter(Boolean).join(' · ');
+                    const summaryText = formatSummaryDisplay(e.summary) || '-';
 
                     return `
                         ${divider}
@@ -1552,7 +1574,7 @@ HP:
                                     ${chips.length ? `<span class="msb-log-chips">${chips.join('')}</span>` : ''}
                                 </div>
                             ` : ''}
-                            <div class="msb-log-summary">${escapeHtml(e.summary || '-')}</div>
+                            <div class="msb-log-summary">${escapeHtml(summaryText)}</div>
                         </div>
                     `;
                 })
@@ -1674,7 +1696,6 @@ HP:
     }
 
     function bindBarEvents(bar) {
-        // 세력 낙관 꾸욱 누르기(0.4초) -> 설명 말풍선
         bar.addEventListener('pointerdown', (e) => {
             const sealEl = e.target.closest('[data-action="faction-seal"]');
             if (!sealEl) return;
@@ -1703,7 +1724,6 @@ HP:
         bar.addEventListener('pointercancel', cancelLongPressTimer);
         bar.addEventListener('pointerleave', cancelLongPressTimer);
 
-        // 모바일 길게 누르기 기본 컨텍스트 메뉴 차단
         bar.addEventListener('contextmenu', (e) => {
             if (e.target.closest('[data-action="faction-seal"]')) {
                 e.preventDefault();
@@ -1711,13 +1731,11 @@ HP:
         });
 
         bar.addEventListener('click', async (e) => {
-            // 설명 말풍선 내부 클릭 시 닫지 않음
             if (e.target.closest('#msb-faction-tip')) {
                 e.stopPropagation();
                 return;
             }
 
-            // 방금 길게 누르기가 발동된 직후 손 떼며 생기는 클릭 무시
             if (Date.now() < longPress.ignoreClickUntil) {
                 e.stopPropagation();
                 return;
