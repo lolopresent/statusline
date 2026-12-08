@@ -3,14 +3,15 @@
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
 
-    const DEFAULT_PROMPT = `[필수 시스템 규칙: 스테이터스 레터]
+    // 확장 내장 프롬프트 (업데이트 시 모든 사용자에게 자동 반영)
+    const BUILT_IN_PROMPT = `[필수 시스템 규칙: 스테이터스 레터]
 다른 형식(<state>, <choices> 등)과 완전히 별개로, 모든 응답 출력(</choices> 포함)이 끝난 진짜 맨 마지막 줄에 반드시 아래 <status> 블록을 추가한다.
 - <state> 블록은 <status>를 대신할 수 없으며, 직전 턴에 <status>가 누락되었더라도 이번 응답에서는 무조건 출력한다.
 - 본문이 외국어로 작성되더라도 <status> 블록 안의 항목명과 내용은 반드시 한국어로 적는다.
 - 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게·글머리 기호(-) 같은 마크다운을 절대 쓰지 않는다.
 - 모든 항목은 짧게 쓴다. 숫자 항목을 뺀 나머지는 각각 15자 안팎.
 - {{user}}를 '당신', '너'라고 부르지 않고 이름({{user}})으로 쓴다.
-- 세력: 위·촉·오·한·군웅·재야 등 소속 진영을 1~2자로 적는다(불명확하면 재야).
+- 세력: 소속 진영·단체가 있으면 1~2자로 적는다(삼국지는 위·촉·오·한·군웅·재야, 해당 없으면 비움).
 - <user> 블록에는 {{user}}의 현재 상태를 적는다.
   · 감정: 본문에 드러난 {{user}}의 겉분위기·태도 낱말 1~2개 (예: 여유, 경계, 집중).
   · HP는 0~100, 컨디션은 신체·피로 상태(예: 양호, 가벼운 피로, 왼팔 찰과상).
@@ -67,14 +68,13 @@ HP:
         injectPrompt: true,
         hideInChat: true,
         showRecoverBtn: false,
-        perChatPrefs: true,    // 채팅방별 테마·ON/OFF 개별 기억
-        chatPrefs: {},         // { [chatKey]: { enabled?: boolean, theme?: string } }
+        perChatPrefs: true,
+        chatPrefs: {},
         theme: 'samgukji',     // 'letter' | 'samgukji'
-        barLayout: 'compact',  // 'compact' (시간·장소만) | 'summary' (요약 포함)
+        barLayout: 'compact',  // 'compact' | 'summary'
         detailMode: 'slim',    // 'slim' | 'outfit' | 'full'
         promptPosition: 1,
         promptDepth: 0,
-        customPrompt: DEFAULT_PROMPT,
         barMode: 'summary',
     };
 
@@ -221,7 +221,6 @@ HP:
         return window.SillyTavern?.getContext?.() || null;
     }
 
-    // 현재 채팅 고유 키 (캐릭터/그룹 + 채팅 ID)
     function getChatKey() {
         const ctx = getCtx();
         if (!ctx) return '';
@@ -298,20 +297,6 @@ HP:
         if (ctx?.saveSettingsDebounced) ctx.saveSettingsDebounced();
     }
 
-    function syncSettingsPanelUI() {
-        const root = document.getElementById('msb-settings-root');
-        if (!root) return;
-        const enabled = getEffectiveEnabled();
-        const theme = getEffectiveTheme();
-
-        const enabledEl = root.querySelector('#msb-opt-enabled');
-        const subEl = root.querySelector('#msb-sub-options');
-        const themeEl = root.querySelector('#msb-opt-theme');
-        if (enabledEl) enabledEl.checked = enabled;
-        if (subEl) subEl.classList.toggle('msb-disabled', !enabled);
-        if (themeEl) themeEl.value = theme;
-    }
-
     function resetTransientState() {
         state.isOpen = false;
         state.activeTab = 'user';
@@ -335,6 +320,7 @@ HP:
         }
     }
 
+    // 내장 프롬프트 직접 주입 (별도 복원/붙여넣기 불필요)
     function syncExtensionPrompt() {
         const ctx = getCtx();
         if (!ctx || typeof ctx.setExtensionPrompt !== 'function') return;
@@ -344,7 +330,7 @@ HP:
         const sysRole = ctx.extension_prompt_roles?.SYSTEM ?? 0;
         const pos = Number(s.promptPosition) === 0 ? inPrompt : inChat;
         const depth = Math.max(0, Number(s.promptDepth) || 0);
-        const text = (getEffectiveEnabled() && s.injectPrompt) ? (s.customPrompt || DEFAULT_PROMPT) : '';
+        const text = (getEffectiveEnabled() && s.injectPrompt) ? BUILT_IN_PROMPT : '';
         try {
             ctx.setExtensionPrompt(PROMPT_KEY, text, pos, depth, false, sysRole);
         } catch (err) {
@@ -657,7 +643,6 @@ HP:
             }
         }
 
-        // 악명·덕망 누적 이력 수집 (사유가 비어 있던 구 턴 증가분도 누락하지 않되, 요약 문장은 절대 복사하지 않음)
         const karmaLogs = [];
         const virtueLogs = [];
         for (let i = entries.length - 1; i >= 0; i--) {
@@ -801,7 +786,6 @@ HP:
         return 'cond-good';
     }
 
-    // 감정을 인물 이름과 명확히 구분되는 소형 태그 칩으로 렌더링
     function renderEmotionTags(curr, prev) {
         const cStr = String(curr || '').trim();
         if (!cStr || isPlaceholder(cStr)) return '';
@@ -1705,86 +1689,242 @@ HP:
         });
     }
 
-    function mountSettingsPanel() {
-        const container = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
-        if (!container || document.getElementById('msb-settings-root')) return Boolean(document.getElementById('msb-settings-root'));
+    // 확장 설정 패널 UI 상태 동기화
+    function syncSettingsPanelUI() {
+        const root = document.getElementById('msb-settings-root');
+        if (!root) return;
 
         const s = getSettings();
         const enabled = getEffectiveEnabled();
         const theme = getEffectiveTheme();
+        const isLight = detectLightTheme();
+        const isSamgukji = theme === 'samgukji';
 
+        root.classList.toggle('msb-light', isLight);
+        root.classList.toggle('msb-dark', !isLight);
+        root.classList.toggle('msb-theme-samgukji', isSamgukji);
+        root.classList.toggle('msb-theme-letter', !isSamgukji);
+
+        const headEmblem = root.querySelector('#msb-set-emblem');
+        if (headEmblem) {
+            headEmblem.innerHTML = isSamgukji ? '<span class="msb-stamp msb-stamp-sm">印</span>' : '💌';
+        }
+
+        const headPill = root.querySelector('#msb-set-status-pill');
+        if (headPill) {
+            headPill.textContent = enabled ? 'ON' : 'OFF';
+            headPill.classList.toggle('is-on', enabled);
+        }
+
+        const enabledEl = root.querySelector('#msb-opt-enabled');
+        if (enabledEl) enabledEl.checked = enabled;
+
+        const scopeHint = root.querySelector('#msb-set-scope-hint');
+        if (scopeHint) {
+            scopeHint.textContent = s.perChatPrefs
+                ? '현재 채팅방에 적용 · 내장 프롬프트 자동 연동'
+                : '전체 채팅방 공통 적용 · 내장 프롬프트 자동 연동';
+        }
+
+        const subEl = root.querySelector('#msb-sub-options');
+        if (subEl) subEl.classList.toggle('msb-disabled', !enabled);
+
+        root.querySelectorAll('[data-set-theme]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.setTheme === theme);
+        });
+        root.querySelectorAll('[data-set-barlayout]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.setBarlayout === s.barLayout);
+        });
+        root.querySelectorAll('[data-set-detail]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.setDetail === s.detailMode);
+        });
+
+        const perChatEl = root.querySelector('#msb-opt-perchat');
+        const hideEl = root.querySelector('#msb-opt-hide');
+        const recoverEl = root.querySelector('#msb-opt-recover');
+        const injectEl = root.querySelector('#msb-opt-inject');
+        const posEl = root.querySelector('#msb-opt-pos');
+        const depthEl = root.querySelector('#msb-opt-depth');
+
+        if (perChatEl) perChatEl.checked = Boolean(s.perChatPrefs);
+        if (hideEl) hideEl.checked = Boolean(s.hideInChat);
+        if (recoverEl) recoverEl.checked = Boolean(s.showRecoverBtn);
+        if (injectEl) injectEl.checked = Boolean(s.injectPrompt);
+        if (posEl) posEl.value = String(Number(s.promptPosition) === 0 ? 0 : 1);
+        if (depthEl) depthEl.value = String(Math.max(0, Number(s.promptDepth) || 0));
+
+        const injectBadge = root.querySelector('#msb-set-prompt-badge');
+        if (injectBadge) {
+            injectBadge.textContent = s.injectPrompt ? '자동 주입 중' : '주입 꺼짐';
+            injectBadge.classList.toggle('is-on', Boolean(s.injectPrompt));
+        }
+    }
+
+    function mountSettingsPanel() {
+        const container = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
+        if (!container) return false;
+        if (document.getElementById('msb-settings-root')) {
+            syncSettingsPanelUI();
+            return true;
+        }
+
+        const s = getSettings();
         const root = document.createElement('div');
         root.id = 'msb-settings-root';
-        root.className = 'inline-drawer';
+        root.className = 'inline-drawer msb-settings-drawer';
         root.innerHTML = `
-            <div class="inline-drawer-toggle inline-drawer-header">
-                <b>💌 스테이터스 레터</b>
+            <div class="inline-drawer-toggle inline-drawer-header msb-set-header">
+                <div class="msb-set-head-left">
+                    <span id="msb-set-emblem" class="msb-set-emblem">💌</span>
+                    <b class="msb-set-title">스테이터스 레터</b>
+                    <span id="msb-set-status-pill" class="msb-set-pill">ON</span>
+                </div>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
-            <div class="inline-drawer-content msb-settings-body">
-                <label class="checkbox_label msb-master-toggle">
-                    <input id="msb-opt-enabled" type="checkbox" ${enabled ? 'checked' : ''} />
-                    <span><b>확장 전체 켜기 (ON / OFF)</b></span>
-                </label>
-                <div id="msb-sub-options" class="msb-sub-options ${enabled ? '' : 'msb-disabled'}">
-                    <div class="msb-settings-grid-3">
-                        <label>
-                            <span>테마</span>
-                            <select id="msb-opt-theme" class="text_pole">
-                                <option value="samgukji" ${theme === 'samgukji' ? 'selected' : ''}>📜 삼국지 (이순신체)</option>
-                                <option value="letter" ${theme === 'letter' ? 'selected' : ''}>💌 레터 (기본)</option>
-                            </select>
+            <div class="inline-drawer-content msb-set-content">
+                <div class="msb-set-shell">
+                    <div class="msb-set-ribbon"></div>
+                    <div class="msb-set-inner">
+
+                        <label class="msb-set-master">
+                            <div class="msb-set-master-text">
+                                <strong>상태창 활성화</strong>
+                                <span id="msb-set-scope-hint">현재 채팅방에 적용 · 내장 프롬프트 자동 연동</span>
+                            </div>
+                            <span class="msb-switch">
+                                <input id="msb-opt-enabled" type="checkbox" />
+                                <span class="msb-switch-track"><i></i></span>
+                            </span>
                         </label>
-                        <label>
-                            <span>하단 바 표시</span>
-                            <select id="msb-opt-barlayout" class="text_pole">
-                                <option value="compact" ${s.barLayout === 'compact' ? 'selected' : ''}>시간·장소만</option>
-                                <option value="summary" ${s.barLayout === 'summary' ? 'selected' : ''}>요약 포함</option>
-                            </select>
-                        </label>
-                        <label>
-                            <span>상세 항목</span>
-                            <select id="msb-opt-detail" class="text_pole">
-                                <option value="slim" ${s.detailMode === 'slim' ? 'selected' : ''}>슬림 (능력·행장)</option>
-                                <option value="outfit" ${s.detailMode === 'outfit' ? 'selected' : ''}>의복만 추가</option>
-                                <option value="full" ${s.detailMode === 'full' ? 'selected' : ''}>전체 표시</option>
-                            </select>
-                        </label>
+
+                        <div id="msb-sub-options" class="msb-set-sub">
+                            <div class="msb-set-block">
+                                <div class="msb-set-label">테마</div>
+                                <div class="msb-theme-grid">
+                                    <div role="button" tabindex="0" class="msb-theme-card msb-tc-letter" data-set-theme="letter">
+                                        <div class="msb-tc-top">
+                                            <span class="msb-tc-icon">💌</span>
+                                            <strong>레터</strong>
+                                            <span class="msb-tc-check">✓</span>
+                                        </div>
+                                        <div class="msb-tc-desc">부드러운 파스텔 편지지</div>
+                                        <div class="msb-tc-swatches">
+                                            <i style="background:#9896d6"></i>
+                                            <i style="background:#9bb7d4"></i>
+                                            <i style="background:#f2b5c4"></i>
+                                            <i style="background:#f3d27a"></i>
+                                        </div>
+                                    </div>
+                                    <div role="button" tabindex="0" class="msb-theme-card msb-tc-samgukji" data-set-theme="samgukji">
+                                        <div class="msb-tc-top">
+                                            <span class="msb-stamp msb-stamp-sm">印</span>
+                                            <strong>삼국지</strong>
+                                            <span class="msb-tc-check">✓</span>
+                                        </div>
+                                        <div class="msb-tc-desc">한지 · 먹선 · 세력 낙관</div>
+                                        <div class="msb-tc-swatches">
+                                            <i style="background:#a83226"></i>
+                                            <i style="background:#244675"></i>
+                                            <i style="background:#266347"></i>
+                                            <i style="background:#b5892b"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="msb-set-block">
+                                <div class="msb-set-label">하단 바 표시</div>
+                                <div class="msb-seg-group msb-seg-2">
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-barlayout="compact">시간 · 장소만</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-barlayout="summary">요약 포함</div>
+                                </div>
+                            </div>
+
+                            <div class="msb-set-block">
+                                <div class="msb-set-label">인물 상세 밀도</div>
+                                <div class="msb-seg-group msb-seg-3">
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="slim">슬림</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="outfit">복장 추가</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="full">전체</div>
+                                </div>
+                            </div>
+
+                            <div class="msb-set-toggle-list">
+                                <label class="msb-toggle-row">
+                                    <div class="msb-toggle-copy">
+                                        <strong>채팅방별 설정 기억</strong>
+                                        <span>방마다 테마와 ON/OFF 상태를 따로 저장</span>
+                                    </div>
+                                    <span class="msb-switch">
+                                        <input id="msb-opt-perchat" type="checkbox" />
+                                        <span class="msb-switch-track"><i></i></span>
+                                    </span>
+                                </label>
+                                <label class="msb-toggle-row">
+                                    <div class="msb-toggle-copy">
+                                        <strong>본문 상태 태그 숨김</strong>
+                                        <span>채팅창에서 &lt;status&gt; 원문을 자동으로 가림</span>
+                                    </div>
+                                    <span class="msb-switch">
+                                        <input id="msb-opt-hide" type="checkbox" />
+                                        <span class="msb-switch-track"><i></i></span>
+                                    </span>
+                                </label>
+                                <label class="msb-toggle-row">
+                                    <div class="msb-toggle-copy">
+                                        <strong>누락 복구 버튼</strong>
+                                        <span>AI가 상태를 빠뜨렸을 때 하단 바에 복구 표시</span>
+                                    </div>
+                                    <span class="msb-switch">
+                                        <input id="msb-opt-recover" type="checkbox" />
+                                        <span class="msb-switch-track"><i></i></span>
+                                    </span>
+                                </label>
+                            </div>
+
+                            <details class="msb-adv-box">
+                                <summary class="msb-adv-summary">
+                                    <span>내장 프롬프트 · 고급 설정</span>
+                                    <span id="msb-set-prompt-badge" class="msb-adv-badge is-on">자동 주입 중</span>
+                                </summary>
+                                <div class="msb-adv-body">
+                                    <label class="msb-toggle-row msb-toggle-compact">
+                                        <div class="msb-toggle-copy">
+                                            <strong>내장 프롬프트 자동 주입</strong>
+                                            <span>꺼두면 프리셋에 직접 넣은 규칙만 사용</span>
+                                        </div>
+                                        <span class="msb-switch">
+                                            <input id="msb-opt-inject" type="checkbox" />
+                                            <span class="msb-switch-track"><i></i></span>
+                                        </span>
+                                    </label>
+                                    <div class="msb-adv-grid">
+                                        <label>
+                                            <span>주입 위치</span>
+                                            <select id="msb-opt-pos" class="msb-set-input">
+                                                <option value="1">채팅 내부 (Depth)</option>
+                                                <option value="0">메인 프롬프트 뒤</option>
+                                            </select>
+                                        </label>
+                                        <label>
+                                            <span>Depth (권장 0)</span>
+                                            <input id="msb-opt-depth" type="number" min="0" max="20" class="msb-set-input" value="${Number(s.promptDepth) || 0}" />
+                                        </label>
+                                    </div>
+                                    <div class="msb-prompt-preview-wrap">
+                                        <div class="msb-prompt-preview-head">
+                                            <span>내장 프롬프트 (자동 적용 · 읽기 전용)</span>
+                                            <div role="button" tabindex="0" id="msb-copy-prompt" class="msb-copy-btn">복사</div>
+                                        </div>
+                                        <pre class="msb-prompt-preview">${escapeHtml(BUILT_IN_PROMPT)}</pre>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <div class="msb-set-foot">단축키 <code>Alt + S</code> 로 상태창을 바로 열고 닫을 수 있습니다.</div>
+                        </div>
+
                     </div>
-                    <label class="checkbox_label">
-                        <input id="msb-opt-perchat" type="checkbox" ${s.perChatPrefs ? 'checked' : ''} />
-                        <span>채팅방별로 테마 · ON/OFF 따로 기억</span>
-                    </label>
-                    <label class="checkbox_label">
-                        <input id="msb-opt-inject" type="checkbox" ${s.injectPrompt ? 'checked' : ''} />
-                        <span>프롬프트 자동 주입 (ON: 내장 버전 / OFF: 프리셋 분리 사용)</span>
-                    </label>
-                    <label class="checkbox_label">
-                        <input id="msb-opt-hide" type="checkbox" ${s.hideInChat ? 'checked' : ''} />
-                        <span>채팅 본문에서 &lt;status&gt; 자동 숨김</span>
-                    </label>
-                    <label class="checkbox_label">
-                        <input id="msb-opt-recover" type="checkbox" ${s.showRecoverBtn ? 'checked' : ''} />
-                        <span>상태 누락 시 1줄 바에 복구 버튼 표시</span>
-                    </label>
-                    <div class="msb-settings-row">
-                        <label>
-                            <span>주입 위치</span>
-                            <select id="msb-opt-pos" class="text_pole">
-                                <option value="1" ${Number(s.promptPosition) === 1 ? 'selected' : ''}>채팅 내부 (Depth 지정)</option>
-                                <option value="0" ${Number(s.promptPosition) === 0 ? 'selected' : ''}>메인 프롬프트 뒤</option>
-                            </select>
-                        </label>
-                        <label>
-                            <span>Depth (권장 0)</span>
-                            <input id="msb-opt-depth" type="number" min="0" max="20" class="text_pole" value="${Number(s.promptDepth) || 0}" />
-                        </label>
-                    </div>
-                    <label class="msb-prompt-label">
-                        <span>내장 상태 기록 규칙 프롬프트</span>
-                        <textarea id="msb-opt-prompt" class="text_pole" rows="8">${escapeHtml(s.customPrompt)}</textarea>
-                    </label>
-                    <button type="button" id="msb-opt-reset" class="menu_button">프롬프트 기본값 복원</button>
                 </div>
             </div>
         `;
@@ -1801,9 +1941,30 @@ HP:
             if (on) scheduleHideAllStatuses();
         });
 
-        root.querySelector('#msb-opt-theme').addEventListener('change', (e) => {
-            setChatOrGlobalPref('theme', e.target.value);
-            renderBar();
+        root.querySelectorAll('[data-set-theme]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                setChatOrGlobalPref('theme', btn.dataset.setTheme);
+                syncSettingsPanelUI();
+                renderBar();
+            });
+        });
+
+        root.querySelectorAll('[data-set-barlayout]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                getSettings().barLayout = btn.dataset.setBarlayout;
+                saveSettings();
+                syncSettingsPanelUI();
+                renderBar();
+            });
+        });
+
+        root.querySelectorAll('[data-set-detail]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                getSettings().detailMode = btn.dataset.setDetail;
+                saveSettings();
+                syncSettingsPanelUI();
+                renderBar();
+            });
         });
 
         root.querySelector('#msb-opt-perchat').addEventListener('change', (e) => {
@@ -1814,24 +1975,6 @@ HP:
             syncExtensionPrompt();
             renderBar();
             if (getEffectiveEnabled()) scheduleHideAllStatuses();
-        });
-
-        root.querySelector('#msb-opt-barlayout').addEventListener('change', (e) => {
-            getSettings().barLayout = e.target.value;
-            saveSettings();
-            renderBar();
-        });
-
-        root.querySelector('#msb-opt-detail').addEventListener('change', (e) => {
-            getSettings().detailMode = e.target.value;
-            saveSettings();
-            renderBar();
-        });
-
-        root.querySelector('#msb-opt-inject').addEventListener('change', (e) => {
-            getSettings().injectPrompt = e.target.checked;
-            saveSettings();
-            syncExtensionPrompt();
         });
 
         root.querySelector('#msb-opt-hide').addEventListener('change', (e) => {
@@ -1847,6 +1990,13 @@ HP:
             renderBar();
         });
 
+        root.querySelector('#msb-opt-inject').addEventListener('change', (e) => {
+            getSettings().injectPrompt = e.target.checked;
+            saveSettings();
+            syncSettingsPanelUI();
+            syncExtensionPrompt();
+        });
+
         root.querySelector('#msb-opt-pos').addEventListener('change', (e) => {
             getSettings().promptPosition = Number(e.target.value);
             saveSettings();
@@ -1859,22 +2009,19 @@ HP:
             syncExtensionPrompt();
         });
 
-        root.querySelector('#msb-opt-prompt').addEventListener('input', (e) => {
-            getSettings().customPrompt = e.target.value;
-            saveSettings();
-            syncExtensionPrompt();
+        root.querySelector('#msb-copy-prompt').addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            try {
+                await navigator.clipboard.writeText(BUILT_IN_PROMPT);
+                btn.textContent = '복사됨 ✓';
+                setTimeout(() => { btn.textContent = '복사'; }, 1500);
+            } catch (_) {
+                btn.textContent = '실패';
+                setTimeout(() => { btn.textContent = '복사'; }, 1500);
+            }
         });
 
-        root.querySelector('#msb-opt-reset').addEventListener('click', () => {
-            const st = getSettings();
-            st.customPrompt = DEFAULT_PROMPT;
-            st.promptDepth = 0;
-            root.querySelector('#msb-opt-prompt').value = DEFAULT_PROMPT;
-            root.querySelector('#msb-opt-depth').value = '0';
-            saveSettings();
-            syncExtensionPrompt();
-        });
-
+        syncSettingsPanelUI();
         return true;
     }
 
@@ -1888,7 +2035,6 @@ HP:
         renderBar();
         scheduleHideAllStatuses();
 
-        // 모바일/느린 DOM 렌더링 대비 지연 재동기화
         setTimeout(() => {
             try {
                 syncSettingsPanelUI();
@@ -1951,7 +2097,6 @@ HP:
             }
         }
 
-        // 채팅방 전환 & 페르소나 변경 즉시 감지 안전장치 (0.8초 주기)
         setInterval(() => {
             try {
                 const curKey = getChatKey();
