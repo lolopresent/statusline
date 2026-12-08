@@ -48,8 +48,9 @@ HP:
     const DEFAULT_SETTINGS = {
         injectPrompt: true,
         hideInChat: true,
+        showRecoverBtn: false,
         promptPosition: 1, // 1 = IN_CHAT, 0 = IN_PROMPT
-        promptDepth: 0,    // 대화 맨 끝 주입 (누락 최소화)
+        promptDepth: 0,
         customPrompt: DEFAULT_PROMPT,
         barMode: 'summary', // 'summary' | 'thought'
     };
@@ -64,7 +65,7 @@ HP:
         { k: ['분노', '화남', '격노', '열받', '짜증', '성남', '울컥', '분개', '적의'], v: ['(╬ಠ益ಠ)', '( ` ω ´ )', '(ಠ_ಠ)', '(ง •̀_•́)ง', '(╯°□°)╯︵ ┻━┻', '(メ｀ロ´)', '(-"-;)', '(｀Д´*)', '(ノಠ益ಠ)ノ', '(╬ Ò﹏Ó)'] },
         { k: ['냉정', '무표정', '무심', '냉담', '차가', '건조', '담담', '침착', '냉철'], v: ['(・_・)', '(ー_ー)', '( -_- )', '(￣ー￣)', '(・-・)', '( ˙-˙ )', '(￣_￣)', '(._. )', '(ㅡ_ㅡ)', '( ﾟ_ﾟ )'] },
         { k: ['슬픔', '우울', '눈물', '비통', '서러', '울음', '상심', '절망', '침울'], v: ['(っ˘̩╭╮˘̩)っ', '(;_;)', '(´；ω；`)', '(T_T)', '(ಥ﹏ಥ)', '(｡•́︿•̀｡)', '(ノД`)・゜・。', '(つ﹏<)･ﾟ｡', '( ; ω ; )', '(இ﹏இ`｡)'] },
-        { k: ['불안', '초조', '걱정', '두려', '공포', '겁', '떨림', '위축', '긴박'], v: ['(；´д｀)ゞ', '(´･_･`)', '( ;´ - `;)', '((+_+))', '(´·ω·`)', '(;°;ω;°;)', '(⊙﹏⊙)', '(´Д｀;)', '((´д｀))', '(°﹏°;)'] },
+        { k: ['불안', '초조', '걱정', '두려', '공포', '겁', '떨림', '위축', '긴박', '우려'], v: ['(；´д｀)ゞ', '(´･_･`)', '( ;´ - `;)', '((+_+))', '(´·ω·`)', '(;°;ω;°;)', '(⊙﹏⊙)', '(´Д｀;)', '((´д｀))', '(°﹏°;)'] },
         { k: ['능글', '계략', '음흉', '여유만만', '장난', '놀림', '짖궂', '도발', '흥미진진'], v: ['(¬‿¬ )', '(￣ー￣)ﾆﾔﾘ', '( ͡° ͜ʖ ͡°)', '( ‾́ ◡ ‾́ )', '(¯﹃¯)', '(✧ω✧)', '( ･ิω･ิ)', '(￣ω￣;)', '( ՞ਊ ՞)', '(¬_¬)ﾉ'] },
         { k: ['결의', '비장', '집중', '진지', '각오', '단호', '의지', '투지', '몰입'], v: ['(ง •̀_•́)ง', '( •̀ ω •́ )✧', '(•̀_•́)', '(๑•̀ㅂ•́)و✧', '( ｰ`дｰ´)ｷﾘｯ', '(｀・ω・´)', '( •̀_•́ )', '(ง •̀_•́)ง✧', '(•̀o•́)ง', '( •̀ᴗ•́ )و'] },
         { k: ['부끄', '수줍', '민망', '얼굴붉', '쑥스', '창피', '머쓱', '어색'], v: ['(*/ω＼*)', '(〃ﾉωﾉ)', '(⁄ ⁄•⁄-⁄•⁄ ⁄)', '(｡ﾉω＼｡)', '(//∇//)', '(〃▽〃)', '(´///ω///`)', '( ⸝⸝•ᴗ•⸝⸝ )', '(*ﾉ∀`*)', '(〃ﾟ3ﾟ〃)'] },
@@ -85,7 +86,7 @@ HP:
         { k: ['자신', '당당', '승리', '기세', '통쾌', '만족', '확신'], v: ['( •̀ ω •́ )✧', '(￣^￣)ゞ', '(๑•̀ㅂ•́)و✧', '( ｰ`дｰ´)', 'ヽ(•̀ω•́ )ゝ', '(✧ω✧)', '( • ̀ω•́ )✧', '(•̀ᴗ•́)و', '(￣▽￣)V', '(≧∇≦)b'] },
         { k: ['배고', '식욕', '먹방', '맛있', '군침'], v: ['(๑´ڡ`๑)', '(´～｀)', '(¯﹃¯)', '( ˘▽˘)っ', '(っ˘ڡ˘ς)', '(๑´ㅂ`๑)', '(๑˃̵ᴗ˂̵)', 'ψ(｀∇´)ψ', '( ´∀`)', '(๑•̀ㅂ•́)و'] },
         { k: ['숨김', '훔쳐', '몰래', '은밀', '조용', '비밀', '눈치'], v: ['|ω・)', '|дﾟ)', '壁|ω･`)', '(・ω|', '|･ω･`)', '( ˙꒳​˙ )', '(/ω＼)', '(¬_¬ )', '( ･×･ )', '( ˘ ³˘)'] },
-        { k: ['도망', '회피', '급함', '바쁨', '분주', '초조'], v: ['ε=ε=┏( >_<)┛', '三( o･ω･)o', '(((┏(;￣▽￣)┛', 'ε=ε=(っ*´□`)っ', '┗(｀ー´)┓', 'ヽ(￣д￣;)ノ', 'ε=(/*~▽)/', '(((((;°Д°)'] },
+        { k: ['도망', '회피', '급함', '바쁨', '분주'], v: ['ε=ε=┏( >_<)┛', '三( o･ω･)o', '(((┏(;￣▽￣)┛', 'ε=ε=(っ*´□`)っ', '┗(｀ー´)┓', 'ヽ(￣д￣;)ノ', 'ε=(/*~▽)/', '(((((;°Д°)'] },
         { k: ['고양이', '냥', '동물', '순함', '폭신'], v: ['(=^･ω･^=)', '(=´ω`=)', '(=①ω①=)', '(=｀ω´=)', '(^・ω・^ )', '(=^･^=)', '(=^･ｪ･^=)', 'ฅ^•ﻌ•^ฅ', '(ﾐⓛᆽⓛﾐ)', '(=ＴェＴ=)'] },
     ];
     const DEFAULT_KAOMOJIS = ['(・_・)', '( ˙-˙ )', '(´ー｀)', '( ˘ ᵕ ˘ )', '(・_・;)'];
@@ -150,18 +151,12 @@ HP:
             .replace(/'/g, '&#39;');
     }
 
-    // 실리태번 테마의 글자/배경 명도로 라이트·다크 자동 판별
     function detectLightTheme() {
         try {
-            const parseRgb = (colorStr) => {
-                const m = String(colorStr || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-                if (!m) return null;
-                return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
-            };
-            const textColor = parseRgb(getComputedStyle(document.body).color);
-            if (textColor) {
-                const textLum = 0.299 * textColor.r + 0.587 * textColor.g + 0.114 * textColor.b;
-                return textLum < 135; // 글자가 어두우면 라이트 테마
+            const m = String(getComputedStyle(document.body).color || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+            if (m) {
+                const textLum = 0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3]);
+                return textLum < 135;
             }
         } catch (_) {}
         return false;
@@ -171,7 +166,6 @@ HP:
         return EMPTY_PLACEHOLDERS.has(String(val || '').trim().toLowerCase());
     }
 
-    // 마크다운 기호(-, *, **, `, >)를 벗겨내 파싱 안정성 확보
     function normalizeStatusLines(text) {
         return String(text || '')
             .split(/\r?\n/)
@@ -186,11 +180,9 @@ HP:
             .join('\n');
     }
 
-    // 줄바꿈을 넘기지 않고 같은 줄 값만 추출 + 별칭 키 지원
     function extractFieldAny(block, keys) {
         const keyList = Array.isArray(keys) ? keys : [keys];
-        const keyPattern = keyList.join('|');
-        const regex = new RegExp(`^[ \\t]*(?:${keyPattern})[ \\t]*[:：][ \\t]*(.*)$`, 'mi');
+        const regex = new RegExp(`^[ \\t]*(?:${keyList.join('|')})[ \\t]*[:：][ \\t]*(.*)$`, 'mi');
         const m = block.match(regex);
         return m ? m[1].trim() : '';
     }
@@ -249,14 +241,12 @@ HP:
 
     function parseStatusBlock(rawText) {
         if (!rawText) return null;
-        // 닫는 태그가 잘렸더라도 메시지 끝까지 최대한 복구 파싱
         const match = rawText.match(/<(?:status|status_block)\b[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/i);
         if (!match) return null;
 
         const body = match[1];
         const chars = [];
 
-        // 1) <char>, <character>, <npc> 태그 기반 파싱 (닫힘 누락도 허용)
         const charTagRegex = /<(?:char|character|npc)\b[^>]*>([\s\S]*?)(?:<\/(?:char|character|npc)>|(?=<(?:char|character|npc)\b)|(?=\n\s*(?:업보|선행|요약)\s*[:：])|$)/gi;
         let cm;
         while ((cm = charTagRegex.exec(body)) !== null) {
@@ -264,7 +254,6 @@ HP:
             if (parsedChar) chars.push(parsedChar);
         }
 
-        // 2) AI가 <char> 태그를 빼먹고 '이름:'부터 바로 나열한 경우 자동 복구 파싱
         let outside = body.replace(charTagRegex, '');
         if (chars.length === 0) {
             const normBody = normalizeStatusLines(body);
@@ -473,18 +462,6 @@ HP:
         state.kaomojiIndexMap[charName] = (curr + 1) % pool.length;
     }
 
-    function getSealTone(name) {
-        let h = 0;
-        const s = String(name || '');
-        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-        return `seal-${h % 6}`;
-    }
-
-    function getInitial(name) {
-        const s = String(name || '').trim();
-        return s ? s.charAt(0) : '·';
-    }
-
     function getRelationStage(aff) {
         if (aff < 20) return { label: '적대', cls: 'rel-hostile' };
         if (aff < 40) return { label: '경계', cls: 'rel-wary' };
@@ -495,17 +472,17 @@ HP:
     }
 
     function getKarmaStage(val, triggered) {
-        if (triggered) return { label: '보복 발동', cls: 'is-alert' };
-        if (val >= 85) return { label: '보복 임박', cls: 'is-alert' };
-        if (val >= 70) return { label: '경고', cls: 'is-warn' };
+        if (triggered) return { label: '보복 발동', cls: 'msb-alert' };
+        if (val >= 85) return { label: '보복 임박', cls: 'msb-alert' };
+        if (val >= 70) return { label: '경고', cls: 'msb-warn' };
         if (val >= 30) return { label: '누적', cls: '' };
         return { label: '평온', cls: '' };
     }
 
     function getVirtueStage(val, triggered) {
-        if (triggered) return { label: '보답 발동', cls: 'is-alert' };
-        if (val >= 85) return { label: '보답 임박', cls: 'is-alert' };
-        if (val >= 70) return { label: '충만', cls: 'is-warn' };
+        if (triggered) return { label: '보답 발동', cls: 'msb-alert' };
+        if (val >= 85) return { label: '보답 임박', cls: 'msb-alert' };
+        if (val >= 70) return { label: '충만', cls: 'msb-warn' };
         if (val >= 30) return { label: '축적', cls: '' };
         return { label: '미미', cls: '' };
     }
@@ -533,758 +510,4 @@ HP:
         }
 
         const pSents = new Set(pStr.split(/(?<=[.!?…])\s+/).map((s) => s.trim()).filter(Boolean));
-        const cSents = cStr.split(/(?<=[.!?…])\s+/);
-        if (cSents.length > 1) {
-            return cSents
-                .map((s) => (pSents.has(s.trim()) ? escapeHtml(s) : `<span class="msb-diff">${escapeHtml(s)}</span>`))
-                .join(' ');
-        }
-
-        return `<span class="msb-diff">${escapeHtml(cStr)}</span>`;
-    }
-
-    function renderStats(statsText) {
-        if (!statsText) return '<span class="msb-muted">-</span>';
-        const items = statsText.split(/\s*[,·/]\s*/).map((s) => s.trim()).filter(Boolean);
-        return `<div class="msb-stats-wrap">${items
-            .map((item) => {
-                const m = item.match(/^(.+?)\s*[:：]?\s*(\d+)(.*)$/);
-                if (!m) return `<span class="msb-stat-chip">${escapeHtml(item)}</span>`;
-                const label = m[1].trim();
-                const num = Number(m[2]);
-                const suffix = m[3] || '';
-                const pct = Math.max(0, Math.min(100, num));
-                const tier = num >= 90 ? 'tier-s' : num >= 75 ? 'tier-a' : num >= 55 ? 'tier-b' : 'tier-c';
-                return `
-                    <span class="msb-stat-chip ${tier}">
-                        <span class="msb-stat-label">${escapeHtml(label)}</span>
-                        <span class="msb-stat-num">${escapeHtml(String(num) + suffix)}</span>
-                        <span class="msb-stat-bar"><i style="width:${pct}%"></i></span>
-                    </span>
-                `;
-            })
-            .join('')}</div>`;
-    }
-
-    // 본문에서 <status> 자동 숨김 (태그·이스케이프·코드블록·텍스트 폴백 전부 대응)
-    function hideStatusInMessageElement(mesEl) {
-        const s = getSettings();
-        if (!s.hideInChat || !mesEl) return;
-
-        const mesIdAttr = mesEl.getAttribute('mesid');
-        if (mesIdAttr === null) return;
-        const mesId = Number(mesIdAttr);
-        const ctx = getCtx();
-        const raw = ctx?.chat?.[mesId]?.mes || '';
-        if (!/<(?:status|status_block)\b/i.test(raw)) return;
-
-        const mesText = mesEl.querySelector('.mes_text');
-        if (!mesText) return;
-
-        mesText.querySelectorAll('status, custom-status, status_block, custom-status_block').forEach((node) => {
-            node.classList.add('msb-hidden-status');
-        });
-
-        mesText.querySelectorAll('pre').forEach((pre) => {
-            if (/<status\b/i.test(pre.textContent || '')) {
-                pre.classList.add('msb-hidden-status');
-            }
-        });
-
-        let html = mesText.innerHTML;
-        if (/&lt;(?:status|status_block)\b/i.test(html)) {
-            const cleaned = html
-                .replace(/(?:<p[^>]*>\s*)?&lt;(?:status|status_block)\b[\s\S]*?(?:&lt;\/(?:status|status_block)&gt;|$)(?:\s*<\/p>)?/gi, '')
-                .replace(/(?:<br\s*\/?>|\s|<p>\s*<\/p>)+$/gi, '');
-            if (cleaned !== html) {
-                mesText.innerHTML = cleaned;
-                return;
-            }
-        }
-
-        const textContent = mesText.textContent || '';
-        const looksLikeStatus = /시간\s*[:：]/.test(textContent) && (
-            /장소\s*[:：]/.test(textContent) ||
-            /날씨\s*[:：]/.test(textContent) ||
-            /요약\s*[:：]/.test(textContent) ||
-            /호감도\s*[:：]/.test(textContent) ||
-            !/<\/status>/i.test(raw)
-        );
-        if (!looksLikeStatus) return;
-
-        const children = Array.from(mesText.children);
-        for (let i = children.length - 1; i >= 0; i--) {
-            const child = children[i];
-            if (child.classList.contains('msb-hidden-status')) continue;
-            const t = (child.textContent || '').trim();
-            if (/^(?:[-*•·>]\s*)?시간\s*[:：]/.test(t)) {
-                for (let j = i; j < children.length; j++) {
-                    children[j].classList.add('msb-hidden-status');
-                }
-                return;
-            }
-        }
-
-        const idxRegex = /(?:<br\s*\/?>|\n|<p[^>]*>)\s*(?:[-*•·>]\s*)?시간\s*[:：][\s\S]*$/i;
-        if (idxRegex.test(html)) {
-            const cleaned = html
-                .replace(idxRegex, '')
-                .replace(/(?:<br\s*\/?>|\s)+$/gi, '');
-            if (cleaned !== html) {
-                mesText.innerHTML = cleaned;
-            }
-        }
-    }
-
-    let hideRaf = null;
-    function scheduleHideAllStatuses() {
-        if (hideRaf) return;
-        hideRaf = requestAnimationFrame(() => {
-            hideRaf = null;
-            if (!getSettings().hideInChat) return;
-            document.querySelectorAll('#chat .mes').forEach(hideStatusInMessageElement);
-        });
-    }
-
-    function ensureBarElement() {
-        const sendForm = document.getElementById('send_form');
-        if (!sendForm || !sendForm.parentElement) return null;
-
-        sendForm.parentElement.classList.add('msb-parent-allow-overflow');
-        sendForm.parentElement.classList.toggle('msb-parent-open', state.isOpen);
-
-        let bar = document.getElementById(BAR_ID);
-        if (!bar) {
-            bar = document.createElement('div');
-            bar.id = BAR_ID;
-            bindBarEvents(bar);
-        }
-
-        if (bar.nextElementSibling !== sendForm) {
-            sendForm.parentElement.insertBefore(bar, sendForm);
-        }
-        return bar;
-    }
-
-    function renderBar() {
-        const bar = ensureBarElement();
-        if (!bar) return;
-
-        const isLight = detectLightTheme();
-        bar.classList.toggle('msb-light', isLight);
-        bar.classList.toggle('msb-dark', !isLight);
-
-        const s = getSettings();
-        const history = collectHistory();
-        const { latest, prev, missingLatest, archivedChars, karmaLogs, virtueLogs, entries } = history;
-
-        if (!latest) {
-            bar.style.display = 'none';
-            return;
-        }
-        bar.style.display = 'block';
-        bar.classList.toggle('is-open', state.isOpen);
-
-        if (state.activeTab.startsWith('char:')) {
-            const cIdx = Number(state.activeTab.split(':')[1]);
-            if (!latest.chars[cIdx]) state.activeTab = 'user';
-        }
-
-        const envText = [latest.time, latest.location, latest.weather].filter(Boolean).join(' · ');
-        const mainChar = latest.chars[0] || null;
-        const barMode = s.barMode === 'thought' && mainChar ? 'thought' : 'summary';
-
-        let centerHtml = '';
-        if (barMode === 'thought' && mainChar) {
-            const k = getKaomoji(mainChar.name, mainChar.emotion);
-            centerHtml = `
-                <button type="button" class="msb-mode-btn" data-action="toggle-mode" title="요약 / 속마음 전환">속마음</button>
-                <span class="msb-center-text">
-                    <strong>${escapeHtml(mainChar.name)}</strong>
-                    <span class="msb-inline-kao">${escapeHtml(k)}</span>
-                    <span class="msb-quote">“${escapeHtml(mainChar.thought || '...')}”</span>
-                </span>
-            `;
-        } else {
-            centerHtml = `
-                <button type="button" class="msb-mode-btn" data-action="toggle-mode" title="요약 / 속마음 전환">요약</button>
-                <span class="msb-center-text">${escapeHtml(latest.summary || '상태 기록됨')}</span>
-            `;
-        }
-
-        const moralChips = [];
-        const kData = latest.karma;
-        const vData = latest.virtue;
-
-        if (kData.triggered) {
-            moralChips.push(`<button type="button" class="msb-chip msb-karma is-alert" data-action="open-user">업보 발동${kData.reason ? ` · ${escapeHtml(kData.reason)}` : ''}</button>`);
-        } else if (kData.value >= 85) {
-            moralChips.push(`<button type="button" class="msb-chip msb-karma is-alert" data-action="open-user">업보 임박 ${kData.value}</button>`);
-        } else if (kData.delta && kData.delta > 0) {
-            moralChips.push(`<button type="button" class="msb-chip msb-karma" data-action="open-user">업보 +${kData.delta}${kData.reason ? ` · ${escapeHtml(kData.reason)}` : ''}</button>`);
-        }
-
-        if (vData.triggered) {
-            moralChips.push(`<button type="button" class="msb-chip msb-virtue is-alert" data-action="open-user">선행 발동${vData.reason ? ` · ${escapeHtml(vData.reason)}` : ''}</button>`);
-        } else if (vData.value >= 85) {
-            moralChips.push(`<button type="button" class="msb-chip msb-virtue is-alert" data-action="open-user">선행 임박 ${vData.value}</button>`);
-        } else if (vData.delta && vData.delta > 0) {
-            moralChips.push(`<button type="button" class="msb-chip msb-virtue" data-action="open-user">선행 +${vData.delta}${vData.reason ? ` · ${escapeHtml(vData.reason)}` : ''}</button>`);
-        }
-
-        const missingChip = missingLatest
-            ? `<button type="button" class="msb-chip msb-missing" data-action="recover-status" title="최근 응답에 상태 블록이 누락되었습니다. 클릭하여 직전 상태를 복구합니다.">복구</button>`
-            : '';
-
-        const tabsHtml = [
-            `<button type="button" class="msb-tab ${state.activeTab === 'user' ? 'is-active' : ''}" data-action="tab" data-tab="user">유저</button>`,
-            ...latest.chars.map((c, idx) =>
-                `<button type="button" class="msb-tab ${state.activeTab === `char:${idx}` ? 'is-active' : ''}" data-action="tab" data-tab="char:${idx}">${escapeHtml(c.name)}</button>`
-            ),
-            `<button type="button" class="msb-tab ${state.activeTab === 'log' ? 'is-active' : ''}" data-action="tab" data-tab="log">기록</button>`,
-        ].join('');
-
-        let drawerBodyHtml = '';
-        if (state.isOpen) {
-            if (state.activeTab === 'user') {
-                drawerBodyHtml = renderUserTab(latest, archivedChars, karmaLogs, virtueLogs);
-            } else if (state.activeTab === 'log') {
-                drawerBodyHtml = renderLogTab(entries);
-            } else if (state.activeTab.startsWith('char:')) {
-                const idx = Number(state.activeTab.split(':')[1]);
-                const c = latest.chars[idx];
-                const prevChar = prev?.chars?.find((pc) => pc.name === c?.name) || null;
-                drawerBodyHtml = c ? renderCharTab(c, prevChar, idx) : '';
-            }
-        }
-
-        bar.innerHTML = `
-            <div class="msb-drawer">
-                <div class="msb-ribbon"></div>
-                <div class="msb-drawer-head">
-                    <span class="msb-drawer-brand" title="스테이터스 레터">💌</span>
-                    <div class="msb-tabs">${tabsHtml}</div>
-                    <button type="button" class="msb-close-btn" data-action="close" title="닫기 (Alt+S)">✕</button>
-                </div>
-                <div class="msb-drawer-body">${drawerBodyHtml}</div>
-            </div>
-            <div class="msb-line" data-action="toggle-drawer">
-                <span class="msb-emblem">💌</span>
-                ${envText ? `<span class="msb-env" title="${escapeHtml(envText)}">${escapeHtml(envText)}</span><span class="msb-sep">·</span>` : ''}
-                <div class="msb-center">${centerHtml}</div>
-                <div class="msb-right">
-                    ${missingChip}
-                    ${moralChips.join('')}
-                    <span class="msb-count">${latest.chars.length}명</span>
-                    <span class="msb-caret">${state.isOpen ? '▾' : '▴'}</span>
-                </div>
-            </div>
-        `;
-    }
-
-    function renderUserTab(latest, archivedChars, karmaLogs, virtueLogs) {
-        const k = latest.karma;
-        const v = latest.virtue;
-        const kStage = getKarmaStage(k.value, k.triggered);
-        const vStage = getVirtueStage(v.value, v.triggered);
-
-        const renderLogList = (logs, cls) => {
-            if (!logs.length) return '<div class="msb-empty-sub">아직 기록된 사유가 없습니다.</div>';
-            return `<ul class="msb-moral-history">${logs
-                .map((l) => `<li><span class="${cls}">${l.triggered ? '발동' : `+${l.delta}`}</span>${escapeHtml(l.reason || '-')}</li>`)
-                .join('')}</ul>`;
-        };
-
-        const activeCharsHtml = latest.chars.length
-            ? latest.chars
-                .map((c, idx) => {
-                    const rel = getRelationStage(c.affinity);
-                    const kao = getKaomoji(c.name, c.emotion);
-                    return `
-                        <button type="button" class="msb-char-row" data-action="tab" data-tab="char:${idx}">
-                            <div class="msb-char-row-left">
-                                <span class="msb-seal ${getSealTone(c.name)}">${escapeHtml(getInitial(c.name))}</span>
-                                <strong>${escapeHtml(c.name)}</strong>
-                                ${c.emotion ? `<span class="msb-row-emo">${escapeHtml(c.emotion)}</span>` : ''}
-                                <span class="msb-row-kao">${escapeHtml(kao)}</span>
-                            </div>
-                            <div class="msb-char-row-right">
-                                <span class="msb-rel ${rel.cls}">${rel.label}</span>
-                                <span class="msb-mini-heart">♥ ${c.affinity}</span>
-                                <span class="msb-mini-hp">✚ ${c.hp}</span>
-                            </div>
-                        </button>
-                    `;
-                })
-                .join('')
-            : '<div class="msb-empty-card">현재 장면에 기록된 인물이 없습니다. 다음 본편 응답부터 등장인물이 자동으로 표시됩니다.</div>';
-
-        const archiveHtml = archivedChars.length
-            ? `
-                <div class="msb-section">
-                    <div class="msb-section-title"><span>장면 밖 인물</span><span class="msb-section-pill">${archivedChars.length}</span></div>
-                    <div class="msb-archive-list">
-                        ${archivedChars
-                            .map((c) => {
-                                const open = !!state.expandedArchive[c.name];
-                                const rel = getRelationStage(c.affinity);
-                                return `
-                                    <div class="msb-archive-item ${open ? 'is-expanded' : ''}">
-                                        <button type="button" class="msb-archive-head" data-action="toggle-archive" data-name="${escapeHtml(c.name)}">
-                                            <span class="msb-archive-name">
-                                                <span class="msb-seal sm ${getSealTone(c.name)}">${escapeHtml(getInitial(c.name))}</span>
-                                                <strong>${escapeHtml(c.name)}</strong>
-                                                ${c.lastLocation ? `<span class="msb-muted">${escapeHtml(c.lastLocation)}</span>` : ''}
-                                            </span>
-                                            <span class="msb-archive-stats"><span class="msb-rel ${rel.cls}">${rel.label}</span> ♥ ${c.affinity} · ✚ ${c.hp}</span>
-                                        </button>
-                                        ${open ? `
-                                            <div class="msb-archive-body">
-                                                ${c.thought ? `<div class="msb-archive-thought">“${escapeHtml(c.thought)}”</div>` : ''}
-                                                <div class="msb-archive-meta">감정: ${escapeHtml(c.emotion || '-')} · 복장: ${escapeHtml(c.outfit || '-')}</div>
-                                            </div>
-                                        ` : ''}
-                                    </div>
-                                `;
-                            })
-                            .join('')}
-                    </div>
-                </div>
-            `
-            : '';
-
-        return `
-            <div class="msb-moral-grid">
-                <div class="msb-moral-card is-karma ${kStage.cls}">
-                    <div class="msb-moral-top">
-                        <span class="msb-moral-dot"></span>
-                        <span class="msb-moral-title">업보</span>
-                        <span class="msb-moral-stage">${kStage.label}</span>
-                        <span class="msb-moral-val">${k.value}<small>/100</small></span>
-                    </div>
-                    <div class="msb-gauge"><i style="width:${k.value}%"></i></div>
-                    ${k.triggered ? `<div class="msb-trigger-note">보복 사건 발동${k.reason ? ` — ${escapeHtml(k.reason)}` : ''}</div>` : ''}
-                    ${k.delta && k.delta > 0 ? `<div class="msb-latest-reason">+${k.delta} · ${escapeHtml(k.reason || '변동')}</div>` : ''}
-                    ${renderLogList(karmaLogs, 'msb-karma-tag')}
-                </div>
-                <div class="msb-moral-card is-virtue ${vStage.cls}">
-                    <div class="msb-moral-top">
-                        <span class="msb-moral-dot"></span>
-                        <span class="msb-moral-title">선행</span>
-                        <span class="msb-moral-stage">${vStage.label}</span>
-                        <span class="msb-moral-val">${v.value}<small>/100</small></span>
-                    </div>
-                    <div class="msb-gauge"><i style="width:${v.value}%"></i></div>
-                    ${v.triggered ? `<div class="msb-trigger-note">보답 사건 발동${v.reason ? ` — ${escapeHtml(v.reason)}` : ''}</div>` : ''}
-                    ${v.delta && v.delta > 0 ? `<div class="msb-latest-reason">+${v.delta} · ${escapeHtml(v.reason || '변동')}</div>` : ''}
-                    ${renderLogList(virtueLogs, 'msb-virtue-tag')}
-                </div>
-            </div>
-
-            <div class="msb-section">
-                <div class="msb-section-title"><span>현재 장면 인물</span><span class="msb-section-pill">${latest.chars.length}</span></div>
-                <div class="msb-char-list">${activeCharsHtml}</div>
-            </div>
-
-            ${archiveHtml}
-        `;
-    }
-
-    function renderCharTab(c, prevChar, idx) {
-        const rel = getRelationStage(c.affinity);
-        const kao = getKaomoji(c.name, c.emotion);
-
-        if (state.editMode) {
-            return `
-                <form class="msb-edit-form" data-action="save-edit" data-char-idx="${idx}">
-                    <div class="msb-edit-head">
-                        <strong>${escapeHtml(c.name)} 상태 보정</strong>
-                        <div class="msb-edit-actions">
-                            <button type="submit" class="msb-btn-primary">저장</button>
-                            <button type="button" class="msb-btn-ghost" data-action="cancel-edit">취소</button>
-                        </div>
-                    </div>
-                    <div class="msb-edit-grid">
-                        <label>감정<input name="emotion" value="${escapeHtml(c.emotion)}" /></label>
-                        <label>호감도 (0~100)<input name="affinity" type="number" min="0" max="100" value="${c.affinity}" /></label>
-                        <label>HP (0~100)<input name="hp" type="number" min="0" max="100" value="${c.hp}" /></label>
-                        <label>속마음<input name="thought" value="${escapeHtml(c.thought)}" /></label>
-                        <label>외형<input name="appearance" value="${escapeHtml(c.appearance)}" /></label>
-                        <label>복장<input name="outfit" value="${escapeHtml(c.outfit)}" /></label>
-                        <label>자세<input name="pose" value="${escapeHtml(c.pose)}" /></label>
-                        <label>능력치<input name="stats" value="${escapeHtml(c.stats)}" /></label>
-                        <label class="msb-span-2">소지품<input name="items" value="${escapeHtml(c.items)}" /></label>
-                    </div>
-                </form>
-            `;
-        }
-
-        return `
-            <div class="msb-char-header">
-                <div class="msb-char-title-group">
-                    <span class="msb-seal lg ${getSealTone(c.name)}">${escapeHtml(getInitial(c.name))}</span>
-                    <strong class="msb-char-name">${escapeHtml(c.name)}</strong>
-                    ${c.emotion ? `<span class="msb-char-emo">${renderDiffText(c.emotion, prevChar?.emotion)}</span>` : ''}
-                    <button type="button" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(c.name)}" data-emo="${escapeHtml(c.emotion)}" title="클릭하여 다른 표정 보기">${escapeHtml(kao)}</button>
-                </div>
-                <div class="msb-char-head-right">
-                    <span class="msb-rel ${rel.cls}">${rel.label}</span>
-                    <button type="button" class="msb-btn-ghost" data-action="start-edit">보정</button>
-                </div>
-            </div>
-
-            <div class="msb-bars-row">
-                <div class="msb-bar-item">
-                    <div class="msb-bar-label"><span>호감도</span><strong class="msb-mini-heart">♥ ${c.affinity}</strong></div>
-                    <div class="msb-gauge is-heart"><i style="width:${c.affinity}%"></i></div>
-                </div>
-                <div class="msb-bar-item">
-                    <div class="msb-bar-label"><span>HP</span><strong class="msb-mini-hp">✚ ${c.hp}</strong></div>
-                    <div class="msb-gauge is-hp"><i style="width:${c.hp}%"></i></div>
-                </div>
-            </div>
-
-            ${c.thought ? `<div class="msb-thought-box"><span class="msb-quote-mark">“</span><span class="msb-thought-text">${renderDiffText(c.thought, prevChar?.thought)}</span></div>` : ''}
-
-            <div class="msb-detail-card">
-                <div class="msb-detail-row"><span class="msb-dk">외형</span><span class="msb-dv">${renderDiffText(c.appearance, prevChar?.appearance)}</span></div>
-                <div class="msb-detail-row"><span class="msb-dk">복장</span><span class="msb-dv">${renderDiffText(c.outfit, prevChar?.outfit)}</span></div>
-                <div class="msb-detail-row"><span class="msb-dk">자세</span><span class="msb-dv">${renderDiffText(c.pose, prevChar?.pose)}</span></div>
-                <div class="msb-detail-row"><span class="msb-dk">능력치</span><span class="msb-dv">${renderStats(c.stats)}</span></div>
-                <div class="msb-detail-row"><span class="msb-dk">소지품</span><span class="msb-dv">${renderDiffText(c.items, prevChar?.items)}</span></div>
-            </div>
-        `;
-    }
-
-    function renderLogTab(entries) {
-        const q = state.searchQuery.trim().toLowerCase();
-        const filtered = entries.slice().reverse().filter((e) => {
-            if (!q) return true;
-            const hay = `${e.time} ${e.location} ${e.weather} ${e.summary} ${e.karma.reason} ${e.virtue.reason}`.toLowerCase();
-            return hay.includes(q);
-        });
-
-        let lastSceneKey = '';
-        const listHtml = filtered.length
-            ? filtered
-                .map((e) => {
-                    const sceneKey = `${e.location || ''}`;
-                    let divider = '';
-                    if (sceneKey && sceneKey !== lastSceneKey) {
-                        lastSceneKey = sceneKey;
-                        const label = [e.location, e.weather].filter(Boolean).join(' · ');
-                        divider = `<div class="msb-scene-div"><span>${escapeHtml(label)}</span></div>`;
-                    }
-
-                    const chips = [];
-                    if (e.karma.triggered) {
-                        chips.push(`<span class="msb-log-chip is-karma">업보 발동${e.karma.reason ? ` · ${escapeHtml(e.karma.reason)}` : ''}</span>`);
-                    } else if (e.karma.delta && e.karma.delta > 0) {
-                        chips.push(`<span class="msb-log-chip is-karma">업보 +${e.karma.delta}${e.karma.reason ? ` · ${escapeHtml(e.karma.reason)}` : ''}</span>`);
-                    }
-                    if (e.virtue.triggered) {
-                        chips.push(`<span class="msb-log-chip is-virtue">선행 발동${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
-                    } else if (e.virtue.delta && e.virtue.delta > 0) {
-                        chips.push(`<span class="msb-log-chip is-virtue">선행 +${e.virtue.delta}${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
-                    }
-
-                    const metaText = [e.time, e.location].filter(Boolean).join(' · ');
-
-                    return `
-                        ${divider}
-                        <div class="msb-log-item">
-                            ${(metaText || chips.length) ? `
-                                <div class="msb-log-meta">
-                                    <span>${escapeHtml(metaText)}</span>
-                                    ${chips.length ? `<span class="msb-log-chips">${chips.join('')}</span>` : ''}
-                                </div>
-                            ` : ''}
-                            <div class="msb-log-summary">${escapeHtml(e.summary || '-')}</div>
-                        </div>
-                    `;
-                })
-                .join('')
-            : '<div class="msb-empty-card">표시할 기록이 없습니다.</div>';
-
-        return `
-            <div class="msb-log-search-wrap">
-                <input type="text" class="msb-log-search" data-action="search-log" placeholder="요약, 장소, 업보·선행 사유 검색..." value="${escapeHtml(state.searchQuery)}" />
-            </div>
-            <div class="msb-log-list">${listHtml}</div>
-        `;
-    }
-
-    async function saveCharacterEdit(form) {
-        const ctx = getCtx();
-        const history = collectHistory();
-        if (!ctx || !history.latest) return;
-
-        const charIdx = Number(form.dataset.charIdx);
-        const updated = JSON.parse(JSON.stringify(history.latest));
-        const target = updated.chars[charIdx];
-        if (!target) return;
-
-        const fd = new FormData(form);
-        target.emotion = String(fd.get('emotion') || '').trim();
-        target.affinity = Math.max(0, Math.min(100, Number(fd.get('affinity')) || 0));
-        target.hp = Math.max(0, Math.min(100, Number(fd.get('hp')) || 0));
-        target.thought = String(fd.get('thought') || '').trim();
-        target.appearance = String(fd.get('appearance') || '').trim();
-        target.outfit = String(fd.get('outfit') || '').trim();
-        target.pose = String(fd.get('pose') || '').trim();
-        target.stats = String(fd.get('stats') || '').trim();
-        target.items = String(fd.get('items') || '').trim();
-
-        const newXml = buildStatusXml(updated);
-        const msg = ctx.chat[history.latest.msgIdx];
-        if (msg && typeof msg.mes === 'string') {
-            msg.mes = msg.mes.replace(/<(?:status|status_block)\b[^>]*>[\s\S]*?(?:<\/(?:status|status_block)>|$)/i, newXml);
-            if (typeof ctx.saveChat === 'function') await ctx.saveChat();
-        }
-        state.editMode = false;
-        renderBar();
-        scheduleHideAllStatuses();
-    }
-
-    async function recoverMissingStatus() {
-        const ctx = getCtx();
-        const history = collectHistory();
-        if (!ctx || !history.latest || history.lastAiIdx < 0) return;
-
-        const msg = ctx.chat[history.lastAiIdx];
-        if (!msg || /<(?:status|status_block)\b/i.test(msg.mes || '')) return;
-
-        msg.mes = `${(msg.mes || '').trimEnd()}\n\n${history.latest.rawBlock}`;
-        if (typeof ctx.saveChat === 'function') await ctx.saveChat();
-        renderBar();
-        scheduleHideAllStatuses();
-    }
-
-    function bindBarEvents(bar) {
-        bar.addEventListener('click', async (e) => {
-            const actionEl = e.target.closest('[data-action]');
-            if (!actionEl) return;
-            const action = actionEl.dataset.action;
-
-            e.stopPropagation();
-
-            if (action === 'toggle-drawer') {
-                state.isOpen = !state.isOpen;
-                state.editMode = false;
-                renderBar();
-            } else if (action === 'close') {
-                state.isOpen = false;
-                state.editMode = false;
-                renderBar();
-            } else if (action === 'toggle-mode') {
-                const s = getSettings();
-                s.barMode = s.barMode === 'thought' ? 'summary' : 'thought';
-                saveSettings();
-                renderBar();
-            } else if (action === 'open-user') {
-                state.isOpen = true;
-                state.activeTab = 'user';
-                state.editMode = false;
-                renderBar();
-            } else if (action === 'tab') {
-                state.activeTab = actionEl.dataset.tab;
-                state.editMode = false;
-                renderBar();
-            } else if (action === 'cycle-kao') {
-                cycleKaomoji(actionEl.dataset.name, actionEl.dataset.emo);
-                renderBar();
-            } else if (action === 'toggle-archive') {
-                const name = actionEl.dataset.name;
-                state.expandedArchive[name] = !state.expandedArchive[name];
-                renderBar();
-            } else if (action === 'start-edit') {
-                state.editMode = true;
-                renderBar();
-            } else if (action === 'cancel-edit') {
-                state.editMode = false;
-                renderBar();
-            } else if (action === 'recover-status') {
-                await recoverMissingStatus();
-            }
-        });
-
-        bar.addEventListener('input', (e) => {
-            if (e.target.matches('[data-action="search-log"]')) {
-                state.searchQuery = e.target.value;
-                const pos = e.target.selectionStart;
-                renderBar();
-                const nextInput = bar.querySelector('[data-action="search-log"]');
-                if (nextInput) {
-                    nextInput.focus();
-                    nextInput.setSelectionRange(pos, pos);
-                }
-            }
-        });
-
-        bar.addEventListener('submit', async (e) => {
-            const form = e.target.closest('[data-action="save-edit"]');
-            if (!form) return;
-            e.preventDefault();
-            e.stopPropagation();
-            await saveCharacterEdit(form);
-        });
-    }
-
-    function mountSettingsPanel() {
-        const container = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
-        if (!container || document.getElementById('msb-settings-root')) return;
-
-        const s = getSettings();
-        const root = document.createElement('div');
-        root.id = 'msb-settings-root';
-        root.className = 'inline-drawer';
-        root.innerHTML = `
-            <div class="inline-drawer-toggle inline-drawer-header">
-                <b>💌 스테이터스 레터</b>
-                <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
-            </div>
-            <div class="inline-drawer-content msb-settings-body">
-                <label class="checkbox_label">
-                    <input id="msb-opt-inject" type="checkbox" ${s.injectPrompt ? 'checked' : ''} />
-                    <span>프롬프트 자동 주입 (ON: 내장 버전 / OFF: 프리셋 분리 사용)</span>
-                </label>
-                <label class="checkbox_label">
-                    <input id="msb-opt-hide" type="checkbox" ${s.hideInChat ? 'checked' : ''} />
-                    <span>채팅 본문에서 &lt;status&gt; 자동 숨김</span>
-                </label>
-                <div class="msb-settings-row">
-                    <label>
-                        <span>주입 위치</span>
-                        <select id="msb-opt-pos" class="text_pole">
-                            <option value="1" ${Number(s.promptPosition) === 1 ? 'selected' : ''}>채팅 내부 (Depth 지정)</option>
-                            <option value="0" ${Number(s.promptPosition) === 0 ? 'selected' : ''}>메인 프롬프트 뒤</option>
-                        </select>
-                    </label>
-                    <label>
-                        <span>Depth (권장 0)</span>
-                        <input id="msb-opt-depth" type="number" min="0" max="20" class="text_pole" value="${Number(s.promptDepth) || 0}" />
-                    </label>
-                </div>
-                <label class="msb-prompt-label">
-                    <span>내장 상태 기록 규칙 프롬프트</span>
-                    <textarea id="msb-opt-prompt" class="text_pole" rows="8">${escapeHtml(s.customPrompt)}</textarea>
-                </label>
-                <button type="button" id="msb-opt-reset" class="menu_button">프롬프트 기본값 복원</button>
-            </div>
-        `;
-
-        container.appendChild(root);
-
-        root.querySelector('#msb-opt-inject').addEventListener('change', (e) => {
-            getSettings().injectPrompt = e.target.checked;
-            saveSettings();
-            syncExtensionPrompt();
-        });
-
-        root.querySelector('#msb-opt-hide').addEventListener('change', (e) => {
-            getSettings().hideInChat = e.target.checked;
-            saveSettings();
-            if (e.target.checked) {
-                scheduleHideAllStatuses();
-            } else {
-                document.querySelectorAll('.msb-hidden-status').forEach((el) => el.classList.remove('msb-hidden-status'));
-            }
-        });
-
-        root.querySelector('#msb-opt-pos').addEventListener('change', (e) => {
-            getSettings().promptPosition = Number(e.target.value);
-            saveSettings();
-            syncExtensionPrompt();
-        });
-
-        root.querySelector('#msb-opt-depth').addEventListener('input', (e) => {
-            getSettings().promptDepth = Math.max(0, Number(e.target.value) || 0);
-            saveSettings();
-            syncExtensionPrompt();
-        });
-
-        root.querySelector('#msb-opt-prompt').addEventListener('input', (e) => {
-            getSettings().customPrompt = e.target.value;
-            saveSettings();
-            syncExtensionPrompt();
-        });
-
-        root.querySelector('#msb-opt-reset').addEventListener('click', () => {
-            const st = getSettings();
-            st.customPrompt = DEFAULT_PROMPT;
-            st.promptDepth = 0;
-            root.querySelector('#msb-opt-prompt').value = DEFAULT_PROMPT;
-            root.querySelector('#msb-opt-depth').value = '0';
-            saveSettings();
-            syncExtensionPrompt();
-        });
-    }
-
-    function init() {
-        const ctx = getCtx();
-        if (!ctx) return;
-
-        mountSettingsPanel();
-        syncExtensionPrompt();
-        renderBar();
-        scheduleHideAllStatuses();
-
-        const { eventSource, event_types } = ctx;
-        const onUpdate = () => {
-            renderBar();
-            scheduleHideAllStatuses();
-        };
-
-        [
-            event_types?.CHARACTER_MESSAGE_RENDERED,
-            event_types?.USER_MESSAGE_RENDERED,
-            event_types?.CHAT_CHANGED,
-            event_types?.MESSAGE_EDITED,
-            event_types?.MESSAGE_DELETED,
-            event_types?.MESSAGE_SWIPED,
-            event_types?.MESSAGE_UPDATED,
-            event_types?.GENERATION_ENDED,
-        ]
-            .filter(Boolean)
-            .forEach((ev) => eventSource.on(ev, onUpdate));
-
-        if (event_types?.STREAM_TOKEN_RECEIVED) {
-            eventSource.on(event_types.STREAM_TOKEN_RECEIVED, scheduleHideAllStatuses);
-        }
-
-        const chatEl = document.getElementById('chat');
-        if (chatEl) {
-            const obs = new MutationObserver(() => scheduleHideAllStatuses());
-            obs.observe(chatEl, { childList: true, subtree: true });
-        }
-
-        // 바깥 클릭 시 드로어 닫기
-        document.addEventListener('click', (e) => {
-            if (!state.isOpen) return;
-            const bar = document.getElementById(BAR_ID);
-            if (!bar) return;
-            const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
-            if (!path.includes(bar) && !bar.contains(e.target)) {
-                state.isOpen = false;
-                state.editMode = false;
-                renderBar();
-            }
-        });
-
-        // Alt + S 단축키
-        document.addEventListener('keydown', (e) => {
-            if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 's') {
-                e.preventDefault();
-                state.isOpen = !state.isOpen;
-                state.editMode = false;
-                renderBar();
-            }
-        });
-    }
-
-    if (window.jQuery) {
-        window.jQuery(() => setTimeout(init, 200));
-    } else {
-        window.addEventListener('DOMContentLoaded', () => setTimeout(init, 200));
-    }
-})();
+        const cSents
