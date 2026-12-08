@@ -8,11 +8,11 @@
 다른 형식(<state>, <choices> 등)과 완전히 별개로, 모든 응답 출력(</choices> 포함)이 끝난 진짜 맨 마지막 줄에 반드시 아래 <status> 블록을 추가한다.
 - <state> 블록은 <status>를 대신할 수 없으며, 직전 턴에 <status>가 누락되었더라도 이번 응답에서는 무조건 출력한다.
 - 이전 턴의 <status>에 <user> 블록이나 세력 항목이 빠져 있었더라도, 이번 턴부터는 반드시 아래 최신 양식(<user> 블록과 세력 항목 포함)을 빠짐없이 출력한다.
-- 본문이 외국어로 작성되더라도 <status> 블록 안의 항목명과 내용은 반드시 한국어로 적는다.
+- 본문이나 <state>가 중국어·한자·영어로 작성되더라도 <status> 블록 안의 모든 항목명과 내용(시간·장소·날씨·인물명·신분·소지품·요약 포함)은 한자·중국어·외국어 없이 반드시 순한글과 아라비아 숫자로만 적는다. <state>의 한자 표기를 절대 그대로 복사하지 않는다. (예: 建安二年春 清晨 → 건안 2년 봄 이른 아침 / 豫州 許縣 曹軍大營 → 예주 허현 조조군 대영)
 - 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게·글머리 기호(-) 같은 마크다운을 절대 쓰지 않는다.
 - 모든 항목은 짧게 쓴다. 숫자 항목을 뺀 나머지는 각각 15자 안팎.
 - {{user}}를 '당신', '너'라고 부르지 않고 이름({{user}})으로 쓴다.
-- 세력: {{user}}와 각 인물의 소속 나라·진영을 반드시 적는다. 삼국지 배경이면 '위·촉·오·한·군웅·재야' 중 하나를 적으며, 정식 소속 나라가 없으면 비우지 말고 반드시 '재야'로 적는다.
+- 세력: {{user}}와 각 인물의 소속 나라·진영을 반드시 한글로 적는다. 삼국지 배경이면 '위·촉·오·한·군웅·재야' 중 하나를 적으며, 정식 소속 나라가 없으면 비우지 말고 반드시 '재야'로 적는다.
 - <user> 블록에는 {{user}}의 현재 상태를 반드시 적는다.
   · 감정: 본문에 드러난 {{user}}의 겉분위기·태도 낱말 1~2개 (예: 여유, 경계, 집중).
   · HP는 0~100, 컨디션은 신체·피로 상태(예: 양호, 가벼운 피로, 왼팔 찰과상).
@@ -81,12 +81,12 @@ HP:
     };
 
     const FACTION_META = {
-        wei: { hanja: '魏', hangul: '위', title: '위 (魏 · 조위)', desc: '조조가 이끄는 북방의 패권 진영' },
-        shu: { hanja: '蜀', hangul: '촉', title: '촉 (蜀 · 촉한)', desc: '유비가 한실 부흥을 내걸고 세운 진영' },
-        wu:  { hanja: '吳', hangul: '오', title: '오 (吳 · 동오)', desc: '손씨 가문이 다스리는 강동 진영' },
-        han: { hanja: '漢', hangul: '한', title: '한 (漢 · 한실)', desc: '헌제와 후한 황실, 조정 직속 신하' },
-        qun: { hanja: '群', hangul: '군', title: '군 (群 · 군웅)', desc: '원소·여포·동탁 등 위·촉·오 외의 지방 군벌 세력' },
-        ya:  { hanja: '野', hangul: '야', title: '야 (野 · 재야)', desc: '어느 진영에도 속하지 않은 무소속·야인·민간 인물' },
+        wei: { hanja: '魏', hangul: '위', title: '조위 (魏)', desc: '조조가 이끄는 북방의 패권 진영' },
+        shu: { hanja: '蜀', hangul: '촉', title: '촉한 (蜀)', desc: '유비가 한실 부흥을 내걸고 세운 진영' },
+        wu:  { hanja: '吳', hangul: '오', title: '동오 (吳)', desc: '손씨 가문이 다스리는 강동 진영' },
+        han: { hanja: '漢', hangul: '한', title: '한실 (漢)', desc: '헌제와 후한 황실, 조정 직속 신하' },
+        qun: { hanja: '群', hangul: '군', title: '군웅 (群)', desc: '원소·여포·동탁 등 위·촉·오 외의 지방 군벌 세력' },
+        ya:  { hanja: '野', hangul: '야', title: '재야 (野)', desc: '어느 진영에도 속하지 않은 무소속·야인·민간 인물' },
     };
 
     const KAOMOJI_DB = [
@@ -275,7 +275,7 @@ HP:
         const badgeChar = meta ? (isHangul ? meta.hangul : meta.hanja) : (sealEl.textContent || '').trim();
         const title = meta ? meta.title : (raw || badgeChar);
         const desc = meta ? meta.desc : `${raw} 소속`;
-        const showRawSub = Boolean(meta && raw && !['위', '촉', '오', '한', '군', '야', '군웅', '재야', '없음', '미기재', meta.hanja].includes(raw));
+        const showRawSub = Boolean(meta && raw && !['위', '촉', '오', '한', '군', '야', '조위', '촉한', '동오', '한실', '군웅', '재야', '없음', '미기재', meta.hanja].includes(raw));
 
         tip.innerHTML = `
             <div class="msb-ftip-head">
@@ -295,12 +295,13 @@ HP:
         const tipH = tip.offsetHeight;
         const margin = 10;
 
-        let left = rect.left + rect.width / 2 - tipW / 2;
+        let left = rect.left;
         left = Math.max(margin, Math.min(window.innerWidth - tipW - margin, left));
 
-        let top = rect.top - tipH - 8;
-        if (top < margin) {
-            top = Math.min(window.innerHeight - tipH - margin, rect.bottom + 8);
+        // 기본적으로 낙관 아래쪽으로 열어 상단 탭과 전황 줄을 가리지 않도록 배치
+        let top = rect.bottom + 6;
+        if (top + tipH > window.innerHeight - margin) {
+            top = Math.max(margin, rect.top - tipH - 6);
         }
 
         tip.style.left = `${Math.round(left)}px`;
@@ -624,6 +625,35 @@ HP:
         };
     }
 
+    function parseMessageStatus(msg) {
+        if (!msg) return null;
+        const disp = msg.extra?.display_text;
+        const dispParsed = disp ? parseStatusBlock(disp) : null;
+        const mesParsed = parseStatusBlock(msg.mes || '');
+
+        if (dispParsed && mesParsed) {
+            const dispSample = `${dispParsed.time}${dispParsed.location}${dispParsed.summary}`;
+            const mesSample = `${mesParsed.time}${mesParsed.location}${mesParsed.summary}`;
+            const dispHasHangul = /[가-힣]/.test(dispSample);
+            const mesHasHanja = /[\u4E00-\u9FFF]/.test(mesSample);
+            if (dispHasHangul && (mesHasHanja || !/[가-힣]/.test(mesSample))) {
+                return dispParsed;
+            }
+        }
+        return mesParsed || dispParsed;
+    }
+
+    function replaceStatusInMessage(msg, newXml) {
+        if (!msg) return;
+        const rx = /<(?:status|status_block)\b[^>]*>[\s\S]*?(?:<\/(?:status|status_block)>|$)/i;
+        if (typeof msg.mes === 'string' && rx.test(msg.mes)) {
+            msg.mes = msg.mes.replace(rx, newXml);
+        }
+        if (typeof msg.extra?.display_text === 'string' && rx.test(msg.extra.display_text)) {
+            msg.extra.display_text = msg.extra.display_text.replace(rx, newXml);
+        }
+    }
+
     function buildStatusXml(data) {
         const formatMoral = (m, triggerWord) => {
             if (m.triggered) return `0 (${triggerWord} 발동${m.reason ? `, ${m.reason}` : ''})`;
@@ -694,7 +724,7 @@ HP:
             const msg = ctx.chat[i];
             if (!msg || msg.is_system) continue;
             if (!msg.is_user) lastAiIdx = i;
-            const parsed = parseStatusBlock(msg.mes || '');
+            const parsed = parseMessageStatus(msg);
             if (parsed) {
                 const prevEntry = entries.length ? entries[entries.length - 1] : null;
                 parsed.karmaDiff = prevEntry ? (parsed.karma.value - prevEntry.karma.value) : parsed.karma.value;
@@ -976,7 +1006,8 @@ HP:
         if (mesIdAttr === null) return;
         const mesId = Number(mesIdAttr);
         const ctx = getCtx();
-        const raw = ctx?.chat?.[mesId]?.mes || '';
+        const msg = ctx?.chat?.[mesId];
+        const raw = `${msg?.mes || ''}\n${msg?.extra?.display_text || ''}`;
         if (!/<(?:status|status_block)\b/i.test(raw)) return;
 
         const mesText = mesEl.querySelector('.mes_text');
@@ -1613,8 +1644,8 @@ HP:
 
         const newXml = buildStatusXml(updated);
         const msg = ctx.chat[history.latest.msgIdx];
-        if (msg && typeof msg.mes === 'string') {
-            msg.mes = msg.mes.replace(/<(?:status|status_block)\b[^>]*>[\s\S]*?(?:<\/(?:status|status_block)>|$)/i, newXml);
+        if (msg) {
+            replaceStatusInMessage(msg, newXml);
             if (typeof ctx.saveChat === 'function') await ctx.saveChat();
         }
         state.editMode = false;
@@ -1665,8 +1696,8 @@ HP:
 
         const newXml = buildStatusXml(updated);
         const msg = ctx.chat[history.latest.msgIdx];
-        if (msg && typeof msg.mes === 'string') {
-            msg.mes = msg.mes.replace(/<(?:status|status_block)\b[^>]*>[\s\S]*?(?:<\/(?:status|status_block)>|$)/i, newXml);
+        if (msg) {
+            replaceStatusInMessage(msg, newXml);
             if (typeof ctx.saveChat === 'function') await ctx.saveChat();
         }
         state.userEditMode = false;
@@ -1680,9 +1711,12 @@ HP:
         if (!ctx || !history.latest || history.lastAiIdx < 0) return;
 
         const msg = ctx.chat[history.lastAiIdx];
-        if (!msg || /<(?:status|status_block)\b/i.test(msg.mes || '')) return;
+        if (!msg || /<(?:status|status_block)\b/i.test(`${msg.mes || ''}${msg.extra?.display_text || ''}`)) return;
 
         msg.mes = `${(msg.mes || '').trimEnd()}\n\n${history.latest.rawBlock}`;
+        if (typeof msg.extra?.display_text === 'string') {
+            msg.extra.display_text = `${msg.extra.display_text.trimEnd()}\n\n${history.latest.rawBlock}`;
+        }
         if (typeof ctx.saveChat === 'function') await ctx.saveChat();
         renderBar();
         scheduleHideAllStatuses();
