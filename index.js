@@ -70,12 +70,22 @@ HP:
         showRecoverBtn: false,
         perChatPrefs: true,
         chatPrefs: {},
-        theme: 'samgukji',     // 'letter' | 'samgukji'
-        barLayout: 'compact',  // 'compact' | 'summary'
-        detailMode: 'slim',    // 'slim' | 'outfit' | 'full'
+        theme: 'samgukji',      // 'letter' | 'samgukji'
+        factionScript: 'hanja', // 'hanja' | 'hangul'
+        barLayout: 'compact',   // 'compact' | 'summary'
+        detailMode: 'slim',     // 'slim' | 'outfit' | 'full'
         promptPosition: 1,
         promptDepth: 0,
         barMode: 'summary',
+    };
+
+    const FACTION_META = {
+        wei: { hanja: '魏', hangul: '위', title: '위 (魏 · 조위)', desc: '조조가 이끄는 북방의 패권 진영' },
+        shu: { hanja: '蜀', hangul: '촉', title: '촉 (蜀 · 촉한)', desc: '유비가 한실 부흥을 내걸고 세운 진영' },
+        wu:  { hanja: '吳', hangul: '오', title: '오 (吳 · 동오)', desc: '손씨 가문이 다스리는 강동 진영' },
+        han: { hanja: '漢', hangul: '한', title: '한 (漢 · 한실)', desc: '헌제와 후한 황실, 조정 직속 신하' },
+        qun: { hanja: '群', hangul: '군', title: '군 (群 · 군웅)', desc: '원소·여포·동탁 등 위·촉·오 외의 지방 군벌 세력' },
+        ya:  { hanja: '野', hangul: '야', title: '야 (野 · 재야)', desc: '어느 진영에도 속하지 않은 무소속·야인·민간 인물' },
     };
 
     const KAOMOJI_DB = [
@@ -131,6 +141,13 @@ HP:
         initialized: false,
     };
 
+    const longPress = {
+        timer: null,
+        startX: 0,
+        startY: 0,
+        ignoreClickUntil: 0,
+    };
+
     function getLabels(isSamgukji) {
         if (isSamgukji) {
             return {
@@ -184,37 +201,96 @@ HP:
         };
     }
 
-    function renderFactionSeal(factionText, isSamgukji) {
+    function resolveFaction(factionText, isSamgukji) {
         const raw = String(factionText || '').trim();
-        if (!raw || isPlaceholder(raw)) return '';
+        if (!raw || isPlaceholder(raw)) return null;
 
         const lower = raw.toLowerCase();
-        let ch = '';
-        let cls = 'fac-other';
+        let key = 'other';
 
-        if (/^(위|위나라|조위|조조|wei|魏)|조조군|위군/.test(lower)) {
-            ch = '魏';
-            cls = 'fac-wei';
-        } else if (/^(촉|촉한|촉나라|유비|shu|蜀)|유비군|촉군/.test(lower)) {
-            ch = '蜀';
-            cls = 'fac-shu';
-        } else if (/^(오|동오|손오|손권|손책|wu|吳|吴)|손가|오군/.test(lower)) {
-            ch = '吳';
-            cls = 'fac-wu';
-        } else if (/^(한|한실|황실|후한|동한|헌제|유협|han|漢|汉)|조정/.test(lower)) {
-            ch = '漢';
-            cls = 'fac-han';
-        } else if (/군웅|원소|원술|여포|유표|유장|마등|마초|공손찬|동탁|장로|황건|맹획|남만|群/.test(lower)) {
-            ch = '群';
-            cls = 'fac-qun';
-        } else if (/재야|무소속|중립|방랑|유사|야인|객사|민간|野/.test(lower)) {
-            ch = '野';
-            cls = 'fac-ya';
-        } else {
-            ch = isSamgukji ? Array.from(raw)[0] : raw.slice(0, 3);
+        if (/^(위|위나라|조위|조조|wei|魏)|조조군|위군/.test(lower)) key = 'wei';
+        else if (/^(촉|촉한|촉나라|유비|shu|蜀)|유비군|촉군/.test(lower)) key = 'shu';
+        else if (/^(오|동오|손오|손권|손책|wu|吳|吴)|손가|오군/.test(lower)) key = 'wu';
+        else if (/^(한|한실|황실|후한|동한|헌제|유협|han|漢|汉)|조정/.test(lower)) key = 'han';
+        else if (/군웅|원소|원술|여포|유표|유장|마등|마초|공손찬|동탁|장로|황건|맹획|남만|群/.test(lower)) key = 'qun';
+        else if (/재야|무소속|중립|방랑|유사|야인|객사|민간|野/.test(lower)) key = 'ya';
+
+        const meta = FACTION_META[key];
+        if (meta) {
+            return { key, raw, ...meta };
+        }
+        const shortLabel = isSamgukji ? Array.from(raw)[0] : raw.slice(0, 3);
+        return {
+            key: 'other',
+            raw,
+            hanja: shortLabel,
+            hangul: shortLabel,
+            title: raw,
+            desc: `${raw} 소속`,
+        };
+    }
+
+    function renderFactionSeal(factionText, isSamgukji) {
+        const f = resolveFaction(factionText, isSamgukji);
+        if (!f) return '';
+        const script = getSettings().factionScript === 'hangul' ? 'hangul' : 'hanja';
+        const displayChar = script === 'hangul' ? f.hangul : f.hanja;
+
+        return `<span role="button" tabindex="0" class="msb-faction-seal fac-${f.key}" data-action="faction-seal" data-fac-key="${escapeHtml(f.key)}" data-fac-raw="${escapeHtml(f.raw)}" title="${escapeHtml(f.title)} — 짧게 눌러 전환 / 길게 눌러 설명">${escapeHtml(displayChar)}</span>`;
+    }
+
+    function hideFactionTooltip() {
+        const tip = document.getElementById('msb-faction-tip');
+        if (tip) tip.style.display = 'none';
+    }
+
+    function showFactionTooltip(sealEl) {
+        const tip = document.getElementById('msb-faction-tip');
+        if (!tip || !sealEl) return;
+
+        const key = sealEl.dataset.facKey || 'other';
+        const raw = sealEl.dataset.facRaw || '';
+        const meta = FACTION_META[key];
+        const isHangul = getSettings().factionScript === 'hangul';
+
+        const badgeChar = meta ? (isHangul ? meta.hangul : meta.hanja) : (sealEl.textContent || '').trim();
+        const title = meta ? meta.title : (raw || badgeChar);
+        const desc = meta ? meta.desc : `${raw} 소속`;
+        const showRawSub = Boolean(meta && raw && !['위', '촉', '오', '한', '군', '야', '군웅', '재야', meta.hanja].includes(raw));
+
+        tip.innerHTML = `
+            <div class="msb-ftip-head">
+                <span class="msb-faction-seal msb-ftip-badge fac-${escapeHtml(key)}">${escapeHtml(badgeChar)}</span>
+                <strong class="msb-ftip-title">${escapeHtml(title)}</strong>
+                ${showRawSub ? `<span class="msb-ftip-raw">${escapeHtml(raw)}</span>` : ''}
+            </div>
+            <div class="msb-ftip-desc">${escapeHtml(desc)}</div>
+            <div class="msb-ftip-hint">짧게 누르면 한자·한글 전환</div>
+        `;
+
+        tip.style.visibility = 'hidden';
+        tip.style.display = 'block';
+
+        const rect = sealEl.getBoundingClientRect();
+        const tipW = tip.offsetWidth;
+        const tipH = tip.offsetHeight;
+        const margin = 10;
+
+        let left = rect.left + rect.width / 2 - tipW / 2;
+        left = Math.max(margin, Math.min(window.innerWidth - tipW - margin, left));
+
+        let top = rect.top - tipH - 8;
+        if (top < margin) {
+            top = Math.min(window.innerHeight - tipH - margin, rect.bottom + 8);
         }
 
-        return `<span class="msb-faction-seal ${cls}" title="${escapeHtml(raw)}">${escapeHtml(ch)}</span>`;
+        tip.style.left = `${Math.round(left)}px`;
+        tip.style.top = `${Math.round(top)}px`;
+        tip.style.visibility = 'visible';
+
+        try {
+            if (typeof navigator?.vibrate === 'function') navigator.vibrate(12);
+        } catch (_) {}
     }
 
     function getCtx() {
@@ -307,6 +383,7 @@ HP:
         state.userEditMode = false;
         state.searchQuery = '';
         state.kaomojiIndexMap = {};
+        hideFactionTooltip();
     }
 
     function applyBodyFlags() {
@@ -320,7 +397,6 @@ HP:
         }
     }
 
-    // 내장 프롬프트 직접 주입 (별도 복원/붙여넣기 불필요)
     function syncExtensionPrompt() {
         const ctx = getCtx();
         if (!ctx || typeof ctx.setExtensionPrompt !== 'function') return;
@@ -979,6 +1055,7 @@ HP:
             state.archiveTrayOpen = false;
             state.editMode = false;
             state.userEditMode = false;
+            hideFactionTooltip();
             const existing = document.getElementById(BAR_ID);
             if (existing) existing.style.display = 'none';
             const sendForm = document.getElementById('send_form');
@@ -1169,11 +1246,13 @@ HP:
                     <span class="msb-caret">${state.isOpen ? '▾' : '▴'}</span>
                 </div>
             </div>
+            <div id="msb-faction-tip" class="msb-faction-tip" style="display:none;"></div>
         `;
 
         const nextBody = bar.querySelector('.msb-drawer-body');
         if (nextBody) {
             nextBody.scrollTop = (state.lastRenderedTab === state.activeTab) ? prevScrollTop : 0;
+            nextBody.addEventListener('scroll', hideFactionTooltip, { passive: true });
         }
         state.lastRenderedTab = state.activeTab;
     }
@@ -1198,7 +1277,7 @@ HP:
                         </div>
                     </div>
                     <div class="msb-edit-grid">
-                        <label>${L.faction} (예: 위/촉/오/재야)<input name="faction" value="${escapeHtml(u.faction)}" /></label>
+                        <label>${L.faction} (예: 위/촉/오/한/군웅/재야)<input name="faction" value="${escapeHtml(u.faction)}" /></label>
                         <label>${L.role}<input name="role" value="${escapeHtml(u.role)}" /></label>
                         <label>분위기·감정<input name="emotion" value="${escapeHtml(u.emotion)}" /></label>
                         <label>${L.hp} (0~100)<input name="hp" type="number" min="0" max="100" value="${u.hp ?? 100}" /></label>
@@ -1363,7 +1442,7 @@ HP:
                         </div>
                     </div>
                     <div class="msb-edit-grid">
-                        <label>${L.faction} (예: 위/촉/오/재야)<input name="faction" value="${escapeHtml(c.faction)}" /></label>
+                        <label>${L.faction} (예: 위/촉/오/한/군웅/재야)<input name="faction" value="${escapeHtml(c.faction)}" /></label>
                         <label>감정<input name="emotion" value="${escapeHtml(c.emotion)}" /></label>
                         <label>${L.affinity} (0~100)<input name="affinity" type="number" min="0" max="100" value="${c.affinity}" /></label>
                         <label>${L.hp} (0~100)<input name="hp" type="number" min="0" max="100" value="${c.hp}" /></label>
@@ -1587,15 +1666,77 @@ HP:
         scheduleHideAllStatuses();
     }
 
+    function cancelLongPressTimer() {
+        if (longPress.timer) {
+            clearTimeout(longPress.timer);
+            longPress.timer = null;
+        }
+    }
+
     function bindBarEvents(bar) {
+        // 세력 낙관 꾸욱 누르기(0.4초) -> 설명 말풍선
+        bar.addEventListener('pointerdown', (e) => {
+            const sealEl = e.target.closest('[data-action="faction-seal"]');
+            if (!sealEl) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+            cancelLongPressTimer();
+            longPress.startX = e.clientX;
+            longPress.startY = e.clientY;
+            longPress.timer = setTimeout(() => {
+                longPress.timer = null;
+                longPress.ignoreClickUntil = Date.now() + 550;
+                showFactionTooltip(sealEl);
+            }, 400);
+        });
+
+        bar.addEventListener('pointermove', (e) => {
+            if (!longPress.timer) return;
+            const dx = e.clientX - longPress.startX;
+            const dy = e.clientY - longPress.startY;
+            if (Math.hypot(dx, dy) > 10) {
+                cancelLongPressTimer();
+            }
+        });
+
+        bar.addEventListener('pointerup', cancelLongPressTimer);
+        bar.addEventListener('pointercancel', cancelLongPressTimer);
+        bar.addEventListener('pointerleave', cancelLongPressTimer);
+
+        // 모바일 길게 누르기 기본 컨텍스트 메뉴 차단
+        bar.addEventListener('contextmenu', (e) => {
+            if (e.target.closest('[data-action="faction-seal"]')) {
+                e.preventDefault();
+            }
+        });
+
         bar.addEventListener('click', async (e) => {
+            // 설명 말풍선 내부 클릭 시 닫지 않음
+            if (e.target.closest('#msb-faction-tip')) {
+                e.stopPropagation();
+                return;
+            }
+
+            // 방금 길게 누르기가 발동된 직후 손 떼며 생기는 클릭 무시
+            if (Date.now() < longPress.ignoreClickUntil) {
+                e.stopPropagation();
+                return;
+            }
+
+            hideFactionTooltip();
+
             const actionEl = e.target.closest('[data-action]');
             if (!actionEl) return;
             const action = actionEl.dataset.action;
 
             e.stopPropagation();
 
-            if (action === 'toggle-drawer') {
+            if (action === 'faction-seal') {
+                const s = getSettings();
+                s.factionScript = s.factionScript === 'hangul' ? 'hanja' : 'hangul';
+                saveSettings();
+                renderBar();
+            } else if (action === 'toggle-drawer') {
                 state.isOpen = !state.isOpen;
                 if (!state.isOpen) state.archiveTrayOpen = false;
                 state.editMode = false;
@@ -1689,7 +1830,6 @@ HP:
         });
     }
 
-    // 확장 설정 패널 UI 상태 동기화
     function syncSettingsPanelUI() {
         const root = document.getElementById('msb-settings-root');
         if (!root) return;
@@ -1921,7 +2061,7 @@ HP:
                                 </div>
                             </details>
 
-                            <div class="msb-set-foot">단축키 <code>Alt + S</code> 로 상태창을 바로 열고 닫을 수 있습니다.</div>
+                            <div class="msb-set-foot">단축키 <code>Alt + S</code> · 세력 낙관 탭(한자↔한글) / 길게 누르기(설명)</div>
                         </div>
 
                     </div>
@@ -2119,6 +2259,13 @@ HP:
         }
 
         document.addEventListener('click', (e) => {
+            if (Date.now() < longPress.ignoreClickUntil) return;
+
+            const tip = document.getElementById('msb-faction-tip');
+            if (tip && tip.style.display !== 'none' && !tip.contains(e.target)) {
+                hideFactionTooltip();
+            }
+
             if (!state.isOpen) return;
             const bar = document.getElementById(BAR_ID);
             if (!bar) return;
@@ -2128,11 +2275,15 @@ HP:
                 state.archiveTrayOpen = false;
                 state.editMode = false;
                 state.userEditMode = false;
+                hideFactionTooltip();
                 renderBar();
             }
         });
 
         document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                hideFactionTooltip();
+            }
             if (!getEffectiveEnabled()) return;
             if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 's') {
                 e.preventDefault();
@@ -2140,6 +2291,7 @@ HP:
                 if (!state.isOpen) state.archiveTrayOpen = false;
                 state.editMode = false;
                 state.userEditMode = false;
+                hideFactionTooltip();
                 renderBar();
             }
         });
