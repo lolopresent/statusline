@@ -47,6 +47,8 @@ body.msb-hide-active .msb-hidden-status {
     --msb-muted: #9ba1b8;
     --msb-accent: #9b99e8;
     --msb-accent-soft: rgba(155, 153, 232, 0.16);
+    --msb-emo-bg: rgba(186, 190, 218, 0.11);
+    --msb-emo-bd: rgba(186, 190, 218, 0.24);
     --msb-karma: #b794f4;
     --msb-karma-bg: rgba(167, 139, 250, 0.16);
     --msb-karma-bd: rgba(167, 139, 250, 0.36);
@@ -88,6 +90,8 @@ body.msb-hide-active .msb-hidden-status {
     --msb-muted: #767a89;
     --msb-accent: #7370c4;
     --msb-accent-soft: rgba(115, 112, 196, 0.12);
+    --msb-emo-bg: rgba(115, 112, 196, 0.08);
+    --msb-emo-bd: rgba(115, 112, 196, 0.22);
     --msb-karma: #7a57c2;
     --msb-karma-bg: rgba(139, 92, 246, 0.11);
     --msb-karma-bd: rgba(139, 92, 246, 0.3);
@@ -122,6 +126,8 @@ body.msb-hide-active .msb-hidden-status {
     --msb-muted: #594a38;
     --msb-accent: #9e2a1f;
     --msb-accent-soft: rgba(158, 42, 31, 0.11);
+    --msb-emo-bg: rgba(122, 102, 74, 0.12);
+    --msb-emo-bd: rgba(122, 102, 74, 0.32);
     --msb-karma: #851f1a;
     --msb-karma-bg: rgba(133, 31, 26, 0.12);
     --msb-karma-bd: rgba(133, 31, 26, 0.36);
@@ -151,6 +157,8 @@ body.msb-hide-active .msb-hidden-status {
     --msb-muted: #bfb09a;
     --msb-accent: #e06d5a;
     --msb-accent-soft: rgba(224, 109, 90, 0.17);
+    --msb-emo-bg: rgba(210, 188, 150, 0.12);
+    --msb-emo-bd: rgba(210, 188, 150, 0.28);
     --msb-karma: #e6786a;
     --msb-karma-bg: rgba(230, 120, 106, 0.16);
     --msb-karma-bd: rgba(230, 120, 106, 0.38);
@@ -171,7 +179,7 @@ body.msb-hide-active .msb-hidden-status {
 
 #st-minimal-status-bar.msb-theme-samgukji .msb-brush-title {
     font-family: var(--msb-font-brush);
-    font-size: 17px;
+    font-size: 17.5px;
     font-weight: 400;
     letter-spacing: 0.04em;
     line-height: 1.18;
@@ -186,9 +194,11 @@ body.msb-hide-active .msb-hidden-status {
 
 #st-minimal-status-bar.msb-theme-samgukji .msb-brush-name {
     font-family: var(--msb-font-brush);
-    font-size: 14.5px;
+    font-size: 15.5px;
     font-weight: 400;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
+    color: var(--msb-text);
+    margin-right: 2px;
 }
 
 #st-minimal-status-bar.msb-theme-samgukji .msb-tab {
@@ -206,7 +216,6 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar.msb-theme-samgukji .msb-summary-strip,
 #st-minimal-status-bar.msb-theme-samgukji .msb-moral-history li,
 #st-minimal-status-bar.msb-theme-samgukji .msb-dk,
-#st-minimal-status-bar.msb-theme-samgukji .msb-row-emo,
 #st-minimal-status-bar.msb-theme-samgukji .msb-moral-foot {
     font-size: 12px;
 }
@@ -457,7 +466,7 @@ body.msb-hide-active .msb-hidden-status {
     flex-shrink: 0;
 }
 
-/* 위로 열리는 상세 드로어 (헤더 고정 + 본문 스크롤) */
+/* 위로 열리는 상세 드로어 */
 .msb-drawer {
     display: none;
     position: absolute;
@@ -658,6 +667,61 @@ body.msb-hide-active .msb-hidden-status {
     margin-top: 11px;
 }
 
+/* 간소한 보정 아이콘 버튼 (✎) */
+#st-minimal-status-bar .msb-icon-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background-color: transparent !important;
+    color: var(--msb-muted) !important;
+    font-family: sans-serif;
+    font-size: 13px;
+    line-height: 1;
+    opacity: 0.72;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+#st-minimal-status-bar .msb-icon-edit:hover {
+    background-color: var(--msb-accent-soft) !important;
+    color: var(--msb-accent) !important;
+    opacity: 1;
+}
+
+/* 감정 태그 (인물 이름과 명확히 분리되는 소형 태그) */
+.msb-emo-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.msb-emo-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--msb-radius-sm);
+    background: var(--msb-emo-bg);
+    border: 1px solid var(--msb-emo-bd);
+    color: var(--msb-muted);
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0;
+}
+
+.msb-emo-tag.msb-emo-new {
+    background: var(--msb-diff-bg);
+    border-color: var(--msb-border-strong);
+    color: var(--msb-diff-text);
+}
+
 /* 유저 기력/HP & 컨디션 카드 */
 .msb-user-hp-card {
     padding: 9px 11px;
@@ -679,9 +743,9 @@ body.msb-hide-active .msb-hidden-status {
 }
 
 .msb-role-pill {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
-    padding: 2px 8px;
+    padding: 2px 7px;
     border-radius: var(--msb-radius-sm);
     background: var(--msb-accent-soft);
     color: var(--msb-accent);
@@ -883,6 +947,10 @@ body.msb-hide-active .msb-hidden-status {
     word-break: break-word;
 }
 
+.msb-hist-text.msb-hist-muted {
+    color: var(--msb-muted);
+}
+
 .msb-hist-loc {
     color: var(--msb-muted);
     font-size: 11px;
@@ -981,21 +1049,17 @@ body.msb-hide-active .msb-hidden-status {
 .msb-char-row-right {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
     min-width: 0;
     flex-wrap: wrap;
 }
 
-.msb-row-emo {
-    color: var(--msb-muted);
-    font-size: 11.5px;
-}
-
 .msb-row-kao {
-    font-size: 11.5px;
+    font-size: 11px;
     font-family: sans-serif;
     font-weight: 400;
     color: var(--msb-accent);
+    opacity: 0.9;
 }
 
 .msb-rel {
@@ -1045,7 +1109,7 @@ body.msb-hide-active .msb-hidden-status {
 .msb-char-head-right {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
     flex-wrap: wrap;
 }
 
@@ -1054,21 +1118,16 @@ body.msb-hide-active .msb-hidden-status {
     font-weight: 700;
 }
 
-.msb-char-emo {
-    color: var(--msb-muted);
-    font-size: 12.5px;
-}
-
 #st-minimal-status-bar .msb-kao-btn {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px !important;
+    padding: 2px 7px !important;
     border-radius: var(--msb-radius-sm) !important;
     border: 1px solid var(--msb-border) !important;
     background-color: var(--msb-accent-soft) !important;
     color: var(--msb-accent) !important;
     cursor: pointer;
-    font-size: 11.5px;
+    font-size: 11px;
     font-family: sans-serif;
     font-weight: 400;
 }
