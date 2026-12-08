@@ -48,10 +48,10 @@ HP:
     const DEFAULT_SETTINGS = {
         injectPrompt: true,
         hideInChat: true,
-        promptPosition: 1, // 1 = IN_CHAT, 0 = IN_PROMPT
+        promptPosition: 1,
         promptDepth: 1,
         customPrompt: DEFAULT_PROMPT,
-        barMode: 'summary', // 'summary' | 'thought'
+        barMode: 'summary',
     };
 
     const KAOMOJI_DB = [
@@ -149,8 +149,9 @@ HP:
             .replace(/'/g, '&#39;');
     }
 
+    // 줄바꿈을 넘기지 않고 같은 줄의 값만 추출 (빈 항목 밀림 방지)
     function extractField(block, key) {
-        const regex = new RegExp(`^\\s*${key}\\s*[:：]\\s*(.*)$`, 'm');
+        const regex = new RegExp(`^[ \\t]*${key}[ \\t]*[:：][ \\t]*(.*)$`, 'm');
         const m = block.match(regex);
         return m ? m[1].trim() : '';
     }
@@ -638,7 +639,7 @@ HP:
         }
 
         const missingChip = missingLatest
-            ? `<button type="button" class="msb-chip msb-missing" data-action="recover-status" title="최근 응답에 상태 블록이 누락되었습니다. 클릭하여 직전 상태를 복구합니다.">상태 누락 · 복구</button>`
+            ? `<button type="button" class="msb-chip msb-missing" data-action="recover-status" title="최근 응답에 상태 블록이 누락되었습니다. 클릭하여 직전 상태를 복구합니다.">복구</button>`
             : '';
 
         const tabsHtml = [
@@ -882,13 +883,17 @@ HP:
                         chips.push(`<span class="msb-log-chip is-virtue">선행 +${e.virtue.delta}${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
                     }
 
+                    const metaText = [e.time, e.location].filter(Boolean).join(' · ');
+
                     return `
                         ${divider}
                         <div class="msb-log-item">
-                            <div class="msb-log-meta">
-                                <span>${escapeHtml([e.time, e.location].filter(Boolean).join(' · '))}</span>
-                                ${chips.length ? `<span class="msb-log-chips">${chips.join('')}</span>` : ''}
-                            </div>
+                            ${(metaText || chips.length) ? `
+                                <div class="msb-log-meta">
+                                    <span>${escapeHtml(metaText)}</span>
+                                    ${chips.length ? `<span class="msb-log-chips">${chips.join('')}</span>` : ''}
+                                </div>
+                            ` : ''}
                             <div class="msb-log-summary">${escapeHtml(e.summary || '-')}</div>
                         </div>
                     `;
