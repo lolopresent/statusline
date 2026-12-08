@@ -3,26 +3,28 @@
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
 
-    const DEFAULT_PROMPT = `[상태 기록 규칙]
-응답 본문이 끝나면 빈 줄을 두 번 띄운 뒤, 맨 끝에 아래 형식의 상태 블록을 반드시 붙인다. 본문에서 생략하지 않는다.
+    const DEFAULT_PROMPT = `[필수 시스템 규칙: 스테이터스 레터]
+다른 형식(<state>, <choices> 등)과 완전히 별개로, 모든 응답 출력(</choices> 포함)이 끝난 진짜 맨 마지막 줄에 반드시 아래 <status> 블록을 추가한다.
+- <state> 블록은 <status>를 대신할 수 없으며, 직전 턴에 <status>가 누락되었더라도 이번 응답에서는 무조건 출력한다.
+- 본문이 외국어로 작성되더라도 <status> 블록 안의 항목명과 내용은 반드시 한국어로 적는다.
 - 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게·글머리 기호(-) 같은 마크다운을 절대 쓰지 않는다.
 - 모든 항목은 짧게 쓴다. 숫자 항목을 뺀 나머지는 각각 15자 안팎.
 - {{user}}를 '당신', '너'라고 부르지 않고 이름({{user}})으로 쓴다.
-- 현재 장면에 등장하거나 언급되어 함께 있는 인물마다 <char> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 쓰지 않는다.
-- 그룹 채팅에서도 자기 캐릭터만이 아니라 장면에 있는 모든 인물을 적는다. 장면을 떠난 인물은 뺀다.
-- 감정: 지금 감정을 낱말 1~2개로 (예: 설렘, 당황, 경계, 졸림).
-- 속마음: 그 인물이 말하지 않는 진짜 생각, 1인칭 한 문장.
+- 현재 장면에 있거나 방금 대화·설전한 인물마다 <char> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 쓰지 않는다. 장면을 떠난 인물은 뺀다.
+- 감정: 지금 감정을 한국어 낱말 1~2개로 (예: 설렘, 당황, 경계, 혐오, 우려).
+- 속마음: 그 인물이 말하지 않는 진짜 생각, 1인칭 한국어 한 문장.
 - 호감도(그 인물이 {{user}}에게 느끼는 호감)·HP는 0~100. 직전 상태에서 이어서 1~5씩 움직인다.
-- 업보·선행은 {{user}}의 수치(0~100)이며 아래 기준표로 판정한다.
-  · 무변동(0): 일상 대화, 거래, 피해 없는 사익, 단순 예의, 대가 있는 업무
-  · 경미(1~3): 업보(거짓말·무례·험담·작은 이기심) / 선행(친절·양보·위로·소소한 호의)
+- 업보·선행은 오직 {{user}} 본인이 이번 턴에 직접 행한 명확한 선악 행동만 판정한다(0~100).
+  · NPC의 행동·압박·감정이나, 단순 설전·기싸움·협상·도발·오만한 태도·재치 있는 응수는 악행이나 선행이 아니므로 반드시 0(무변동)으로 둔다.
+  · 무변동(0): 일상 대화, 설전·기싸움·도발·허세, 거래·협상, 피해 없는 사익, 단순 예의, 대가 있는 업무
+  · 경미(1~3): 업보(거짓말·비방·작은 이기심으로 타인에게 피해) / 선행(친절·양보·위로·소소한 호의)
   · 보통(4~7): 업보(협박·사기·절도·방관·경상) / 선행(대가 없는 도움·비밀 보호·위험 방지)
   · 중대(8~12): 업보(배신·중상·누명·파멸 유도) / 선행(손해 감수 구출·희생·용서)
   · 극단(13~15): 업보(살해·고문·대규모 피해) / 선행(목숨 건 구원·다수 구출)
   · 수단과 결과가 엇갈리는 회색지대 행동은 해당하는 쪽을 둘 다 반영한다.
-- 업보·선행 출력 형식: 변동이 없으면 숫자만 적는다(예: 42). 변동이 있으면 '누적점수 (+증감, 짧은 사유)' 형식으로 적는다(예: 42 (+8, 비공개 회의록 압박)).
+- 업보·선행 출력 형식: 변동이 없으면 직전 숫자만 적는다(예: 42). 변동이 있을 때만 '누적점수 (+증감, {{user}}의 행동 사유)' 형식으로 적는다(예: 42 (+5, 거짓 밀서로 함정 유도)). 턴 요약 문장을 사유에 복사하지 않는다.
 - 업보가 100에 닿으면 악행이 되돌아오는 큰 사건을, 선행이 100에 닿으면 보답받는 큰 사건을 그 응답에서 일으키고 해당 수치를 0으로 되돌리며 '0 (보복 발동, 사유)' 또는 '0 (보답 발동, 사유)'로 적는다.
-- 요약: 지금까지의 흐름을 1문장으로.
+- 요약: 지금까지의 흐름을 한국어 1문장으로.
 
 <status>
 시간: 
@@ -95,16 +97,32 @@ HP:
 
     const state = {
         isOpen: false,
-        activeTab: 'user',
+        activeTab: 'user', // 'user' | 'char:0' | 'archive:이름' | 'log'
         editMode: false,
+        moralEditMode: false,
         searchQuery: '',
         kaomojiIndexMap: {},
-        expandedArchive: {},
+        lastRenderedTab: 'user',
         initialized: false,
     };
 
     function getCtx() {
         return window.SillyTavern?.getContext?.() || null;
+    }
+
+    // 현재 활성화된 페르소나 이름 자동 조회
+    function getPersonaName() {
+        const ctx = getCtx();
+        const candidates = [
+            ctx?.name1,
+            typeof ctx?.substituteParams === 'function' ? ctx.substituteParams('{{user}}') : '',
+            window.name1,
+        ];
+        for (const c of candidates) {
+            const name = String(c || '').trim();
+            if (name && name !== '{{user}}') return name;
+        }
+        return '유저';
     }
 
     function getSettings() {
@@ -362,7 +380,9 @@ HP:
             if (parsed) {
                 const prevEntry = entries.length ? entries[entries.length - 1] : null;
                 if (prevEntry) {
-                    if (parsed.karma.delta === null && !parsed.karma.triggered) {
+                    // 누락된 턴이 여러 개 끼어 점프한 경우는 단일 턴 급등(+N)으로 오판하지 않음
+                    const isAdjacent = (i - prevEntry.msgIdx) <= 3;
+                    if (parsed.karma.delta === null && !parsed.karma.triggered && isAdjacent) {
                         const diff = parsed.karma.value - prevEntry.karma.value;
                         if (prevEntry.karma.value >= 85 && parsed.karma.value === 0) {
                             parsed.karma.triggered = true;
@@ -370,7 +390,7 @@ HP:
                             parsed.karma.delta = diff;
                         }
                     }
-                    if (parsed.virtue.delta === null && !parsed.virtue.triggered) {
+                    if (parsed.virtue.delta === null && !parsed.virtue.triggered && isAdjacent) {
                         const diff = parsed.virtue.value - prevEntry.virtue.value;
                         if (prevEntry.virtue.value >= 85 && parsed.virtue.value === 0) {
                             parsed.virtue.triggered = true;
@@ -401,23 +421,24 @@ HP:
             }
         }
 
+        // 턴 요약(summary)을 업보·선행 사유로 억지 치환하지 않고, 실제 사유가 있을 때만 기록
         const karmaLogs = [];
         const virtueLogs = [];
         for (let i = entries.length - 1; i >= 0; i--) {
             const e = entries[i];
-            if (e.karma.triggered || (e.karma.delta && e.karma.delta > 0)) {
+            if (e.karma.triggered || (e.karma.delta && e.karma.delta > 0 && e.karma.reason)) {
                 karmaLogs.push({
                     delta: e.karma.delta,
                     triggered: e.karma.triggered,
-                    reason: e.karma.reason || e.summary,
+                    reason: e.karma.reason,
                     location: e.location,
                 });
             }
-            if (e.virtue.triggered || (e.virtue.delta && e.virtue.delta > 0)) {
+            if (e.virtue.triggered || (e.virtue.delta && e.virtue.delta > 0 && e.virtue.reason)) {
                 virtueLogs.push({
                     delta: e.virtue.delta,
                     triggered: e.virtue.triggered,
-                    reason: e.virtue.reason || e.summary,
+                    reason: e.virtue.reason,
                     location: e.location,
                 });
             }
@@ -661,6 +682,7 @@ HP:
         if (!s.enabled) {
             state.isOpen = false;
             state.editMode = false;
+            state.moralEditMode = false;
             const existing = document.getElementById(BAR_ID);
             if (existing) existing.style.display = 'none';
             const sendForm = document.getElementById('send_form');
@@ -671,10 +693,14 @@ HP:
         const bar = ensureBarElement();
         if (!bar) return;
 
+        const prevBody = bar.querySelector('.msb-drawer-body');
+        const prevScrollTop = prevBody ? prevBody.scrollTop : 0;
+
         const isLight = detectLightTheme();
         bar.classList.toggle('msb-light', isLight);
         bar.classList.toggle('msb-dark', !isLight);
 
+        const personaName = getPersonaName();
         const history = collectHistory();
         const { latest, prev, missingLatest, archivedChars, karmaLogs, virtueLogs, entries } = history;
 
@@ -685,9 +711,14 @@ HP:
         bar.style.display = 'block';
         bar.classList.toggle('msb-open', state.isOpen);
 
+        let activeArchivedChar = null;
         if (state.activeTab.startsWith('char:')) {
             const cIdx = Number(state.activeTab.split(':')[1]);
             if (!latest.chars[cIdx]) state.activeTab = 'user';
+        } else if (state.activeTab.startsWith('archive:')) {
+            const archName = state.activeTab.slice('archive:'.length);
+            activeArchivedChar = archivedChars.find((c) => c.name === archName) || null;
+            if (!activeArchivedChar) state.activeTab = 'user';
         }
 
         const envText = [latest.time, latest.location, latest.weather].filter(Boolean).join(' · ');
@@ -736,25 +767,36 @@ HP:
             ? `<div role="button" tabindex="0" class="msb-chip msb-missing" data-action="recover-status" title="최근 응답에 상태 블록이 누락되었습니다. 클릭하여 직전 상태를 복구합니다.">복구</div>`
             : '';
 
-        const tabsHtml = [
-            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'user' ? 'msb-selected' : ''}" data-action="tab" data-tab="user">유저</div>`,
+        const tabItems = [
+            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'user' ? 'msb-selected' : ''}" data-action="tab" data-tab="user">${escapeHtml(personaName)}</div>`,
             ...latest.chars.map((c, idx) =>
                 `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === `char:${idx}` ? 'msb-selected' : ''}" data-action="tab" data-tab="char:${idx}">${escapeHtml(c.name)}</div>`
             ),
-            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">기록</div>`,
-        ].join('');
+        ];
+
+        if (activeArchivedChar) {
+            tabItems.push(
+                `<div role="button" tabindex="0" class="msb-tab msb-selected" data-action="tab" data-tab="archive:${escapeHtml(activeArchivedChar.name)}">${escapeHtml(activeArchivedChar.name)}</div>`
+            );
+        }
+
+        tabItems.push(
+            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">기록</div>`
+        );
 
         let drawerBodyHtml = '';
         if (state.isOpen) {
             if (state.activeTab === 'user') {
-                drawerBodyHtml = renderUserTab(latest, archivedChars, karmaLogs, virtueLogs);
+                drawerBodyHtml = renderUserTab(latest, archivedChars, karmaLogs, virtueLogs, personaName);
             } else if (state.activeTab === 'log') {
                 drawerBodyHtml = renderLogTab(entries);
             } else if (state.activeTab.startsWith('char:')) {
                 const idx = Number(state.activeTab.split(':')[1]);
                 const c = latest.chars[idx];
                 const prevChar = prev?.chars?.find((pc) => pc.name === c?.name) || null;
-                drawerBodyHtml = c ? renderCharTab(c, prevChar, idx) : '';
+                drawerBodyHtml = c ? renderCharTab(c, prevChar, idx, false, personaName) : '';
+            } else if (activeArchivedChar) {
+                drawerBodyHtml = renderCharTab(activeArchivedChar, null, -1, true, personaName);
             }
         }
 
@@ -763,7 +805,7 @@ HP:
                 <div class="msb-ribbon"></div>
                 <div class="msb-drawer-head">
                     <span class="msb-drawer-brand" title="스테이터스 레터">💌</span>
-                    <div class="msb-tabs">${tabsHtml}</div>
+                    <div class="msb-tabs">${tabItems.join('')}</div>
                     <div role="button" tabindex="0" class="msb-close-btn" data-action="close" title="닫기 (Alt+S)">✕</div>
                 </div>
                 <div class="msb-drawer-body">${drawerBodyHtml}</div>
@@ -780,9 +822,15 @@ HP:
                 </div>
             </div>
         `;
+
+        const nextBody = bar.querySelector('.msb-drawer-body');
+        if (nextBody) {
+            nextBody.scrollTop = (state.lastRenderedTab === state.activeTab) ? prevScrollTop : 0;
+        }
+        state.lastRenderedTab = state.activeTab;
     }
 
-    function renderUserTab(latest, archivedChars, karmaLogs, virtueLogs) {
+    function renderUserTab(latest, archivedChars, karmaLogs, virtueLogs, personaName) {
         const k = latest.karma;
         const v = latest.virtue;
         const kStage = getKarmaStage(k.value, k.triggered);
@@ -791,9 +839,62 @@ HP:
         const renderLogList = (logs, cls) => {
             if (!logs.length) return '<div class="msb-empty-sub">아직 기록된 사유가 없습니다.</div>';
             return `<ul class="msb-moral-history">${logs
-                .map((l) => `<li><span class="${cls}">${l.triggered ? '발동' : `+${l.delta}`}</span>${escapeHtml(l.reason || '-')}</li>`)
+                .map((l) => `<li><span class="${cls}">${l.triggered ? '발동' : `+${l.delta}`}</span>${escapeHtml(l.reason || '')}</li>`)
                 .join('')}</ul>`;
         };
+
+        const moralSectionHtml = state.moralEditMode
+            ? `
+                <form class="msb-edit-form msb-moral-edit-box" data-action="save-moral">
+                    <div class="msb-edit-head">
+                        <strong>${escapeHtml(personaName)} 업보 · 선행 보정</strong>
+                        <div class="msb-edit-actions">
+                            <button type="submit" class="msb-btn-primary">저장</button>
+                            <div role="button" tabindex="0" class="msb-btn-ghost" data-action="cancel-moral-edit">취소</div>
+                        </div>
+                    </div>
+                    <div class="msb-edit-grid">
+                        <label>업보 (0~100)<input name="karmaValue" type="number" min="0" max="100" value="${k.value}" /></label>
+                        <label>선행 (0~100)<input name="virtueValue" type="number" min="0" max="100" value="${v.value}" /></label>
+                        <label>업보 사유 (비우면 숫자만)<input name="karmaReason" value="${escapeHtml(k.reason)}" /></label>
+                        <label>선행 사유 (비우면 숫자만)<input name="virtueReason" value="${escapeHtml(v.reason)}" /></label>
+                    </div>
+                </form>
+            `
+            : `
+                <div class="msb-section">
+                    <div class="msb-section-head-row">
+                        <div class="msb-section-title"><span>${escapeHtml(personaName)} 평판</span></div>
+                        <div role="button" tabindex="0" class="msb-btn-ghost" data-action="start-moral-edit">보정</div>
+                    </div>
+                    <div class="msb-moral-grid">
+                        <div class="msb-moral-card msb-karma-card ${kStage.cls}">
+                            <div class="msb-moral-top">
+                                <span class="msb-moral-dot"></span>
+                                <span class="msb-moral-title">업보</span>
+                                <span class="msb-moral-stage">${kStage.label}</span>
+                                <span class="msb-moral-val">${k.value}<small>/100</small></span>
+                            </div>
+                            <div class="msb-gauge"><i style="width:${k.value}%"></i></div>
+                            ${k.triggered ? `<div class="msb-trigger-note">보복 사건 발동${k.reason ? ` — ${escapeHtml(k.reason)}` : ''}</div>` : ''}
+                            ${k.delta && k.delta > 0 ? `<div class="msb-latest-reason">+${k.delta}${k.reason ? ` · ${escapeHtml(k.reason)}` : ''}</div>` : ''}
+                            ${renderLogList(karmaLogs, 'msb-karma-tag')}
+                        </div>
+                        <div class="msb-moral-card msb-virtue-card ${vStage.cls}">
+                            <div class="msb-moral-top">
+                                <span class="msb-moral-dot"></span>
+                                <span class="msb-moral-title">선행</span>
+                                <span class="msb-moral-stage">${vStage.label}</span>
+                                <span class="msb-moral-val">${v.value}<small>/100</small></span>
+                            </div>
+                            <div class="msb-gauge"><i style="width:${v.value}%"></i></div>
+                            ${v.triggered ? `<div class="msb-trigger-note">보답 사건 발동${v.reason ? ` — ${escapeHtml(v.reason)}` : ''}</div>` : ''}
+                            ${v.delta && v.delta > 0 ? `<div class="msb-latest-reason">+${v.delta}${v.reason ? ` · ${escapeHtml(v.reason)}` : ''}</div>` : ''}
+                            ${renderLogList(virtueLogs, 'msb-virtue-tag')}
+                        </div>
+                    </div>
+                </div>
+            `;
 
         const activeCharsHtml = latest.chars.length
             ? latest.chars
@@ -822,26 +923,23 @@ HP:
             ? `
                 <div class="msb-section">
                     <div class="msb-section-title"><span>장면 밖 인물</span><span class="msb-section-pill">${archivedChars.length}</span></div>
-                    <div class="msb-archive-list">
+                    <div class="msb-char-list">
                         ${archivedChars
                             .map((c) => {
-                                const open = !!state.expandedArchive[c.name];
                                 const rel = getRelationStage(c.affinity);
+                                const kao = getKaomoji(c.name, c.emotion);
                                 return `
-                                    <div class="msb-archive-item ${open ? 'msb-expanded' : ''}">
-                                        <div role="button" tabindex="0" class="msb-archive-head" data-action="toggle-archive" data-name="${escapeHtml(c.name)}">
-                                            <span class="msb-archive-name">
-                                                <strong>${escapeHtml(c.name)}</strong>
-                                                ${c.lastLocation ? `<span class="msb-muted">${escapeHtml(c.lastLocation)}</span>` : ''}
-                                            </span>
-                                            <span class="msb-archive-stats"><span class="msb-rel ${rel.cls}">${rel.label}</span> ♥ ${c.affinity} · ✚ ${c.hp}</span>
+                                    <div role="button" tabindex="0" class="msb-char-row msb-archive-row" data-action="tab" data-tab="archive:${escapeHtml(c.name)}">
+                                        <div class="msb-char-row-left">
+                                            <strong>${escapeHtml(c.name)}</strong>
+                                            ${c.lastLocation ? `<span class="msb-row-emo">${escapeHtml(c.lastLocation)}</span>` : ''}
+                                            <span class="msb-row-kao">${escapeHtml(kao)}</span>
                                         </div>
-                                        ${open ? `
-                                            <div class="msb-archive-body">
-                                                ${c.thought ? `<div class="msb-archive-thought">“${escapeHtml(c.thought)}”</div>` : ''}
-                                                <div class="msb-archive-meta">감정: ${escapeHtml(c.emotion || '-')} · 복장: ${escapeHtml(c.outfit || '-')}</div>
-                                            </div>
-                                        ` : ''}
+                                        <div class="msb-char-row-right">
+                                            <span class="msb-rel ${rel.cls}">${rel.label}</span>
+                                            <span class="msb-mini-heart">♥ ${c.affinity}</span>
+                                            <span class="msb-mini-hp">✚ ${c.hp}</span>
+                                        </div>
                                     </div>
                                 `;
                             })
@@ -852,32 +950,7 @@ HP:
             : '';
 
         return `
-            <div class="msb-moral-grid">
-                <div class="msb-moral-card msb-karma-card ${kStage.cls}">
-                    <div class="msb-moral-top">
-                        <span class="msb-moral-dot"></span>
-                        <span class="msb-moral-title">업보</span>
-                        <span class="msb-moral-stage">${kStage.label}</span>
-                        <span class="msb-moral-val">${k.value}<small>/100</small></span>
-                    </div>
-                    <div class="msb-gauge"><i style="width:${k.value}%"></i></div>
-                    ${k.triggered ? `<div class="msb-trigger-note">보복 사건 발동${k.reason ? ` — ${escapeHtml(k.reason)}` : ''}</div>` : ''}
-                    ${k.delta && k.delta > 0 ? `<div class="msb-latest-reason">+${k.delta} · ${escapeHtml(k.reason || '변동')}</div>` : ''}
-                    ${renderLogList(karmaLogs, 'msb-karma-tag')}
-                </div>
-                <div class="msb-moral-card msb-virtue-card ${vStage.cls}">
-                    <div class="msb-moral-top">
-                        <span class="msb-moral-dot"></span>
-                        <span class="msb-moral-title">선행</span>
-                        <span class="msb-moral-stage">${vStage.label}</span>
-                        <span class="msb-moral-val">${v.value}<small>/100</small></span>
-                    </div>
-                    <div class="msb-gauge"><i style="width:${v.value}%"></i></div>
-                    ${v.triggered ? `<div class="msb-trigger-note">보답 사건 발동${v.reason ? ` — ${escapeHtml(v.reason)}` : ''}</div>` : ''}
-                    ${v.delta && v.delta > 0 ? `<div class="msb-latest-reason">+${v.delta} · ${escapeHtml(v.reason || '변동')}</div>` : ''}
-                    ${renderLogList(virtueLogs, 'msb-virtue-tag')}
-                </div>
-            </div>
+            ${moralSectionHtml}
 
             <div class="msb-section">
                 <div class="msb-section-title"><span>현재 장면 인물</span><span class="msb-section-pill">${latest.chars.length}</span></div>
@@ -888,11 +961,11 @@ HP:
         `;
     }
 
-    function renderCharTab(c, prevChar, idx) {
+    function renderCharTab(c, prevChar, idx, isArchived, personaName) {
         const rel = getRelationStage(c.affinity);
         const kao = getKaomoji(c.name, c.emotion);
 
-        if (state.editMode) {
+        if (!isArchived && state.editMode) {
             return `
                 <form class="msb-edit-form" data-action="save-edit" data-char-idx="${idx}">
                     <div class="msb-edit-head">
@@ -917,7 +990,17 @@ HP:
             `;
         }
 
+        const archiveBanner = isArchived
+            ? `
+                <div class="msb-archive-banner">
+                    <span>장면 밖 마지막 기록${(c.lastTime || c.lastLocation) ? ` · ${escapeHtml([c.lastTime, c.lastLocation].filter(Boolean).join(' · '))}` : ''}</span>
+                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tab" data-tab="user">← ${escapeHtml(personaName)}</div>
+                </div>
+            `
+            : '';
+
         return `
+            ${archiveBanner}
             <div class="msb-char-header">
                 <div class="msb-char-title-group">
                     <strong class="msb-char-name">${escapeHtml(c.name)}</strong>
@@ -926,7 +1009,7 @@ HP:
                 </div>
                 <div class="msb-char-head-right">
                     <span class="msb-rel ${rel.cls}">${rel.label}</span>
-                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="start-edit">보정</div>
+                    ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-btn-ghost" data-action="start-edit">보정</div>`}
                 </div>
             </div>
 
@@ -1043,6 +1126,47 @@ HP:
         scheduleHideAllStatuses();
     }
 
+    async function saveMoralEdit(form) {
+        const ctx = getCtx();
+        const history = collectHistory();
+        if (!ctx || !history.latest) return;
+
+        const updated = JSON.parse(JSON.stringify(history.latest));
+        const fd = new FormData(form);
+        const prevK = history.prev?.karma?.value ?? 0;
+        const prevV = history.prev?.virtue?.value ?? 0;
+
+        const kVal = Math.max(0, Math.min(100, Number(fd.get('karmaValue')) || 0));
+        const vVal = Math.max(0, Math.min(100, Number(fd.get('virtueValue')) || 0));
+        const kReason = String(fd.get('karmaReason') || '').trim();
+        const vReason = String(fd.get('virtueReason') || '').trim();
+
+        updated.karma = {
+            value: kVal,
+            delta: kReason ? (kVal - prevK || 1) : null,
+            reason: kReason,
+            triggered: false,
+            raw: '',
+        };
+        updated.virtue = {
+            value: vVal,
+            delta: vReason ? (vVal - prevV || 1) : null,
+            reason: vReason,
+            triggered: false,
+            raw: '',
+        };
+
+        const newXml = buildStatusXml(updated);
+        const msg = ctx.chat[history.latest.msgIdx];
+        if (msg && typeof msg.mes === 'string') {
+            msg.mes = msg.mes.replace(/<(?:status|status_block)\b[^>]*>[\s\S]*?(?:<\/(?:status|status_block)>|$)/i, newXml);
+            if (typeof ctx.saveChat === 'function') await ctx.saveChat();
+        }
+        state.moralEditMode = false;
+        renderBar();
+        scheduleHideAllStatuses();
+    }
+
     async function recoverMissingStatus() {
         const ctx = getCtx();
         const history = collectHistory();
@@ -1068,10 +1192,12 @@ HP:
             if (action === 'toggle-drawer') {
                 state.isOpen = !state.isOpen;
                 state.editMode = false;
+                state.moralEditMode = false;
                 renderBar();
             } else if (action === 'close') {
                 state.isOpen = false;
                 state.editMode = false;
+                state.moralEditMode = false;
                 renderBar();
             } else if (action === 'toggle-mode') {
                 const s = getSettings();
@@ -1082,23 +1208,27 @@ HP:
                 state.isOpen = true;
                 state.activeTab = 'user';
                 state.editMode = false;
+                state.moralEditMode = false;
                 renderBar();
             } else if (action === 'tab') {
                 state.activeTab = actionEl.dataset.tab;
                 state.editMode = false;
+                state.moralEditMode = false;
                 renderBar();
             } else if (action === 'cycle-kao') {
                 cycleKaomoji(actionEl.dataset.name, actionEl.dataset.emo);
-                renderBar();
-            } else if (action === 'toggle-archive') {
-                const name = actionEl.dataset.name;
-                state.expandedArchive[name] = !state.expandedArchive[name];
                 renderBar();
             } else if (action === 'start-edit') {
                 state.editMode = true;
                 renderBar();
             } else if (action === 'cancel-edit') {
                 state.editMode = false;
+                renderBar();
+            } else if (action === 'start-moral-edit') {
+                state.moralEditMode = true;
+                renderBar();
+            } else if (action === 'cancel-moral-edit') {
+                state.moralEditMode = false;
                 renderBar();
             } else if (action === 'recover-status') {
                 await recoverMissingStatus();
@@ -1119,11 +1249,19 @@ HP:
         });
 
         bar.addEventListener('submit', async (e) => {
-            const form = e.target.closest('[data-action="save-edit"]');
-            if (!form) return;
-            e.preventDefault();
-            e.stopPropagation();
-            await saveCharacterEdit(form);
+            const charForm = e.target.closest('[data-action="save-edit"]');
+            if (charForm) {
+                e.preventDefault();
+                e.stopPropagation();
+                await saveCharacterEdit(charForm);
+                return;
+            }
+            const moralForm = e.target.closest('[data-action="save-moral"]');
+            if (moralForm) {
+                e.preventDefault();
+                e.stopPropagation();
+                await saveMoralEdit(moralForm);
+            }
         });
     }
 
@@ -1267,6 +1405,7 @@ HP:
                 event_types.MESSAGE_SWIPED,
                 event_types.MESSAGE_UPDATED,
                 event_types.GENERATION_ENDED,
+                event_types.SETTINGS_UPDATED,
             ]
                 .filter(Boolean)
                 .forEach((ev) => eventSource.on(ev, onUpdate));
@@ -1290,6 +1429,7 @@ HP:
             if (!path.includes(bar) && !bar.contains(e.target)) {
                 state.isOpen = false;
                 state.editMode = false;
+                state.moralEditMode = false;
                 renderBar();
             }
         });
@@ -1300,6 +1440,7 @@ HP:
                 e.preventDefault();
                 state.isOpen = !state.isOpen;
                 state.editMode = false;
+                state.moralEditMode = false;
                 renderBar();
             }
         });
@@ -1324,7 +1465,6 @@ HP:
         return true;
     }
 
-    // 모바일/느린 환경에서도 설정 패널이 뜰 때까지 최대 15초 재시도
     let bootAttempts = 0;
     const bootTimer = setInterval(() => {
         bootAttempts++;
