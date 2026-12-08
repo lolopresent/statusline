@@ -73,7 +73,7 @@ HP:
         { k: ['결의', '비장', '집중', '진지', '각오', '단호', '의지', '투지', '몰입'], v: ['(ง •̀_•́)ง', '( •̀ ω •́ )✧', '(•̀_•́)', '(๑•̀ㅂ•́)و✧', '( ｰ`дｰ´)ｷﾘｯ', '(｀・ω・´)', '( •̀_•́ )', '(ง •̀_•́)ง✧', '(•̀o•́)ง', '( •̀ᴗ•́ )و'] },
         { k: ['부끄', '수줍', '민망', '얼굴붉', '쑥스', '창피', '머쓱', '어색'], v: ['(*/ω＼*)', '(〃ﾉωﾉ)', '(⁄ ⁄•⁄-⁄•⁄ ⁄)', '(｡ﾉω＼｡)', '(//∇//)', '(〃▽〃)', '(´///ω///`)', '( ⸝⸝•ᴗ•⸝⸝ )', '(*ﾉ∀`*)', '(〃ﾟ3ﾟ〃)'] },
         { k: ['피곤', '졸림', '지침', '나른', '무기력', '탈진', '허탈', '체념', '피로'], v: ['(－_－) zzZ', '(´〜｀*) zzz', '(=_=)', '(´-ωก`)', '( ˘o˘ )', '(:3[▓▓]', '(¦3[▓▓]', '(´Д⊂ヽ', '(-_-;)', '( × _ × )'] },
-        { k: ['호기심', '궁금', '흥미', '관심', '의아', '갸웃', '의문', '탐구'], v: ['(・_・?)', '(・・?)', '(?_?)', '( ˙꒳​˙ )?', '(・ω・?)', '( ﾟдﾟ)?', '(⊙_☉)?', '(・∀・?)', '(´･ω･`)?', '( ˘•ω•˘ )?'] },
+        { k: ['호기심', '궁금', '흥미', '관심', '의아', '갸웃', '의문', '탐구', '주시'], v: ['(・_・?)', '(・・?)', '(?_?)', '( ˙꒳​˙ )?', '(・ω・?)', '( ﾟдﾟ)?', '(⊙_☉)?', '(・∀・?)', '(´･ω･`)?', '( ˘•ω•˘ )?'] },
         { k: ['거만', '비웃', '경멸', '조소', '한심', '오만', '우월', '냉소'], v: ['(￣^￣)', '( ￣っ￣)', '(￢_￢)', '(￣へ￣)', '( ˘ ³˘)ﾉ', '(¬_¬")', '(￣ー￣)ゞ', '( ‾ʖ̫‾)', '( ´_ゝ`)', '(눈_눈)'] },
         { k: ['삐짐', '툴툴', '심통', '토라', '투정', '불만', '시무룩', '뾰루퉁'], v: ['(˘･з･˘)', '( `ε´ )', '(・3・)', '(´ε｀ )', '( ｰ̀εｰ́ )', '( ˘•~•˘ )', '(´・ω・`)', '(｡•́ - •̀｡)', '( ･ั₃･ั)', '(=`ｪ´=)'] },
         { k: ['집착', '얀데레', '광기', '섬뜩', '소름', '서늘', '위험', '살기', '압박'], v: ['(◉‿◉)', '(◎_◎;)', '( ◜‿◝ )', '(⊙ᗜ⊙)', '(눈‿눈)', '(✿◡‿◡)', '( ﾟ∀ﾟ)', '(●´ω｀●)', '(◉_◉)', '(✧∀✧)'] },
@@ -97,7 +97,7 @@ HP:
 
     const state = {
         isOpen: false,
-        activeTab: 'user', // 'user' | 'char:0' | 'archive:이름' | 'log'
+        activeTab: 'user',
         editMode: false,
         moralEditMode: false,
         searchQuery: '',
@@ -110,7 +110,6 @@ HP:
         return window.SillyTavern?.getContext?.() || null;
     }
 
-    // 현재 활성화된 페르소나 이름 자동 조회
     function getPersonaName() {
         const ctx = getCtx();
         const candidates = [
@@ -380,7 +379,6 @@ HP:
             if (parsed) {
                 const prevEntry = entries.length ? entries[entries.length - 1] : null;
                 if (prevEntry) {
-                    // 누락된 턴이 여러 개 끼어 점프한 경우는 단일 턴 급등(+N)으로 오판하지 않음
                     const isAdjacent = (i - prevEntry.msgIdx) <= 3;
                     if (parsed.karma.delta === null && !parsed.karma.triggered && isAdjacent) {
                         const diff = parsed.karma.value - prevEntry.karma.value;
@@ -421,12 +419,12 @@ HP:
             }
         }
 
-        // 턴 요약(summary)을 업보·선행 사유로 억지 치환하지 않고, 실제 사유가 있을 때만 기록
         const karmaLogs = [];
         const virtueLogs = [];
         for (let i = entries.length - 1; i >= 0; i--) {
             const e = entries[i];
-            if (e.karma.triggered || (e.karma.delta && e.karma.delta > 0 && e.karma.reason)) {
+            const isLatest = (i === entries.length - 1);
+            if ((e.karma.triggered && !isLatest) || (e.karma.delta && e.karma.delta > 0 && e.karma.reason)) {
                 karmaLogs.push({
                     delta: e.karma.delta,
                     triggered: e.karma.triggered,
@@ -434,7 +432,7 @@ HP:
                     location: e.location,
                 });
             }
-            if (e.virtue.triggered || (e.virtue.delta && e.virtue.delta > 0 && e.virtue.reason)) {
+            if ((e.virtue.triggered && !isLatest) || (e.virtue.delta && e.virtue.delta > 0 && e.virtue.reason)) {
                 virtueLogs.push({
                     delta: e.virtue.delta,
                     triggered: e.virtue.triggered,
@@ -836,8 +834,10 @@ HP:
         const kStage = getKarmaStage(k.value, k.triggered);
         const vStage = getVirtueStage(v.value, v.triggered);
 
-        const renderLogList = (logs, cls) => {
-            if (!logs.length) return '<div class="msb-empty-sub">아직 기록된 사유가 없습니다.</div>';
+        const renderLogList = (logs, cls, triggered) => {
+            if (!logs.length) {
+                return triggered ? '' : '<div class="msb-empty-sub">아직 기록된 사유가 없습니다.</div>';
+            }
             return `<ul class="msb-moral-history">${logs
                 .map((l) => `<li><span class="${cls}">${l.triggered ? '발동' : `+${l.delta}`}</span>${escapeHtml(l.reason || '')}</li>`)
                 .join('')}</ul>`;
@@ -877,8 +877,7 @@ HP:
                             </div>
                             <div class="msb-gauge"><i style="width:${k.value}%"></i></div>
                             ${k.triggered ? `<div class="msb-trigger-note">보복 사건 발동${k.reason ? ` — ${escapeHtml(k.reason)}` : ''}</div>` : ''}
-                            ${k.delta && k.delta > 0 ? `<div class="msb-latest-reason">+${k.delta}${k.reason ? ` · ${escapeHtml(k.reason)}` : ''}</div>` : ''}
-                            ${renderLogList(karmaLogs, 'msb-karma-tag')}
+                            ${renderLogList(karmaLogs, 'msb-karma-tag', k.triggered)}
                         </div>
                         <div class="msb-moral-card msb-virtue-card ${vStage.cls}">
                             <div class="msb-moral-top">
@@ -889,8 +888,7 @@ HP:
                             </div>
                             <div class="msb-gauge"><i style="width:${v.value}%"></i></div>
                             ${v.triggered ? `<div class="msb-trigger-note">보답 사건 발동${v.reason ? ` — ${escapeHtml(v.reason)}` : ''}</div>` : ''}
-                            ${v.delta && v.delta > 0 ? `<div class="msb-latest-reason">+${v.delta}${v.reason ? ` · ${escapeHtml(v.reason)}` : ''}</div>` : ''}
-                            ${renderLogList(virtueLogs, 'msb-virtue-tag')}
+                            ${renderLogList(virtueLogs, 'msb-virtue-tag', v.triggered)}
                         </div>
                     </div>
                 </div>
