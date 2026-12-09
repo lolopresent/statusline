@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.4.7'; // manifest.json 과 같이 올린다
+    const VERSION = '1.4.8'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -102,9 +102,17 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         { name: '인덕의 군자', how: '덕망 70% 이상', test: (c) => c.v >= 70 },
         { name: '천하의 공적', how: '세 나라 평판이 모두 20 이하', test: (c) => c.r && Math.max(...c.r) <= 20 },
         { name: '천하의 명사', how: '세 나라 평판이 모두 70 이상', test: (c) => c.r && Math.min(...c.r) >= 70 },
+        { name: '도원의 의형제', how: '누군가와 도원결의 (신임 90 이상)', test: (c) => c.bond },
+        { name: '사선을 넘은 자', how: '기력이 10 이하로 떨어졌다가 버팀', test: (c) => c.hp != null && c.hp > 0 && c.hp <= 10 },
         { name: '위의 상빈', how: '위나라 평판 80 이상', test: (c) => c.r && c.r[0] >= 80 && c.r[0] === Math.max(...c.r) },
         { name: '촉의 지기', how: '촉나라 평판 80 이상', test: (c) => c.r && c.r[1] >= 80 && c.r[1] === Math.max(...c.r) },
         { name: '오의 귀빈', how: '오나라 평판 80 이상', test: (c) => c.r && c.r[2] >= 80 && c.r[2] === Math.max(...c.r) },
+        { name: '양국의 빈객', how: '두 나라 평판이 70 이상', test: (c) => c.r && c.r.filter((x) => x >= 70).length >= 2 },
+        { name: '위의 공적', how: '위나라 평판 10 이하', test: (c) => c.r && c.r[0] <= 10 && c.r[0] === Math.min(...c.r) },
+        { name: '촉의 공적', how: '촉나라 평판 10 이하', test: (c) => c.r && c.r[1] <= 10 && c.r[1] === Math.min(...c.r) },
+        { name: '오의 공적', how: '오나라 평판 10 이하', test: (c) => c.r && c.r[2] <= 10 && c.r[2] === Math.min(...c.r) },
+        { name: '인재를 모으는 자', how: '심복 이상 인물이 3명 이상', test: (c) => c.loyal >= 3 },
+        { name: '원한을 산 자', how: '원수(신임 20 미만) 인물이 2명 이상', test: (c) => c.foes >= 2 },
         { name: '두 얼굴의 책략가', how: '악명과 덕망 모두 50% 이상', test: (c) => c.k >= 50 && c.v >= 50 },
         { name: '야심의 효웅', how: '악명 50% 이상', test: (c) => c.k >= 50 && c.k >= c.v },
         { name: '어진 선비', how: '덕망 50% 이상', test: (c) => c.v >= 50 },
@@ -127,6 +135,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 kFired: e.karma.triggered,
                 vFired: e.virtue.triggered,
                 r: e.repute ? REPUTE_KEYS.map(([key]) => e.repute[key]) : null,
+                bond: (e.chars || []).some((x) => x.affinity >= 90),
+                loyal: (e.chars || []).filter((x) => x.affinity >= 75).length,
+                foes: (e.chars || []).filter((x) => x.affinity != null && x.affinity < 20).length,
+                hp: e.user?.hp ?? null,
             };
             const hit = TITLES.find((t) => t.test(c));
             if (!hit) continue;
@@ -2047,11 +2059,20 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
     // 사건이 발동한 답변이 도착했을 때 한 번만 알린다.
     function getEventKeys() {
-        const { latest, missingLatest } = collectHistory();
+        const { latest, prev, missingLatest } = collectHistory();
         if (!latest || missingLatest) return [];
         const swipe = getCtx().chat[latest.msgIdx]?.swipe_id ?? 0;
-        return ['karma', 'virtue'].filter((t) => latest[t].triggered)
+        const events = ['karma', 'virtue'].filter((t) => latest[t].triggered)
             .map((type) => ({ type, reason: latest[type].reason, time: latest.time, key: `${getChatKey()}#${latest.msgIdx}#${swipe}#${type}` }));
+        // 신임이 이번 답변에서 처음 90을 넘으면 도원결의
+        const prevChars = prev?.chars || [];
+        for (const c of latest.chars || []) {
+            const before = prevChars.find((x) => x.name === c.name);
+            if (c.affinity >= 90 && before && before.affinity != null && before.affinity < 90) {
+                events.push({ type: 'oath', name: c.name, time: latest.time, key: `${getChatKey()}#${latest.msgIdx}#${swipe}#oath#${c.name}` });
+            }
+        }
+        return events;
     }
 
     let proclaimTimer = null;
@@ -2121,7 +2142,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         let size = 44;
         for (; size > 16; size -= 1) {
             body.style.fontSize = `${size}px`;
-            if (small) small.style.fontSize = `${Math.max(13, Math.round(size * 0.58))}px`;
             if (body.scrollWidth <= body.clientWidth + 1) break;
         }
         const range = document.createRange();
@@ -2131,21 +2151,34 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (spare > 0) box.style.setProperty('--w', `${Math.round(Math.max(250, maxWidth - spare + 6))}px`);
     }
 
+    function withParticle(word) {
+        const code = String(word || '').trim().slice(-1).charCodeAt(0) - 0xac00;
+        if (code < 0 || code > 11171) return `${word}와(과)`;
+        return `${word}${code % 28 ? '과' : '와'}`;
+    }
+
+    const PROCLAIM_KINDS = {
+        karma: { cls: 'is-karma', title: '격문', seal: '因果應報', bits: 18, fallback: '악행의 대가가 돌아왔다' },
+        virtue: { cls: 'is-virtue', title: '교지', seal: '積善餘慶', bits: 14, fallback: '덕행이 보답을 받았다' },
+        oath: { cls: 'is-oath', title: '결의', seal: '桃園結義', bits: 16, fallback: '의형제의 연을 맺다' },
+    };
+
     function openProclaim(e) {
-        const isKarma = e.type === 'karma';
-        const full = Array.from(e.reason || (isKarma ? '악행의 대가가 돌아왔다' : '덕행이 보답을 받았다'));
+        const kind = PROCLAIM_KINDS[e.type] || PROCLAIM_KINDS.virtue;
+        const reasonText = e.type === 'oath' ? `${withParticle(e.name)} 복사꽃 아래에서 의형제를 맺다` : e.reason;
+        const full = Array.from(reasonText || kind.fallback);
         const reason = full.length > 48 ? `${full.slice(0, 47).join('')}…` : full.join('');
         const width = Math.min(440, window.innerWidth - 32);
         const height = Math.min(430, Math.max(300, window.innerHeight - 230));
         const rand = (min, max) => (min + Math.random() * (max - min)).toFixed(2);
         // 느린 기기와 좁은 화면에서는 조각 수를 줄인다.
         const lite = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || window.innerWidth < 520;
-        const bits = Array.from({ length: (isKarma ? 18 : 14) - (lite ? 6 : 0) }, () =>
+        const bits = Array.from({ length: kind.bits - (lite ? 6 : 0) }, () =>
             `<i style="--x:${rand(0, 100)}%;--s:${rand(10, 19)}px;--t:${rand(4, 8)}s;--d:${rand(0.3, 4)}s;--dx:${rand(-90, 90)}px"></i>`).join('');
 
         const box = document.createElement('div');
         box.id = 'msb-proclaim';
-        box.className = isKarma ? 'is-karma' : 'is-virtue';
+        box.className = kind.cls;
         box.setAttribute('role', 'status');
         box.style.setProperty('--w', `${width}px`);
         box.style.setProperty('--h', `${height}px`);
@@ -2154,16 +2187,16 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             <div class="msb-p-scroll">
                 <div class="msb-p-paper">
                     <div class="msb-p-text">
-                        <div class="msb-p-title" aria-label="${isKarma ? '격문' : '교지'}">${isKarma ? '<b>격</b><b>문</b>' : '<b>교</b><b>지</b>'}</div>
+                        <div class="msb-p-title" aria-label="${kind.title}">${kind.title.split('').map((ch) => `<b>${ch}</b>`).join('')}</div>
                         <div class="msb-p-body">${escapeHtml(reason)}${e.time && full.length <= 34 ? `<small>${escapeHtml(e.time)}</small>` : ''}</div>
                     </div>
                 </div>
                 <div class="msb-p-rod is-l"></div>
                 <div class="msb-p-rod is-r"></div>
                 <div class="msb-p-ring"></div>
-                <div class="msb-p-seal" aria-hidden="true">${(isKarma ? '因果應報' : '積善餘慶').split('').map((c) => `<span>${c}</span>`).join('')}</div>
+                <div class="msb-p-seal" aria-hidden="true">${kind.seal.split('').map((c) => `<span>${c}</span>`).join('')}</div>
             </div>
-            <div class="msb-p-award"><small>칭호를 얻었어요</small><strong>${escapeHtml(e.title)}</strong></div>
+            <div class="msb-p-award"><small>${e.type === 'oath' ? '관계가 깊어졌어요' : '칭호를 얻었어요'}</small><strong>${escapeHtml(e.type === 'oath' ? `${e.name} · 도원결의` : e.title)}</strong></div>
             <div class="msb-p-bits" aria-hidden="true">${bits}</div>
             <div class="msb-p-flash"></div>
         `;
@@ -2187,7 +2220,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     function showProclaim(events) {
         try {
             hideProclaim();
-            const list = events.map((e) => ({ ...e, title: TITLES.find((t) => t.test(e.type === 'karma' ? { kFired: true } : { vFired: true })).name }));
+            const list = events.map((e) => (e.type === 'oath' ? e : { ...e, title: TITLES.find((t) => t.test(e.type === 'karma' ? { kFired: true } : { vFired: true })).name }));
             proclaimQueue = list.slice(1);
             openProclaim(list[0]);
         } catch (err) {
@@ -2208,6 +2241,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             return;
         }
         for (const e of fresh) {
+            if (e.type === 'oath') {
+                notify('success', `${escapeHtml(withParticle(e.name))} 각별한 사이가 됐어요`);
+                continue;
+            }
             notify(e.type === 'karma' ? 'warning' : 'success', `${e.type === 'karma' ? L.karmaEvent : L.virtueEvent}${e.reason ? `: ${escapeHtml(e.reason)}` : ''}`);
         }
     }
@@ -2543,6 +2580,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 <div class="msb-preview-row">
                                     <div role="button" tabindex="0" class="msb-preview-btn" data-preview="virtue"><span class="msb-t">교지 펼치기</span></div>
                                     <div role="button" tabindex="0" class="msb-preview-btn" data-preview="karma"><span class="msb-t">격문 펼치기</span></div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="oath"><span class="msb-t">도원결의</span></div>
                                 </div>
                             </div>
 
@@ -2731,7 +2769,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.querySelectorAll('[data-preview]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const type = btn.dataset.preview;
-                showProclaim([{ type, time: '건안 2년 봄 아침', reason: type === 'karma' ? '거짓 밀서의 죄가 천하에 드러나다' : '구해준 병사가 은혜를 갚다' }]);
+                showProclaim([{ type, name: '관우', time: '건안 2년 봄 아침', reason: type === 'karma' ? '거짓 밀서의 죄가 천하에 드러나다' : '구해준 병사가 은혜를 갚다' }]);
             });
         });
 
