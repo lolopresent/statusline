@@ -2451,7 +2451,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.innerHTML = `
             <div class="inline-drawer-toggle inline-drawer-header msb-set-header">
                 <div class="msb-set-head-left">
-                    <span id="msb-set-status-pill" class="msb-set-env is-on" role="img" aria-label="켜짐" title="켜짐"><svg viewBox="0 0 24 18" width="20" height="15" aria-hidden="true"><rect x="1" y="1" width="22" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 2l10.2 8 10.2-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path class="msb-env-heart" d="M12 15.2c-2.6-1.7-4.1-3.1-4.1-4.6 0-1 .8-1.8 1.8-1.8.9 0 1.6.5 2.3 1.3.7-.8 1.4-1.3 2.3-1.3 1 0 1.8.8 1.8 1.8 0 1.5-1.5 2.9-4.1 4.6z"/></svg></span>
+                    <span id="msb-set-status-pill" class="msb-set-env is-on" role="img" aria-label="켜짐" title="켜짐"><svg viewBox="0 0 24 18" width="20" height="15" aria-hidden="true"><rect x="1" y="1" width="22" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 2l10.2 8 10.2-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path class="msb-env-heart" transform="translate(0 -2)" d="M12 15.2c-2.6-1.7-4.1-3.1-4.1-4.6 0-1 .8-1.8 1.8-1.8.9 0 1.6.5 2.3 1.3.7-.8 1.4-1.3 2.3-1.3 1 0 1.8.8 1.8 1.8 0 1.5-1.5 2.9-4.1 4.6z"/></svg></span>
                     <b class="msb-set-title">ˢᵗᵃᵗᵘˢ ˡᵉᵗᵗᵉʳ</b>
                     <span class="msb-set-ver">v${VERSION}</span>
                 </div>
