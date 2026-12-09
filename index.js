@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.5.0'; // manifest.json 과 같이 올린다
+    const VERSION = '1.5.1'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2209,6 +2209,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             <div class="msb-p-bits" aria-hidden="true">${bits}</div>
             <div class="msb-p-flash"></div>
             <div class="msb-p-hint" aria-hidden="true">화면을 누르면 닫혀요</div>
+            ${e.type === 'feud' ? `<div class="msb-p-storm" aria-hidden="true">
+                <svg class="msb-p-bolt b1" viewBox="0 0 60 300" preserveAspectRatio="none"><path d="M34 0 18 112h16L8 214h18L2 300 46 186H28L52 92H34L46 0z"/></svg>
+                <svg class="msb-p-bolt b2" viewBox="0 0 60 300" preserveAspectRatio="none"><path d="M30 0 40 96H24L44 190H28L50 300 8 176h18L4 84h18L18 0z"/></svg>
+                <svg class="msb-p-bolt b3" viewBox="0 0 60 300" preserveAspectRatio="none"><path d="M26 0 12 120h18L10 220h16L18 300 48 200H32L50 104H34L40 0z"/></svg>
+            </div>` : ''}
         `;
         // 뒤에 있는 화면(설정 창 등)이 눌린 것으로 처리되지 않게 막는다.
         ['pointerdown', 'mousedown', 'touchstart'].forEach((type) => box.addEventListener(type, (ev) => ev.stopPropagation(), { passive: true }));

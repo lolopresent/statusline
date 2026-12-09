@@ -3074,3 +3074,44 @@ body.msb-hide-active .msb-hidden-status {
 }
 @keyframes msbPHint { to { opacity: 1; } }
 @keyframes msbPHintPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* 원수: 번개가 내리친다 */
+#msb-proclaim .msb-p-storm { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#msb-proclaim .msb-p-storm::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: rgba(214, 226, 255, 0.9);
+    opacity: 0;
+    animation: msbPStormFlash 5.2s 0.15s linear infinite;
+}
+#msb-proclaim .msb-p-bolt {
+    position: absolute; top: -2%;
+    width: 46px; height: 58%;
+    fill: #f4f7ff;
+    filter: drop-shadow(0 0 6px #9fb8ff) drop-shadow(0 0 16px #6f8cff);
+    opacity: 0;
+    transform-origin: top center;
+}
+#msb-proclaim .msb-p-bolt.b1 { left: 12%; animation: msbPBolt 5.2s 0.15s linear infinite; }
+#msb-proclaim .msb-p-bolt.b2 { right: 10%; height: 66%; animation: msbPBolt 5.2s 2.6s linear infinite; }
+#msb-proclaim .msb-p-bolt.b3 { left: 62%; height: 44%; width: 30px; animation: msbPBolt 5.2s 3.9s linear infinite; }
+@keyframes msbPBolt {
+    0% { opacity: 0; transform: scaleY(0.2); }
+    1.5% { opacity: 1; transform: scaleY(1); }
+    4% { opacity: 0.15; }
+    5.5% { opacity: 1; }
+    9% { opacity: 0; transform: scaleY(1); }
+    100% { opacity: 0; }
+}
+@keyframes msbPStormFlash {
+    0% { opacity: 0; }
+    1.5% { opacity: 0.55; }
+    4% { opacity: 0.05; }
+    5.5% { opacity: 0.35; }
+    10% { opacity: 0; }
+    100% { opacity: 0; }
+}
+#msb-proclaim.is-feud .msb-p-scroll { animation: msbPShake 0.4s 0.18s linear, msbPShake 0.45s 2.72s linear; }
+@media (prefers-reduced-motion: reduce) {
+    #msb-proclaim .msb-p-storm { display: none; }
+}
