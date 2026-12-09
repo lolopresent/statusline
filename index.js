@@ -1442,6 +1442,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         }
 
         if (!archivedChars.length) state.archiveTrayOpen = false;
+        state.archiveNames = archivedChars.map((c) => c.name);
 
         const envShort = [latest.time, latest.location].filter(Boolean).join(' · ');
         const envFull = [latest.time, latest.location, latest.weather].filter(Boolean).join(' · ');
@@ -1528,8 +1529,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && archivedChars.length)
             ? `
-                <div class="msb-archive-tray">
-                    <div class="msb-archive-tray-title">${L.archiveTray}</div>
+                <div class="msb-archive-tray" role="tablist" aria-label="외지 인물">
                     ${archivedChars.map((c) => {
                         const isCur = state.activeTab === `archive:${c.name}`;
                         const rel = getRelationStage(c.affinity, isSamgukji);
@@ -1537,8 +1537,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             <div role="button" tabindex="0" class="msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}">
                                 <span class="msb-archive-seal">${renderFactionSeal(c.faction, isSamgukji)}</span>
                                 <span class="msb-archive-name">${escapeHtml(c.name)}</span>
-                                <span class="msb-archive-where">${escapeHtml(c.lastLocation || c.lastTime || '')}</span>
-                                <span class="msb-archive-go" aria-hidden="true">›</span>
                             </div>
                         `;
                     }).join('')}
@@ -2284,11 +2282,25 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 state.userEditMode = false;
                 renderBar();
             } else if (action === 'toggle-archive-tray') {
-                state.archiveTrayOpen = !state.archiveTrayOpen;
+                // 외지를 누르면 아랫줄에 떠난 인물 탭이 생기고 첫 인물을 바로 보여 준다. 다시 누르면 보던 탭으로
+                const onArchive = state.activeTab.startsWith('archive:');
+                if (!state.archiveTrayOpen) {
+                    state.archiveTrayOpen = true;
+                    if (!onArchive) {
+                        state.lastSceneTab = state.activeTab;
+                        const first = (state.archiveNames || [])[0];
+                        if (first) state.activeTab = `archive:${first}`;
+                    }
+                } else {
+                    state.archiveTrayOpen = false;
+                    if (onArchive) state.activeTab = state.lastSceneTab || 'user';
+                }
+                state.editMode = false;
+                state.userEditMode = false;
                 renderBar();
             } else if (action === 'select-archive') {
                 state.activeTab = `archive:${actionEl.dataset.name}`;
-                state.archiveTrayOpen = false;
+                state.archiveTrayOpen = true;
                 state.editMode = false;
                 state.userEditMode = false;
                 renderBar();
