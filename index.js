@@ -1795,14 +1795,29 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         `;
     }
 
+    // 받침에 따라 은/는
+    function topicParticle(word) {
+        const code = String(word || '').trim().slice(-1).charCodeAt(0) - 0xac00;
+        if (code < 0 || code > 11171) return '은(는)';
+        return code % 28 ? '은' : '는';
+    }
+
+    // '순욱은 건안 2년 봄 새벽, 허현 성문에서 마지막으로 봤어요' 처럼 누가·언제·어디서를 한 문장으로
+    function lastSeenLine(name, time, location) {
+        const who = `${name}${topicParticle(name)}`;
+        if (time && location) return `${who} ${time}, ${location}에서 마지막으로 봤어요`;
+        if (location) return `${who} ${location}에서 마지막으로 봤어요`;
+        if (time) return `${who} ${time}에 마지막으로 봤어요`;
+        return `${name}의 마지막 기록이에요`;
+    }
+
     function renderArchiveBanner(c, isSamgukji, L) {
-        const where = [c.lastTime, c.lastLocation].filter(Boolean).join(' · ');
         return `
                 <div class="msb-archive-banner">
                     <span class="msb-archive-stamp" aria-hidden="true">${isSamgukji ? '外' : '✉'}</span>
                     <span class="msb-archive-copy">
                         <b>${L.archiveBanner}</b>
-                        <small>${where ? `마지막으로 본 곳 · ${escapeHtml(where)}` : '마지막 기록이에요'}</small>
+                        <small>${escapeHtml(lastSeenLine(c.name, c.lastTime, c.lastLocation))}</small>
                     </span>
                 </div>`;
     }
@@ -1883,7 +1898,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 </div>
             </div>
 
-            ${c.thought ? `<div class="msb-thought-box">${isArchived ? '<small class="msb-thought-when">마지막 속마음</small>' : ''}<span class="msb-quote-mark">“</span><span class="msb-thought-text">${renderDiffText(c.thought, prevChar?.thought)}</span></div>` : ''}
+            ${c.thought ? `<div class="msb-thought-box"><span class="msb-quote-mark">“</span><span class="msb-thought-text">${renderDiffText(c.thought, prevChar?.thought)}</span></div>` : ''}
 
             <div class="msb-detail-card">${detailRows.join('')}</div>
         `;
