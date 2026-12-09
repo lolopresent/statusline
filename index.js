@@ -13,7 +13,7 @@
 - 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게·글머리 기호(-) 같은 마크다운을 절대 쓰지 않는다.
 - 모든 항목은 짧게 쓴다. 숫자 항목을 뺀 나머지는 각각 15자 안팎.
 - {{user}}를 '당신', '너'라고 부르지 않고 이름({{user}})으로 쓴다.
-- 세력: {{user}}와 각 인물의 소속 나라·진영을 반드시 한글로 적는다. 삼국지 배경이면 '위·촉·오·한·군웅·재야' 중 하나를 적으며, 정식 소속 나라가 없으면 비우지 말고 반드시 '재야'로 적는다.
+${withRepute ? `- 세력: {{user}}와 각 인물의 소속 나라·진영을 반드시 한글로 적는다. 삼국지 배경이면 '위·촉·오·한·군웅·재야' 중 하나를 적으며, 정식 소속 나라가 없으면 비우지 말고 반드시 '재야'로 적는다.` : '- 세력: {{user}}와 각 인물이 속한 나라·조직·단체를 한글로 짧게 적는다. 소속이 없거나 알 수 없으면 비워 둔다.'}
 - <persona> 블록에는 {{user}}의 현재 상태를 반드시 적는다.
   · 감정: 본문에 드러난 {{user}}의 겉분위기·태도 낱말 1~2개 (예: 여유, 경계, 집중).
   · HP는 0~100, 컨디션은 신체·피로 상태(예: 양호, 가벼운 피로, 왼팔 찰과상).
@@ -74,7 +74,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         moralLimit: 100,        // 업보·선행 발동 기준: 50 | 70 | 100
         perChatPrefs: true,
         chatPrefs: {},
-        theme: 'samgukji',      // 'letter' | 'samgukji'
+        theme: 'letter',        // 'letter' | 'samgukji'
         factionScript: 'hanja', // 'hanja' | 'hangul'
         barLayout: 'compact',   // 'compact' | 'summary'
         detailMode: 'slim',     // 'slim' | 'outfit' | 'full'
@@ -296,7 +296,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     function resolveFaction(factionText, isSamgukji) {
         const raw = String(factionText || '').trim();
         if (!raw || EMPTY_FACTION_ONLY.has(raw.toLowerCase())) return null;
-        if (!isSamgukji && /^(?:없음|무소속)$/.test(raw)) return null;
+        if (!isSamgukji && /^(?:없음|무소속|재야|野)$/.test(raw)) return null;
 
         const key = detectFactionKey(raw, isSamgukji);
         const meta = FACTION_META[key];
@@ -445,7 +445,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     }
 
     function getEffectiveTheme() {
-        return getChatPrefs()?.theme || getSettings().theme || 'samgukji';
+        return getChatPrefs()?.theme || getSettings().theme || 'letter';
     }
 
     function setChatOrGlobalPref(field, value) {
