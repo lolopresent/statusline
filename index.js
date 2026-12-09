@@ -229,7 +229,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 condition: '상태',
                 faction: '세력',
                 archiveTab: '외지',
-                archiveBanner: '외지 마지막 기록',
+                archiveBanner: '외지에 머무는 인물',
+                archiveTray: '장면을 떠난 인물 · 마지막으로 본 모습',
                 log: '연대기',
                 logSearch: '전황, 장소, 악명·덕망 사유 검색...',
             };
@@ -253,7 +254,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             condition: '컨디션',
             faction: '세력·소속',
             archiveTab: '장면 밖',
-            archiveBanner: '장면 밖 마지막 기록',
+            archiveBanner: '지금 장면에 없는 인물',
+            archiveTray: '장면을 떠난 인물 · 마지막으로 본 모습',
             log: '기록',
             logSearch: '요약, 장소, 업보·선행 사유 검색...',
         };
@@ -1418,6 +1420,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         }
         bar.style.display = 'block';
         bar.classList.toggle('msb-open', state.isOpen);
+        bar.classList.toggle('msb-viewing-archive', state.isOpen && state.activeTab.startsWith('archive:'));
 
         let activeArchivedChar = null;
         if (state.activeTab.startsWith('char:')) {
@@ -1505,7 +1508,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         if (archivedChars.length) {
             tabItems.push(
-                `<div role="button" tabindex="0" class="msb-tab msb-tab-archive ${(state.archiveTrayOpen || isArchiveSelected) ? 'msb-selected' : ''}" data-action="toggle-archive-tray">${L.archiveTab} <span class="msb-tab-cnt">${archivedChars.length}</span> <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▾'}</span></div>`
+                `<div role="button" tabindex="0" class="msb-tab msb-tab-archive ${(state.archiveTrayOpen || isArchiveSelected) ? 'msb-selected' : ''}" data-action="toggle-archive-tray" aria-expanded="${state.archiveTrayOpen}">${L.archiveTab} <span class="msb-tab-cnt">${archivedChars.length}</span> <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▾'}</span></div>`
             );
         }
 
@@ -1515,6 +1518,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && archivedChars.length)
             ? `
                 <div class="msb-archive-tray">
+                    <div class="msb-archive-tray-title">${L.archiveTray}</div>
                     ${archivedChars.map((c) => {
                         const isCur = state.activeTab === `archive:${c.name}`;
                         const rel = getRelationStage(c.affinity, isSamgukji);
@@ -1524,6 +1528,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 <strong>${escapeHtml(c.name)}</strong>
                                 <span class="msb-rel ${rel.cls}">${rel.label}</span>
                                 <span class="msb-mini-heart">♥${c.affinity}</span>
+                                ${c.lastLocation ? `<small class="msb-archive-where">${escapeHtml(c.lastLocation)}</small>` : ''}
                             </div>
                         `;
                     }).join('')}
@@ -1815,8 +1820,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const archiveBanner = isArchived
             ? `
                 <div class="msb-archive-banner">
-                    <span>${L.archiveBanner}${(c.lastTime || c.lastLocation) ? ` · ${escapeHtml([c.lastTime, c.lastLocation].filter(Boolean).join(' · '))}` : ''}</span>
-                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tab" data-tab="user">← ${escapeHtml(personaName)}</div>
+                    <span class="msb-archive-stamp" aria-hidden="true">${isSamgukji ? '外' : '✉'}</span>
+                    <span class="msb-archive-copy">
+                        <b>${L.archiveBanner}</b>
+                        <small>${(c.lastTime || c.lastLocation) ? `마지막으로 본 곳 · ${escapeHtml([c.lastTime, c.lastLocation].filter(Boolean).join(' · '))}` : '마지막 기록이에요'}</small>
+                    </span>
+                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tab" data-tab="user">돌아가기</div>
                 </div>
             `
             : '';
@@ -1867,7 +1876,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 </div>
             </div>
 
-            ${c.thought ? `<div class="msb-thought-box"><span class="msb-quote-mark">“</span><span class="msb-thought-text">${renderDiffText(c.thought, prevChar?.thought)}</span></div>` : ''}
+            ${c.thought ? `<div class="msb-thought-box">${isArchived ? '<small class="msb-thought-when">마지막 속마음</small>' : ''}<span class="msb-quote-mark">“</span><span class="msb-thought-text">${renderDiffText(c.thought, prevChar?.thought)}</span></div>` : ''}
 
             <div class="msb-detail-card">${detailRows.join('')}</div>
         `;
@@ -2065,7 +2074,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const width = Math.min(440, window.innerWidth - 32);
         const height = Math.min(430, Math.max(300, window.innerHeight - 230));
         const rand = (min, max) => (min + Math.random() * (max - min)).toFixed(2);
-        const bits = Array.from({ length: isKarma ? 34 : 26 }, () =>
+        // 느린 기기와 좁은 화면에서는 조각 수를 줄인다.
+        const lite = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || window.innerWidth < 520;
+        const bits = Array.from({ length: (isKarma ? 18 : 14) - (lite ? 6 : 0) }, () =>
             `<i style="--x:${rand(0, 100)}%;--s:${rand(10, 19)}px;--t:${rand(4, 8)}s;--d:${rand(0.3, 4)}s;--dx:${rand(-90, 90)}px"></i>`).join('');
 
         const box = document.createElement('div');
