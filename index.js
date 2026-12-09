@@ -1534,8 +1534,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         const isCur = state.activeTab === `archive:${c.name}`;
                         const rel = getRelationStage(c.affinity, isSamgukji);
                         return `
-                            <div role="button" tabindex="0" class="msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}">
-                                <span class="msb-archive-seal">${renderFactionSeal(c.faction, isSamgukji)}</span>
+                            <div role="tab" tabindex="0" aria-selected="${isCur}" class="msb-tab msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}">
                                 <span class="msb-archive-name">${escapeHtml(c.name)}</span>
                             </div>
                         `;
@@ -1544,7 +1543,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             `
             : '';
 
-        const summaryStripHtml = (state.isOpen && summaryFormatted)
+        const summaryStripHtml = (state.isOpen && summaryFormatted && state.activeTab === 'user') // 전황은 내 탭에서만
             ? `
                 <div class="msb-summary-strip">
                     <span class="msb-summary-tag">${L.summary}</span>

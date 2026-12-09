@@ -2925,7 +2925,7 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar.msb-theme-samgukji .msb-tab.msb-tab-archive.msb-selected,
 #st-minimal-status-bar.msb-theme-samgukji .msb-tab.msb-tab-archive.msb-selected:hover {
     color: var(--msb-text) !important;
-    box-shadow: inset 0 -3px 0 #8d8a84 !important;
+    box-shadow: inset 0 -3px 0 var(--msb-archive) !important;
 }
 
 /* 외지 인물은 아랫줄 탭으로: 제목 없이 이름만, 선택하면 회색 밑줄 */
@@ -2941,27 +2941,24 @@ body.msb-hide-active .msb-hidden-status {
     border-bottom: 1px solid var(--msb-border) !important;
 }
 #st-minimal-status-bar .msb-archive-tray::-webkit-scrollbar { display: none; }
-#st-minimal-status-bar .msb-archive-pill,
-#st-minimal-status-bar .msb-archive-pill:hover,
-#st-minimal-status-bar .msb-archive-pill.msb-selected {
-    display: inline-flex !important;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-    width: auto;
-    min-height: 36px !important;
-    padding: 0 10px !important;
-    border: none !important;
-    border-radius: 0 !important;
+/* 아랫줄 외지 탭은 윗줄 탭과 같은 모양, 선택만 회색 밑줄 */
+#st-minimal-status-bar .msb-archive-tray .msb-archive-pill { min-height: 0 !important; border-radius: 0 !important; }
+#st-minimal-status-bar .msb-archive-tray .msb-archive-pill.msb-selected,
+#st-minimal-status-bar .msb-archive-tray .msb-archive-pill.msb-selected:hover,
+#st-minimal-status-bar.msb-theme-samgukji .msb-archive-tray .msb-archive-pill.msb-selected,
+#st-minimal-status-bar.msb-theme-samgukji .msb-archive-tray .msb-archive-pill.msb-selected:hover {
     background-color: transparent !important;
-    box-shadow: none !important;
-    color: var(--msb-muted) !important;
-}
-#st-minimal-status-bar .msb-archive-pill.msb-selected {
     color: var(--msb-text) !important;
-    box-shadow: inset 0 -2px 0 #8d8a84 !important;
+    box-shadow: inset 0 -3px 0 var(--msb-archive) !important;
 }
-.msb-archive-seal { flex: none; display: inline-flex; }
-.msb-archive-seal:empty { display: none; }
-.msb-archive-name { flex: none !important; max-width: none; font-size: 13px; font-weight: 500; color: inherit; overflow: visible; }
-#st-minimal-status-bar .msb-archive-pill.msb-selected .msb-archive-name { font-weight: 700; }
+.msb-archive-name { font-size: inherit; font-weight: inherit; color: inherit; }
+
+/* 외지는 전체적으로 회색 */
+#st-minimal-status-bar,
+#st-minimal-status-bar.msb-theme-samgukji { --msb-archive: #85827c; }
+#st-minimal-status-bar.msb-dark,
+#st-minimal-status-bar.msb-theme-samgukji.msb-dark { --msb-archive: #9a978f; }
+#st-minimal-status-bar .msb-archive-tray { background: rgba(120, 118, 112, 0.12) !important; }
+#st-minimal-status-bar.msb-viewing-archive .msb-drawer-body { background-color: rgba(120, 118, 112, 0.10); }
+#st-minimal-status-bar.msb-viewing-archive .msb-drawer-body > :not(.msb-archive-banner) { filter: grayscale(1); opacity: 0.8; }
+#st-minimal-status-bar .msb-archive-banner { background: #6f6d68 !important; color: #f4f2ee !important; }
