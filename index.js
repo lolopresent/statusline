@@ -21,7 +21,7 @@ ${withRepute ? `- 세력: {{user}}와 각 인물의 소속 나라·진영을 반
 - 현재 장면에 있거나 방금 대화·설전한 인물마다 <npc> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 <npc>에 쓰지 않는다. 장면을 완전히 떠난 인물은 뺀다.
 - 능력치: '항목 숫자'를 쉼표로 구분해 적는다 (예: 통솔 70, 무력 85, 지력 60).
 - 감정: 지금 감정을 한국어 낱말 1~2개로 (예: 설렘, 당황, 경계, 혐오, 우려).
-- 속마음: 그 인물이 말하지 않는 진짜 생각, 1인칭 한국어 한 문장.
+- 속마음: 그 인물이 말하지 않는 진짜 생각, 1인칭 한국어 한 문장. 앞뒤 맥락 없이 읽어도 뜻이 통하도록 누구를·무엇을 두고 하는 생각인지 이름이나 대상을 넣어 쓴다 (예: '데려가도 될까' 대신 '저 책사를 내 막사로 데려가도 될까').
 - 호감도(그 인물이 {{user}}에게 느끼는 호감)·HP는 0~100. 직전 상태에서 이어서 1~5씩 움직인다.
 - 업보·선행은 오직 {{user}} 본인이 이번 턴에 직접 행한 명확한 선악 행동만 판정한다(0~${limit}).
   · NPC의 행동·압박·감정이나, 단순 설전·기싸움·협상·도발·오만한 태도·재치 있는 응수는 악행이나 선행이 아니므로 반드시 0(무변동)으로 둔다.
@@ -1795,29 +1795,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         `;
     }
 
-    // 받침에 따라 은/는
-    function topicParticle(word) {
-        const code = String(word || '').trim().slice(-1).charCodeAt(0) - 0xac00;
-        if (code < 0 || code > 11171) return '은(는)';
-        return code % 28 ? '은' : '는';
-    }
-
-    // '순욱은 건안 2년 봄 새벽, 허현 성문에서 마지막으로 봤어요' 처럼 누가·언제·어디서를 한 문장으로
-    function lastSeenLine(name, time, location) {
-        const who = `${name}${topicParticle(name)}`;
-        if (time && location) return `${who} ${time}, ${location}에서 마지막으로 봤어요`;
-        if (location) return `${who} ${location}에서 마지막으로 봤어요`;
-        if (time) return `${who} ${time}에 마지막으로 봤어요`;
-        return `${name}의 마지막 기록이에요`;
-    }
-
     function renderArchiveBanner(c, isSamgukji, L) {
+        const where = [c.lastTime, c.lastLocation].filter(Boolean).join(' · ');
         return `
                 <div class="msb-archive-banner">
                     <span class="msb-archive-stamp" aria-hidden="true">${isSamgukji ? '外' : '✉'}</span>
                     <span class="msb-archive-copy">
                         <b>${L.archiveBanner}</b>
-                        <small>${escapeHtml(lastSeenLine(c.name, c.lastTime, c.lastLocation))}</small>
+                        <small>${where ? `마지막으로 본 곳 · ${escapeHtml(where)}` : '마지막 기록이에요'}</small>
                     </span>
                 </div>`;
     }
