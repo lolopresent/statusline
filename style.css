@@ -622,7 +622,7 @@ body.msb-hide-active .msb-hidden-status {
     bottom: calc(100% + 7px);
     width: 100%;
     max-width: 100%;
-    max-height: min(520px, calc(100dvh - 155px));
+    height: min(520px, calc(100dvh - 155px));
     flex-direction: column;
     border-radius: var(--msb-radius);
     background: var(--msb-panel);
@@ -818,6 +818,8 @@ body.msb-hide-active .msb-hidden-status {
     max-width: 100%;
     white-space: normal !important;
 }
+
+.msb-drawer-body { scrollbar-width: thin; scrollbar-color: var(--msb-border-strong) transparent; }
 
 .msb-drawer-body > * + * {
     margin-top: 11px;
@@ -2835,7 +2837,7 @@ body.msb-hide-active .msb-hidden-status {
         gap: 4px;
     }
     .msb-drawer {
-        max-height: min(70dvh, calc(100dvh - 155px));
+        height: min(70dvh, calc(100dvh - 155px));
     }
     #st-minimal-status-bar .msb-tab {
         min-height: 42px !important;
