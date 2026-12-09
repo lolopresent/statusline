@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.4.4'; // manifest.json 과 같이 올린다
+    const VERSION = '1.4.5'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2353,8 +2353,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const headPill = root.querySelector('#msb-set-status-pill');
         if (headPill) {
-            headPill.innerHTML = `<span class="msb-t">${enabled ? 'ON' : 'OFF'}</span>`;
+            // 편지 봉투 가운데 하트: 켜지면 빨갛게, 꺼지면 색이 빠진다
             headPill.classList.toggle('is-on', enabled);
+            headPill.title = enabled ? '켜짐' : '꺼짐';
+            headPill.setAttribute('aria-label', enabled ? '켜짐' : '꺼짐');
         }
 
         const enabledEl = root.querySelector('#msb-opt-enabled');
@@ -2445,9 +2447,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.innerHTML = `
             <div class="inline-drawer-toggle inline-drawer-header msb-set-header">
                 <div class="msb-set-head-left">
-                    <b class="msb-set-title">💌 ˢᵗᵃᵗᵘˢ ˡᵉᵗᵗᵉʳ</b>
+                    <span id="msb-set-status-pill" class="msb-set-env is-on" role="img" aria-label="켜짐" title="켜짐"><svg viewBox="0 0 24 18" width="20" height="15" aria-hidden="true"><rect x="1" y="1" width="22" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 2l10.2 8 10.2-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path class="msb-env-heart" d="M12 15.2c-2.6-1.7-4.1-3.1-4.1-4.6 0-1 .8-1.8 1.8-1.8.9 0 1.6.5 2.3 1.3.7-.8 1.4-1.3 2.3-1.3 1 0 1.8.8 1.8 1.8 0 1.5-1.5 2.9-4.1 4.6z"/></svg></span>
+                    <b class="msb-set-title">ˢᵗᵃᵗᵘˢ ˡᵉᵗᵗᵉʳ</b>
                     <span class="msb-set-ver">v${VERSION}</span>
-                    <span id="msb-set-status-pill" class="msb-set-pill">ON</span>
                 </div>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>

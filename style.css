@@ -2883,3 +2883,10 @@ body.msb-hide-active .msb-hidden-status {
 #msb-settings-root .msb-adv-body { padding: 0; border-top: 0; }
 
 #st-minimal-status-bar .msb-pencil { display: block; flex: none; }
+
+/* 확장 목록 헤더: 봉투 아이콘이 켜짐·꺼짐을 대신한다 */
+#msb-settings-root .msb-set-env { display: inline-flex; flex: none; color: inherit; opacity: .55; transition: opacity .2s; }
+#msb-settings-root .msb-set-env svg { display: block; }
+#msb-settings-root .msb-set-env .msb-env-heart { fill: currentColor; transition: fill .2s; }
+#msb-settings-root .msb-set-env.is-on { opacity: 1; }
+#msb-settings-root .msb-set-env.is-on .msb-env-heart { fill: #e0394f; }
