@@ -1,5 +1,5 @@
 /* 칸(배지·버튼) 글자는 기기마다 한글 글꼴이 달라 중앙이 어긋나므로 같은 웹 글꼴을 쓴다 (Pretendard, SIL OFL 1.1) */
-@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+@import url('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
 
 /* 눈누(Noonnu) 삼국지 테마 서체 */
 @font-face {
