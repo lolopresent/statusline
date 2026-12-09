@@ -2746,7 +2746,7 @@ body.msb-hide-active .msb-hidden-status {
 /* 외지 인물을 보는 동안: 바랜 기록처럼 */
 #st-minimal-status-bar.msb-viewing-archive .msb-drawer { box-shadow: var(--msb-shadow), inset 0 0 0 2px var(--msb-archive); }
 #st-minimal-status-bar.msb-viewing-archive .msb-drawer-body > :not(.msb-archive-banner) { filter: grayscale(0.85); opacity: 0.78; }
-#st-minimal-status-bar.msb-viewing-archive .msb-thought-box { border-left-style: dashed; }
+
 .msb-thought-when { display: block; margin-bottom: 2px; font-size: 11px; color: var(--msb-muted); }
 #st-minimal-status-bar .msb-thought-box:has(.msb-thought-when) { flex-wrap: wrap; }
 
