@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.4.3'; // manifest.json 과 같이 올린다
+    const VERSION = '1.4.4'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -343,19 +343,19 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const isHangul = getSettings().factionScript === 'hangul';
 
         const badgeChar = meta ? (isHangul ? meta.hangul : meta.hanja) : (sealEl.textContent || '').trim();
-        const title = meta ? meta.title : (raw || badgeChar);
         const desc = meta ? meta.desc : `${raw} 소속`;
         const showRawSub = Boolean(meta && raw && !['위', '촉', '오', '한', '군', '야', '조위', '촉한', '동오', '한실', '군웅', '재야', '없음', '미기재', meta.hanja].includes(raw));
 
+        // 낙관을 누르면 '野 · 재야'처럼 한자와 이름을 한 줄로, 그 아래 짧은 설명
+        const name = meta ? meta.title.replace(/\s*\(.*\)\s*$/, '') : (raw || badgeChar);
         tip.innerHTML = `
             <div class="msb-ftip-head">
-                <span class="msb-faction-seal msb-ftip-badge fac-${escapeHtml(key)}">${escapeHtml(badgeChar)}</span>
-                <strong class="msb-ftip-title">${escapeHtml(title)}</strong>
+                ${meta ? `<span class="msb-ftip-hanja">${escapeHtml(meta.hanja)}</span><span class="msb-ftip-dot">·</span>` : ''}
+                <strong class="msb-ftip-title">${escapeHtml(name)}</strong>
                 ${showRawSub ? `<span class="msb-ftip-raw">${escapeHtml(raw)}</span>` : ''}
             </div>
             <div class="msb-ftip-desc">${escapeHtml(desc)}</div>
             ${raw === '미기재' ? '<div class="msb-ftip-hint">세력이 아직 안 적혔어요. 수정 버튼으로 정할 수 있어요.</div>' : ''}
-            ${meta ? `<div role="button" tabindex="0" class="msb-btn-ghost msb-ftip-toggle" data-action="toggle-script">${isHangul ? '한자' : '한글'}로 표시</div>` : ''}
         `;
 
         tip.style.visibility = 'hidden';
@@ -1766,7 +1766,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 </div>
                 <div class="msb-char-head-right">
                     ${u.role ? `<span class="msb-role-pill">${escapeHtml(u.role)}</span>` : ''}
-                    <div role="button" tabindex="0" class="msb-icon-edit" data-action="start-user-edit" title="내 상태 수정">✎ 수정</div>
+                    <div role="button" tabindex="0" class="msb-icon-edit" data-action="start-user-edit" title="내 상태 수정" aria-label="내 상태 수정"><svg class="msb-pencil" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 13l.8-3.2L10.6 3a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L6.2 12.2z M9.5 4.1l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
                 </div>
             </div>
 
@@ -1858,7 +1858,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 </div>
                 <div class="msb-char-head-right">
                     <div role="button" tabindex="0" class="msb-rel msb-rel-btn ${rel.cls}" data-action="toggle-rel" aria-expanded="${state.relOpen}" title="관계 단계 보기">${rel.label}</div>
-                    ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-icon-edit" data-action="start-edit" title="인물 상태 수정">✎ 수정</div>`}
+                    ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-icon-edit" data-action="start-edit" title="인물 상태 수정" aria-label="인물 상태 수정"><svg class="msb-pencil" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 13l.8-3.2L10.6 3a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L6.2 12.2z M9.5 4.1l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>`}
                 </div>
             </div>
 

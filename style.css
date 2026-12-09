@@ -353,9 +353,22 @@ body.msb-hide-active .msb-hidden-status {
 }
 
 .msb-ftip-title {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--msb-text);
+}
+
+.msb-ftip-hanja {
+    font-family: 'MsbSeal', var(--msb-font-body);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--msb-accent);
+}
+
+.msb-ftip-dot {
+    color: var(--msb-muted);
+    font-size: 12px;
 }
 
 .msb-ftip-raw {
@@ -368,7 +381,7 @@ body.msb-hide-active .msb-hidden-status {
 }
 
 .msb-ftip-desc {
-    color: var(--msb-text);
+    color: var(--msb-muted);
     word-break: keep-all;
 }
 
@@ -380,10 +393,6 @@ body.msb-hide-active .msb-hidden-status {
     color: var(--msb-muted);
     font-family: var(--msb-font-ui);
     font-weight: 500;
-}
-
-#st-minimal-status-bar .msb-ftip-toggle {
-    margin-top: 8px;
 }
 
 #st-minimal-status-bar.msb-open {
@@ -839,8 +848,9 @@ body.msb-hide-active .msb-hidden-status {
     align-items: center;
     justify-content: center;
     position: relative;
-    height: 22px;
-    padding: 0 7px !important;
+    width: 24px;
+    height: 24px;
+    padding: 0 !important;
     border: 1px solid var(--msb-border) !important;
     border-radius: var(--msb-radius-sm) !important;
     background-color: transparent !important;
@@ -2822,7 +2832,7 @@ body.msb-hide-active .msb-hidden-status {
 }
 #st-minimal-status-bar .msb-tab { padding-top: calc(8px + 0.1em) !important; padding-bottom: calc(10px - 0.1em) !important; }
 #st-minimal-status-bar .msb-tab.msb-tab-archive:not(.msb-selected) { padding-top: calc(6px + 0.1em) !important; padding-bottom: calc(6px - 0.1em) !important; }
-#st-minimal-status-bar .msb-icon-edit { padding-top: 0.2em !important; padding-bottom: 0 !important; }
+#st-minimal-status-bar .msb-icon-edit { padding: 0 !important; font-size: 13px; }
 #st-minimal-status-bar :is(.msb-btn-primary, .msb-btn-ghost) { padding-top: 0 !important; padding-bottom: 0 !important; }
 #st-minimal-status-bar .msb-stat-chip { padding-top: calc(5px + 0.1em); padding-bottom: calc(7px - 0.1em); }
 #st-minimal-status-bar .msb-cond-pill { padding-top: calc(3px + 0.1em) !important; padding-bottom: calc(5px - 0.1em) !important; }
@@ -2871,3 +2881,5 @@ body.msb-hide-active .msb-hidden-status {
 #msb-settings-root .msb-set-panel { display: flex; flex-direction: column; gap: 10px; }
 #msb-settings-root .msb-set-panel[hidden] { display: none; }
 #msb-settings-root .msb-adv-body { padding: 0; border-top: 0; }
+
+#st-minimal-status-bar .msb-pencil { display: block; flex: none; }
