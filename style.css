@@ -15,6 +15,17 @@
     font-display: swap;
 }
 
+/* 낙관용 한자 11자. Noto Serif CJK KR Bold에서 추림 (SIL Open Font License 1.1, https://openfontlicense.org)
+   기기마다 한자 글꼴이 달라 낙관 모양과 중앙이 어긋나는 것을 막는다 */
+@font-face {
+    font-family: 'MsbSeal';
+    src: url('data:font/woff;base64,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') format('woff');
+    font-weight: 400 900;
+    ascent-override: 86%;
+    descent-override: 14%;
+    line-gap-override: 0%;
+}
+
 /* 본문 <status> 즉시 숨김 */
 body.msb-hide-active .mes_text status,
 body.msb-hide-active .mes_text custom-status,
@@ -204,15 +215,6 @@ body.msb-hide-active .msb-hidden-status {
     letter-spacing: 0.03em;
 }
 
-#st-minimal-status-bar.msb-theme-samgukji .msb-brush-name {
-    font-family: var(--msb-font-brush);
-    font-size: 15.5px;
-    font-weight: 400;
-    letter-spacing: 0.04em;
-    color: var(--msb-text);
-    margin-right: 2px;
-}
-
 #st-minimal-status-bar.msb-theme-samgukji .msb-tab {
     font-size: 12.5px;
     font-weight: 600;
@@ -391,7 +393,7 @@ body.msb-hide-active .msb-hidden-status {
     box-sizing: border-box;
 }
 
-#st-minimal-status-bar [role="button"],
+#st-minimal-status-bar [role="button"]:where(:not(.msb-moral-card)),
 #st-minimal-status-bar button,
 #msb-settings-root [role="button"] {
     min-height: 0 !important;
@@ -1119,30 +1121,6 @@ body.msb-hide-active .msb-hidden-status {
     font-size: 11px;
 }
 
-/* 섹션 & 인물 목록 */
-.msb-section {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.msb-section-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11.5px;
-    color: var(--msb-muted);
-    font-weight: 700;
-}
-
-.msb-section-pill {
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--msb-accent-soft);
-    color: var(--msb-accent);
-    font-size: 11px;
-}
-
 .msb-empty-card {
     padding: 12px;
     border-radius: var(--msb-radius-sm);
@@ -1152,69 +1130,6 @@ body.msb-hide-active .msb-hidden-status {
     font-size: 12px;
     text-align: center;
     line-height: 1.5;
-}
-
-.msb-char-list {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-#st-minimal-status-bar .msb-char-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-    width: 100%;
-    padding: 8px 10px !important;
-    border-radius: var(--msb-radius-sm) !important;
-    border: 1px solid var(--msb-border) !important;
-    background-color: var(--msb-card) !important;
-    color: var(--msb-text) !important;
-    cursor: pointer;
-    text-align: left;
-    transition: background-color 0.14s ease, border-color 0.14s ease;
-}
-
-#st-minimal-status-bar .msb-char-row:hover {
-    background-color: var(--msb-card-hover) !important;
-    border-color: var(--msb-border-strong) !important;
-}
-
-#st-minimal-status-bar .msb-archive-opener {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 8px 10px !important;
-    border-radius: var(--msb-radius-sm) !important;
-    border: 1px dashed var(--msb-border-strong) !important;
-    background-color: transparent !important;
-    color: var(--msb-accent) !important;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-#st-minimal-status-bar .msb-archive-opener:hover {
-    background-color: var(--msb-accent-soft) !important;
-}
-
-.msb-char-row-left,
-.msb-char-row-right {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    flex-wrap: wrap;
-}
-
-.msb-row-kao {
-    font-size: 11px;
-    font-family: sans-serif;
-    font-weight: 400;
-    color: var(--msb-muted);
 }
 
 .msb-rel {
@@ -2194,7 +2109,7 @@ body.msb-hide-active .msb-hidden-status {
    - 높이는 위아래 같은 여백으로만 정한다. 새 칸을 만들면 여기에 추가할 것
    ========================================================= */
 #st-minimal-status-bar :is(.msb-mode-btn, .msb-chip, .msb-count, .msb-tab-cnt, .msb-summary-tag, .msb-emo-tag, .msb-role-pill,
-    .msb-cond-pill, .msb-moral-stage, .msb-hist-badge, .msb-section-pill, .msb-rel, .msb-stat-chip, .msb-log-chip,
+    .msb-cond-pill, .msb-moral-stage, .msb-hist-badge, .msb-rel, .msb-stat-chip, .msb-log-chip,
     .msb-trigger-note, .msb-icon-edit, .msb-btn-primary, .msb-btn-ghost, .msb-ftip-raw, .msb-tab, .msb-stamp, .msb-faction-seal),
 #st-minimal-status-bar .msb-scene-div span,
 #msb-settings-root :is(.msb-stamp, .msb-set-pill, .msb-adv-badge, .msb-seg-btn, .msb-copy-btn, .msb-tc-check) {
@@ -2222,10 +2137,6 @@ body.msb-hide-active .msb-hidden-status {
 }
 
 /* 이름 앞뒤의 점·숫자는 글자의 가운데 높이에 맞춘다 */
-#st-minimal-status-bar.msb-theme-samgukji .msb-moral-dot {
-    transform: translateY(-0.75px);
-}
-
 #st-minimal-status-bar .msb-cond-pill i {
     transform: translateY(-0.75px);
 }
@@ -2235,7 +2146,7 @@ body.msb-hide-active .msb-hidden-status {
 }
 
 /* 숫자만 든 동그라미 */
-#st-minimal-status-bar :is(.msb-tab-cnt, .msb-section-pill) {
+#st-minimal-status-bar .msb-tab-cnt {
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
@@ -2278,6 +2189,286 @@ body.msb-hide-active .msb-hidden-status {
 
 #msb-settings-root .msb-seg-btn {
     min-height: 30px !important;
+}
+
+/* 관계 단계 */
+#st-minimal-status-bar .msb-rel-btn {
+    position: relative;
+    cursor: pointer;
+}
+
+#st-minimal-status-bar .msb-rel-btn::after {
+    content: '';
+    position: absolute;
+    inset: -10px -4px;
+}
+
+.msb-rel-scale {
+    display: grid;
+    grid-template-columns: repeat(6, auto);
+    justify-content: space-between;
+    padding: 8px 10px;
+    border: 1px solid var(--msb-border);
+    border-radius: var(--msb-radius-sm);
+    background: var(--msb-card);
+    color: var(--msb-muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.msb-rel-scale span { display: flex; flex-direction: column; gap: 1px; }
+.msb-rel-scale b { font-weight: 500; }
+.msb-rel-scale small { font-size: 11px; }
+.msb-rel-scale .is-now b { font-weight: 700; color: var(--msb-accent); border-bottom: 2px solid currentColor; }
+
+/* 업보·선행 카드: 나란히 두고, 펼친 카드는 한 줄을 다 쓴다 */
+#st-minimal-status-bar .msb-moral-card.is-open { grid-column: 1 / -1; }
+#st-minimal-status-bar .msb-moral-stage { align-self: flex-start; }
+#st-minimal-status-bar .msb-trigger-note { flex-direction: column; gap: 1px; word-break: keep-all; }
+#st-minimal-status-bar .msb-trigger-note span { font-weight: 500; }
+.msb-moral-foot { gap: 6px; white-space: nowrap; }
+
+/* =========================================================
+   삼국지 테마 꾸밈: 두루마리 · 명패 · 낙관
+   ========================================================= */
+#st-minimal-status-bar.msb-theme-samgukji {
+    --msb-wood: #4a2c1a;
+    --msb-wood-hi: #7d5233;
+    --msb-gold: #b5892b;
+    --msb-ink: rgba(90, 60, 30, 0.045);
+}
+
+#st-minimal-status-bar.msb-theme-samgukji.msb-dark {
+    --msb-wood: #2c1a10;
+    --msb-wood-hi: #6b4429;
+    --msb-gold: #cfa041;
+    --msb-ink: rgba(255, 235, 200, 0.022);
+}
+
+/* 두루마리: 위아래 나무 축과 한지 결 */
+#st-minimal-status-bar.msb-theme-samgukji .msb-drawer {
+    border: none;
+    outline: none;
+    border-radius: 3px;
+    padding-bottom: 9px;
+    background-color: var(--msb-panel-solid);
+    background-image: repeating-linear-gradient(90deg, var(--msb-ink) 0 1px, transparent 1px 7px);
+}
+
+#st-minimal-status-bar.msb-theme-samgukji .msb-ribbon,
+#st-minimal-status-bar.msb-theme-samgukji .msb-drawer::after {
+    content: '';
+    height: 9px;
+    flex-shrink: 0;
+    background:
+        linear-gradient(var(--msb-gold), var(--msb-gold)) 14px 0 / 3px 100% no-repeat,
+        linear-gradient(var(--msb-gold), var(--msb-gold)) calc(100% - 14px) 0 / 3px 100% no-repeat,
+        linear-gradient(var(--msb-wood-hi), var(--msb-wood) 45%, var(--msb-wood));
+}
+
+#st-minimal-status-bar.msb-theme-samgukji .msb-drawer::after {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* 카드 바탕은 결이 비치지 않게 */
+#st-minimal-status-bar.msb-theme-samgukji.msb-light { --msb-card: #f1e7d1; --msb-card-hover: #e9dcc0; }
+#st-minimal-status-bar.msb-theme-samgukji.msb-dark { --msb-card: #25201a; --msb-card-hover: #302921; }
+
+#st-minimal-status-bar.msb-theme-samgukji .msb-drawer-head,
+#st-minimal-status-bar.msb-theme-samgukji .msb-edit-head { border-bottom: 1px solid var(--msb-gold); }
+
+/* 선택한 탭은 붉은 명패 */
+#st-minimal-status-bar.msb-theme-samgukji .msb-tab.msb-selected,
+#st-minimal-status-bar.msb-theme-samgukji .msb-tab.msb-selected:hover,
+#st-minimal-status-bar.msb-theme-samgukji .msb-tab.msb-selected:focus {
+    background-color: #9e2a1f !important;
+    color: #fdf3df !important;
+    border-color: transparent !important;
+    border-radius: 2px 2px 0 0 !important;
+    box-shadow: inset 0 0 0 2px #9e2a1f, inset 0 0 0 3px rgba(253, 243, 223, 0.45) !important;
+}
+
+#st-minimal-status-bar.msb-theme-samgukji .msb-tab.msb-selected .msb-tab-cnt {
+    background: transparent;
+    border-color: currentColor;
+}
+
+/* 낙관 글자 */
+#st-minimal-status-bar.msb-theme-samgukji :is(.msb-stamp, .msb-faction-seal, .msb-moral-seal),
+#msb-settings-root .msb-stamp,
+#msb-proclaim .msb-proclaim-seal {
+    font-family: 'MsbSeal', -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    font-weight: 700;
+    line-height: 1;
+    padding-top: 0 !important;
+}
+
+#st-minimal-status-bar.msb-theme-samgukji .msb-drawer .msb-faction-seal,
+#st-minimal-status-bar.msb-theme-samgukji .msb-faction-tip .msb-faction-seal {
+    padding-top: 2px !important;
+}
+
+#st-minimal-status-bar .msb-moral-seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    border-radius: 2px;
+    font-size: 14px;
+    color: var(--msb-panel-solid);
+}
+
+#st-minimal-status-bar.msb-theme-samgukji .msb-moral-title { transform: translateY(1.25px); } /* 낙관과 이름의 가운데를 맞춤 */
+
+.msb-karma-card .msb-moral-seal { background: var(--msb-karma); }
+.msb-virtue-card .msb-moral-seal { background: var(--msb-virtue); }
+
+/* 네 귀퉁이에 꺾쇠를 둔 틀 */
+#st-minimal-status-bar.msb-theme-samgukji :is(.msb-user-hp-card, .msb-detail-card, .msb-repute, .msb-bar-item, .msb-moral-card) {
+    --c: var(--msb-gold);
+    border: 1px solid var(--msb-border);
+    border-radius: 0;
+    background:
+        linear-gradient(var(--c), var(--c)) 0 0 / 9px 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 9px,
+        linear-gradient(var(--c), var(--c)) 100% 0 / 9px 2px, linear-gradient(var(--c), var(--c)) 100% 0 / 2px 9px,
+        linear-gradient(var(--c), var(--c)) 0 100% / 9px 2px, linear-gradient(var(--c), var(--c)) 0 100% / 2px 9px,
+        linear-gradient(var(--c), var(--c)) 100% 100% / 9px 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 9px,
+        var(--msb-card);
+    background-repeat: no-repeat;
+    background-origin: border-box;
+}
+
+#st-minimal-status-bar.msb-theme-samgukji .msb-karma-card { --c: var(--msb-karma); }
+#st-minimal-status-bar.msb-theme-samgukji .msb-virtue-card { --c: var(--msb-virtue); }
+#st-minimal-status-bar.msb-theme-samgukji .msb-gauge { height: 6px; border-radius: 0; }
+#st-minimal-status-bar.msb-theme-samgukji .msb-gauge i { border-radius: 0; }
+
+/* 칭호 */
+#st-minimal-status-bar .msb-title-band {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 0 7px;
+    border-top: 1px solid var(--msb-gold);
+    border-bottom: 1px solid var(--msb-gold);
+    cursor: pointer;
+}
+
+#st-minimal-status-bar .msb-title-name {
+    font-family: var(--msb-font-brush);
+    font-size: 23px;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+    color: var(--msb-accent);
+}
+
+.msb-title-band small { font-size: 11px; color: var(--msb-muted); }
+
+.msb-title-book {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+}
+
+.msb-title-book li {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 2px;
+    border-bottom: 1px solid var(--msb-border);
+    color: var(--msb-muted);
+    font-size: 11px;
+    word-break: keep-all;
+}
+
+.msb-title-book b { font-size: 13px; font-weight: 500; }
+.msb-title-book .is-earned b { color: var(--msb-text); font-weight: 700; }
+.msb-title-book .is-now b { color: var(--msb-accent); }
+.msb-title-book li:not(.is-earned) b::after { content: ' · 미획득'; font-size: 11px; font-weight: 400; }
+
+/* 천하의 평판 */
+.msb-repute { display: flex; flex-direction: column; gap: 9px; padding: 10px 11px; }
+.msb-repute-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 88px; align-items: center; gap: 9px; }
+.msb-repute-val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#st-minimal-status-bar.msb-light .fac-wei .msb-gauge i { background: #244675; }
+#st-minimal-status-bar.msb-light .fac-shu .msb-gauge i { background: #266347; }
+#st-minimal-status-bar.msb-light .fac-wu .msb-gauge i { background: #a32e24; }
+#st-minimal-status-bar.msb-dark .fac-wei .msb-gauge i { background: #7eb0f2; }
+#st-minimal-status-bar.msb-dark .fac-shu .msb-gauge i { background: #72cc9f; }
+#st-minimal-status-bar.msb-dark .fac-wu .msb-gauge i { background: #e87a6e; }
+
+/* 연대기: 죽간처럼 세로 끈으로 엮은 모양 */
+#st-minimal-status-bar.msb-theme-samgukji .msb-log-list { gap: 5px; }
+#st-minimal-status-bar.msb-theme-samgukji .msb-log-item {
+    padding: 9px 12px 9px 24px;
+    border-radius: 0;
+    background: linear-gradient(var(--msb-accent), var(--msb-accent)) 10px 0 / 2px 100% no-repeat, var(--msb-card);
+}
+
+.msb-log-no {
+    margin-right: 7px;
+    font-family: var(--msb-font-brush);
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--msb-accent);
+}
+
+/* 격문·교지 */
+#msb-proclaim {
+    position: fixed;
+    z-index: 10040;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.msb-proclaim-sheet {
+    position: relative;
+    padding: 20px 56px 18px;
+    text-align: center;
+    border-top: 8px solid #4a2c1a;
+    border-bottom: 8px solid #4a2c1a;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    transform-origin: top;
+    animation: msbUnroll 0.45s ease-out;
+}
+
+.msb-proclaim-sheet.is-karma { background: #851f1a; color: #fdf3df; }
+.msb-proclaim-sheet.is-virtue { background: #ebc060; color: #3a2503; }
+.msb-proclaim-sheet strong { display: block; font: 400 30px/1.15 'YiSunShinRegular', serif; letter-spacing: 0.16em; text-indent: 0.16em; }
+.msb-proclaim-sheet p { margin: 6px 0 0; font: 600 14px/1.5 'Chosunilbo_myungjo', serif; word-break: keep-all; }
+
+.msb-proclaim-seal {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    font-size: 20px;
+    border: 2px solid currentColor;
+    border-radius: 2px;
+}
+
+@keyframes msbUnroll {
+    from { transform: scaleY(0.05); opacity: 0.4; }
+    to { transform: scaleY(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .msb-proclaim-sheet { animation: none; }
 }
 
 @media (max-width: 640px) {
@@ -2326,10 +2517,6 @@ body.msb-hide-active .msb-hidden-status {
         padding-left: 12px !important;
         padding-right: 12px !important;
     }
-    #st-minimal-status-bar .msb-char-row,
-    #st-minimal-status-bar .msb-archive-opener {
-        min-height: 44px !important;
-    }
     #msb-settings-root .msb-seg-btn {
         min-height: 38px !important;
     }
@@ -2341,7 +2528,7 @@ body.msb-hide-active .msb-hidden-status {
         font-size: 16px;
     }
     .msb-moral-grid {
-        grid-template-columns: 1fr;
+        gap: 8px;
     }
 }
 

@@ -5,7 +5,7 @@
 
     // 확장 내장 프롬프트 (업데이트 시 모든 사용자에게 자동 반영)
     // 주의: SillyTavern은 프롬프트 속 <user>, <char>를 이름으로 치환한다. 반드시 <persona>, <npc>를 쓸 것.
-    const buildPrompt = (limit, notes = '') => `[필수 시스템 규칙: 스테이터스 레터]
+    const buildPrompt = (limit, notes = '', withRepute = false) => `[필수 시스템 규칙: 스테이터스 레터]
 다른 형식(<state>, <choices> 등)과 완전히 별개로, 모든 응답 출력(</choices> 포함)이 끝난 진짜 맨 마지막 줄에 반드시 아래 <status> 블록을 추가한다.
 - <state> 블록은 <status>를 대신할 수 없으며, 직전 턴에 <status>가 누락되었더라도 이번 응답에서는 무조건 출력한다.
 - 이전 턴의 <status>가 다른 태그를 썼거나 항목이 빠져 있었더라도, 이번 턴부터는 반드시 아래 최신 양식(<persona>·<npc> 블록과 세력 항목 포함)을 빠짐없이 출력한다.
@@ -31,7 +31,7 @@
   · 수단과 결과가 엇갈리는 회색지대 행동은 해당하는 쪽을 둘 다 반영한다.
 - 업보·선행 출력 형식: 변동이 없으면 직전 숫자만 적는다(예: 42). 변동이 있을 때만 '누적점수 (+증감, {{user}}의 행동 사유)' 형식으로 적는다(예: 42 (+5, 거짓 밀서로 함정 유도)). 사유는 15자 이내 명사구로 통일하며 턴 요약 문장을 복사하지 않는다.
 - 업보가 ${limit}에 닿으면 악행이 되돌아오는 큰 사건을, 선행이 ${limit}에 닿으면 보답받는 큰 사건을 그 응답에서 일으키고 해당 수치를 0으로 되돌리며 '0 (보복 발동, 사유)' 또는 '0 (보답 발동, 사유)'로 적는다.
-- 요약: 지금까지의 흐름을 한국어 1문장으로 적되, 반드시 '~한다.' 또는 '~했다.' 형태의 평서체(해라체)로 말투를 통일하고 마침표(.)로 끝낸다. '~함', '~임', '~하는 자리' 같은 개조식·명사형 종결은 절대 쓰지 않는다.${notes ? `\n${notes}` : ''}
+- 요약: 지금까지의 흐름을 한국어 1문장으로 적되, 반드시 '~한다.' 또는 '~했다.' 형태의 평서체(해라체)로 말투를 통일하고 마침표(.)로 끝낸다. '~함', '~임', '~하는 자리' 같은 개조식·명사형 종결은 절대 쓰지 않는다.${withRepute ? `\n- 평판: 위·촉·오 세 나라가 {{user}}를 보는 시선(각 0~100, 처음은 50). 이번 턴에 그 나라에 소문이 닿을 만한 행동을 했을 때만 직전 숫자에서 1~8 움직이고, 아니면 그대로 둔다. 한 나라를 도우면 적대하는 나라의 평판은 떨어질 수 있다. 반드시 '평판: 위 50, 촉 50, 오 50' 형식으로 한 줄에 적는다.` : ''}${notes ? `\n${notes}` : ''}
 
 <status>
 시간: 
@@ -62,7 +62,7 @@ HP:
 </npc>
 업보: 
 선행: 
-요약: 
+${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약: 
 </status>`;
 
     const DEFAULT_SETTINGS = {
@@ -85,6 +85,61 @@ HP:
 
     const KEEP_STATUS_COUNT = 2;
     const MORAL_LIMITS = [50, 70, 100];
+
+    const REPUTE_KEYS = [['wei', '위'], ['shu', '촉'], ['wu', '오']];
+
+    // 칭호: 위에서부터 먼저 맞는 것을 얻는다. k·v는 악명·덕망이 발동 기준의 몇 %인지, r은 세력 평판.
+    const TITLES = [
+        { name: '하늘이 돕는 자', how: '덕망 보답이 발동', test: (c) => c.vFired },
+        { name: '업화를 넘은 자', how: '악명 응보가 발동', test: (c) => c.kFired },
+        { name: '천하의 영웅', how: '악명과 덕망 모두 70% 이상', test: (c) => c.k >= 70 && c.v >= 70 },
+        { name: '천하의 역적', how: '악명 90% 이상', test: (c) => c.k >= 90 },
+        { name: '만인의 은인', how: '덕망 90% 이상', test: (c) => c.v >= 90 },
+        { name: '난세의 간웅', how: '악명 70% 이상', test: (c) => c.k >= 70 && c.k >= c.v },
+        { name: '인덕의 군자', how: '덕망 70% 이상', test: (c) => c.v >= 70 },
+        { name: '천하의 공적', how: '세 나라 평판이 모두 20 이하', test: (c) => c.r && Math.max(...c.r) <= 20 },
+        { name: '천하의 명사', how: '세 나라 평판이 모두 70 이상', test: (c) => c.r && Math.min(...c.r) >= 70 },
+        { name: '위의 상빈', how: '위나라 평판 80 이상', test: (c) => c.r && c.r[0] >= 80 && c.r[0] === Math.max(...c.r) },
+        { name: '촉의 지기', how: '촉나라 평판 80 이상', test: (c) => c.r && c.r[1] >= 80 && c.r[1] === Math.max(...c.r) },
+        { name: '오의 귀빈', how: '오나라 평판 80 이상', test: (c) => c.r && c.r[2] >= 80 && c.r[2] === Math.max(...c.r) },
+        { name: '두 얼굴의 책략가', how: '악명과 덕망 모두 50% 이상', test: (c) => c.k >= 50 && c.v >= 50 },
+        { name: '야심의 효웅', how: '악명 50% 이상', test: (c) => c.k >= 50 && c.k >= c.v },
+        { name: '어진 선비', how: '덕망 50% 이상', test: (c) => c.v >= 50 },
+        { name: '속 모를 나그네', how: '악명과 덕망 모두 30% 이상', test: (c) => c.k >= 30 && c.v >= 30 },
+        { name: '저잣거리 모사꾼', how: '악명 30% 이상', test: (c) => c.k >= 30 },
+        { name: '의로운 협객', how: '덕망 30% 이상', test: (c) => c.v >= 30 },
+        { name: '이름 없는 나그네', how: '처음 시작할 때', test: () => false },
+    ];
+    const FIRST_TITLE = TITLES[TITLES.length - 1].name;
+
+    // 한 번 얻은 칭호는 다음 칭호를 얻을 때까지 유지된다. 채팅 기록만으로 계산하므로 따로 저장하지 않는다.
+    function computeTitles(entries) {
+        const limit = getMoralLimit();
+        const earned = new Set([FIRST_TITLE]);
+        let current = FIRST_TITLE;
+        for (const e of entries) {
+            const c = {
+                k: (e.karma.value / limit) * 100,
+                v: (e.virtue.value / limit) * 100,
+                kFired: e.karma.triggered,
+                vFired: e.virtue.triggered,
+                r: e.repute ? REPUTE_KEYS.map(([key]) => e.repute[key]) : null,
+            };
+            const hit = TITLES.find((t) => t.test(c));
+            if (!hit) continue;
+            current = hit.name;
+            earned.add(hit.name);
+        }
+        return { current, earned };
+    }
+
+    function getReputeStage(n) {
+        if (n < 20) return '적대';
+        if (n < 40) return '경계';
+        if (n < 60) return '관망';
+        if (n < 80) return '환대';
+        return '신망';
+    }
 
     const FACTION_META = {
         wei: { hanja: '魏', hangul: '위', title: '조위 (魏)', desc: '조조가 이끄는 북방의 패권 진영' },
@@ -139,6 +194,8 @@ HP:
         archiveTrayOpen: false,
         karmaOpen: false,
         virtueOpen: false,
+        titlesOpen: false,
+        relOpen: false,
         editMode: false,
         userEditMode: false,
         searchQuery: '',
@@ -170,10 +227,8 @@ HP:
                 role: '관직·신분',
                 condition: '상태',
                 faction: '세력',
-                activeChars: '동석 인물',
                 archiveTab: '외지',
                 archiveBanner: '외지 마지막 기록',
-                archiveOpenerPrefix: '외지 인물',
                 log: '연대기',
                 logSearch: '전황, 장소, 악명·덕망 사유 검색...',
             };
@@ -196,10 +251,8 @@ HP:
             role: '신분·칭호',
             condition: '컨디션',
             faction: '세력·소속',
-            activeChars: '현재 장면 인물',
             archiveTab: '장면 밖',
             archiveBanner: '장면 밖 마지막 기록',
-            archiveOpenerPrefix: '장면 밖 인물',
             log: '기록',
             logSearch: '요약, 장소, 업보·선행 사유 검색...',
         };
@@ -418,6 +471,9 @@ HP:
         state.archiveTrayOpen = false;
         state.karmaOpen = false;
         state.virtueOpen = false;
+        state.titlesOpen = false;
+        state.relOpen = false;
+        hideProclaim();
         state.editMode = false;
         state.userEditMode = false;
         state.searchQuery = '';
@@ -492,7 +548,7 @@ HP:
         let text = '';
         if (getEffectiveEnabled()) {
             const notes = buildPromptNotes(chat);
-            if (s.injectPrompt) text = buildPrompt(getMoralLimit(), notes);
+            if (s.injectPrompt) text = buildPrompt(getMoralLimit(), notes, getEffectiveTheme() === 'samgukji');
             else if (notes) text = `[스테이터스 레터 참고]\n${notes}`;
         }
         try {
@@ -583,6 +639,16 @@ HP:
             result.reason = inner;
         }
         return result;
+    }
+
+    function parseRepute(raw) {
+        const text = String(raw || '');
+        const out = {};
+        for (const [key, name] of REPUTE_KEYS) {
+            const m = text.match(new RegExp(`${name}(?:나라)?\\s*[:：]?\\s*(\\d+)`));
+            out[key] = m ? clamp100(Number(m[1])) : null;
+        }
+        return Object.values(out).some((v) => v !== null) ? out : null;
     }
 
     function parseUserChunk(rawChunk) {
@@ -697,6 +763,7 @@ HP:
             chars,
             karma: parseMoralField(extractFieldAny(normOutside, ['업보', '악명', '악행'])),
             virtue: parseMoralField(extractFieldAny(normOutside, ['선행', '덕망', '덕행'])),
+            repute: parseRepute(extractFieldAny(normOutside, ['평판'])),
             summary: isPlaceholder(summary) ? '' : summary,
         };
     }
@@ -793,6 +860,7 @@ HP:
             charBlocks,
             `업보: ${formatMoral(data.karma, '보복')}`,
             `선행: ${formatMoral(data.virtue, '보답')}`,
+            data.repute ? `평판: ${REPUTE_KEYS.map(([key, name]) => `${name} ${data.repute[key]}`).join(', ')}` : '',
             `요약: ${data.summary}`,
             '</status>',
         ].filter(Boolean).join('\n');
@@ -819,6 +887,11 @@ HP:
                 const prevEntry = entries.length ? entries[entries.length - 1] : null;
                 parsed.karma.value ??= prevEntry?.karma.value ?? 0;
                 parsed.virtue.value ??= prevEntry?.virtue.value ?? 0;
+                // 적히지 않은 나라는 직전 값을 잇고, 한 번도 없었으면 50에서 시작한다.
+                if (parsed.repute || prevEntry?.repute) {
+                    parsed.repute ??= {};
+                    for (const [key] of REPUTE_KEYS) parsed.repute[key] ??= prevEntry?.repute?.[key] ?? 50;
+                }
                 if (parsed.user) lastUserHp = parsed.user.hp ??= lastUserHp;
                 for (const c of parsed.chars) {
                     const before = lastByName.get(c.name);
@@ -991,13 +1064,18 @@ HP:
         return `<span class="msb-delta ${up ? 'is-up' : 'is-down'}" aria-label="${n} ${up ? '상승' : '하락'}">${up ? '▲' : '▼'}${n}</span>`;
     }
 
-    function getRelationStage(aff) {
-        if (aff < 20) return { label: '적대', cls: 'rel-hostile' };
-        if (aff < 40) return { label: '경계', cls: 'rel-wary' };
-        if (aff < 60) return { label: '무심', cls: 'rel-neutral' };
-        if (aff < 75) return { label: '호의', cls: 'rel-warm' };
-        if (aff < 90) return { label: '신뢰', cls: 'rel-trust' };
-        return { label: '각별', cls: 'rel-bond' };
+    const RELATIONS = [
+        { min: 0, label: '적대', sam: '원수', cls: 'rel-hostile' },
+        { min: 20, label: '경계', sam: '경계', cls: 'rel-wary' },
+        { min: 40, label: '무심', sam: '객', cls: 'rel-neutral' },
+        { min: 60, label: '호의', sam: '지우', cls: 'rel-warm' },
+        { min: 75, label: '신뢰', sam: '심복', cls: 'rel-trust' },
+        { min: 90, label: '각별', sam: '도원결의', cls: 'rel-bond' },
+    ];
+
+    function getRelationStage(aff, isSamgukji) {
+        const stage = RELATIONS.filter((x) => aff >= x.min).pop() || RELATIONS[0];
+        return { label: isSamgukji ? stage.sam : stage.label, cls: stage.cls };
     }
 
     // 낮은 점수는 막대만으로 충분하므로 배지는 70%부터 붙인다.
@@ -1438,7 +1516,7 @@ HP:
                 <div class="msb-archive-tray">
                     ${archivedChars.map((c) => {
                         const isCur = state.activeTab === `archive:${c.name}`;
-                        const rel = getRelationStage(c.affinity);
+                        const rel = getRelationStage(c.affinity, isSamgukji);
                         return `
                             <div role="button" tabindex="0" class="msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}">
                                 ${renderFactionSeal(c.faction, isSamgukji)}
@@ -1464,7 +1542,7 @@ HP:
         let drawerBodyHtml = '';
         if (state.isOpen) {
             if (state.activeTab === 'user') {
-                drawerBodyHtml = renderUserTab(latest, prev, archivedChars, karmaLogs, virtueLogs, personaName, s.detailMode, isSamgukji, L);
+                drawerBodyHtml = renderUserTab(latest, prev, entries, karmaLogs, virtueLogs, personaName, s.detailMode, isSamgukji, L);
             } else if (state.activeTab === 'log') {
                 drawerBodyHtml = renderLogTab(entries, L);
             } else if (state.activeTab.startsWith('char:')) {
@@ -1532,7 +1610,7 @@ HP:
         document.getElementById('send_form')?.parentElement?.classList.remove('msb-parent-open');
     }
 
-    function renderUserTab(latest, prev, archivedChars, karmaLogs, virtueLogs, personaName, detailMode, isSamgukji, L) {
+    function renderUserTab(latest, prev, entries, karmaLogs, virtueLogs, personaName, detailMode, isSamgukji, L) {
         const u = latest.user || { faction: '', role: '', emotion: '', hp: 100, condition: '', outfit: '', stats: '', items: '' };
         const pu = prev?.user || null;
         const k = latest.karma;
@@ -1563,6 +1641,7 @@ HP:
                         <label>${L.items}<input name="items" value="${escapeHtml(u.items)}" /></label>
                         <label>${L.karma} (0~100)<input name="karmaValue" type="number" inputmode="numeric" min="0" max="100" value="${k.value}" /></label>
                         <label>${L.virtue} (0~100)<input name="virtueValue" type="number" inputmode="numeric" min="0" max="100" value="${v.value}" /></label>
+                        ${isSamgukji ? REPUTE_KEYS.map(([key, name]) => `<label>${name}나라 평판 (0~100)<input name="repute${key[0].toUpperCase()}${key.slice(1)}" type="number" inputmode="numeric" min="0" max="100" value="${latest.repute?.[key] ?? 50}" /></label>`).join('') : ''}
                         <label>${L.karma} 사유 (선택)<input name="karmaReason" value="${escapeHtml(k.reason)}" /></label>
                         <label>${L.virtue} 사유 (선택)<input name="virtueReason" value="${escapeHtml(v.reason)}" /></label>
                     </div>
@@ -1589,9 +1668,9 @@ HP:
             const triggerPrefix = isKarma ? L.karmaEvent : L.virtueEvent;
 
             const countText = data.triggered
-                ? '0부터 다시 쌓여요'
-                : `${data.value >= limit ? (getSettings().injectPrompt ? '다음 답변에서 발동 예정' : '발동 기준 도달') : `발동까지 ${limit - data.value}`}${logs.length ? ` · 기록 ${logs.length}건` : ''}`;
-            const toggleLabel = logs.length ? (isOpen ? '접기 ▴' : '펼치기 ▾') : '';
+                ? '0부터 다시'
+                : (data.value >= limit ? (getSettings().injectPrompt ? '다음 답변에 발동' : '기준 도달') : `발동까지 ${limit - data.value}`);
+            const toggleLabel = logs.length ? (isOpen ? '접기 ▴' : `기록 ${logs.length} ▾`) : '';
 
             const historyHtml = (isOpen && logs.length)
                 ? `
@@ -1610,15 +1689,15 @@ HP:
                 : '';
 
             return `
-                <div role="button" tabindex="0" class="msb-moral-card ${cardCls} ${stage.cls} ${logs.length ? 'msb-clickable' : ''}" data-action="toggle-moral" data-moral="${type}">
+                <div role="button" tabindex="0" class="msb-moral-card ${cardCls} ${stage.cls} ${logs.length ? 'msb-clickable' : ''} ${isOpen && logs.length ? 'is-open' : ''}" data-action="toggle-moral" data-moral="${type}">
                     <div class="msb-moral-top">
-                        <span class="msb-moral-dot"></span>
+                        ${isSamgukji ? `<span class="msb-moral-seal">${isKarma ? '惡' : '德'}</span>` : '<span class="msb-moral-dot"></span>'}
                         <span class="msb-moral-title msb-brush-sub">${title}</span>
-                        ${stage.label ? `<span class="msb-moral-stage">${stage.label}</span>` : ''}
                         <span class="msb-moral-val">${data.value}<small>/${limit}</small></span>
                     </div>
                     <div class="msb-gauge"><i style="width:${Math.min(100, (data.value / limit) * 100)}%"></i></div>
-                    ${data.triggered ? `<div class="msb-trigger-note msb-fired">${triggerPrefix}${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}</div>` : ''}
+                    ${stage.label && !data.triggered ? `<span class="msb-moral-stage">${stage.label}</span>` : ''}
+                    ${data.triggered ? `<div class="msb-trigger-note msb-fired"><b>${triggerPrefix}</b>${data.reason ? `<span>${escapeHtml(data.reason)}</span>` : ''}</div>` : ''}
                     <div class="msb-moral-foot">
                         <span>${countText}</span>
                         ${toggleLabel ? `<span class="msb-moral-toggle">${toggleLabel}</span>` : ''}
@@ -1628,37 +1707,34 @@ HP:
             `;
         };
 
-        const activeCharsHtml = latest.chars.length
-            ? latest.chars
-                .map((c, idx) => {
-                    const rel = getRelationStage(c.affinity);
-                    const pc = prev?.chars?.find((x) => x.name === c.name);
-                    const kao = getKaomoji(c.name, c.emotion);
-                    const emoTags = renderEmotionTags(c.emotion, null);
-                    return `
-                        <div role="button" tabindex="0" class="msb-char-row" data-action="tab" data-tab="char:${idx}">
-                            <div class="msb-char-row-left">
-                                ${renderFactionSeal(c.faction, isSamgukji)}
-                                <strong class="msb-brush-name">${escapeHtml(c.name)}</strong>
-                                ${emoTags}
-                                <span class="msb-row-kao">${escapeHtml(kao)}</span>
-                            </div>
-                            <div class="msb-char-row-right">
-                                <span class="msb-rel ${rel.cls}">${rel.label}</span>
-                                <span class="msb-mini-heart">♥ ${c.affinity}${renderDelta(c.affinity, pc?.affinity)}</span>
-                                <span class="msb-mini-hp">✚ ${c.hp}${renderDelta(c.hp, pc?.hp)}</span>
-                            </div>
-                        </div>
-                    `;
-                })
-                .join('')
-            : '<div class="msb-empty-card">지금 장면에 기록된 인물이 없어요.</div>';
-
-        const archiveTriggerHtml = archivedChars.length
+        const { current: titleName, earned } = isSamgukji ? computeTitles(entries) : {};
+        const titleHtml = isSamgukji
             ? `
-                <div role="button" tabindex="0" class="msb-archive-opener" data-action="toggle-archive-tray">
-                    <span>${L.archiveOpenerPrefix} ${archivedChars.length}명 ${state.archiveTrayOpen ? '접기' : '펼쳐보기'}</span>
-                    <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▸'}</span>
+                <div role="button" tabindex="0" class="msb-title-band" data-action="toggle-titles" aria-expanded="${state.titlesOpen}" title="칭호 도감">
+                    <span class="msb-title-name">${titleName}</span>
+                    <small>칭호 ${earned.size}/${TITLES.length} ${state.titlesOpen ? '▴' : '▾'}</small>
+                </div>
+                ${state.titlesOpen ? `
+                    <ul class="msb-title-book">
+                        ${TITLES.slice().reverse().map((t) => `<li class="${earned.has(t.name) ? 'is-earned' : ''} ${t.name === titleName ? 'is-now' : ''}"><b>${t.name}</b><span>${t.how}</span></li>`).join('')}
+                    </ul>
+                ` : ''}
+            `
+            : '';
+        const reputeHtml = isSamgukji
+            ? `
+                <div class="msb-repute">
+                    <div class="msb-repute-title msb-brush-sub">천하의 평판</div>
+                    ${REPUTE_KEYS.map(([key, name]) => {
+                        const n = latest.repute?.[key] ?? 50;
+                        return `
+                            <div class="msb-repute-row fac-${key}">
+                                ${renderFactionSeal(name, true)}
+                                <div class="msb-gauge"><i style="width:${n}%"></i></div>
+                                <span class="msb-repute-val"><b>${getReputeStage(n)}</b> ${n}${renderDelta(n, prev?.repute?.[key])}</span>
+                            </div>
+                        `;
+                    }).join('')}
                 </div>
             `
             : '';
@@ -1680,6 +1756,8 @@ HP:
                 </div>
             </div>
 
+            ${titleHtml}
+
             ${latest.user ? `
                 <div class="msb-user-hp-card">
                     <div class="msb-user-hp-top">
@@ -1690,24 +1768,19 @@ HP:
                 </div>
             ` : ''}
 
-            ${userDetailRows.length ? `<div class="msb-detail-card">${userDetailRows.join('')}</div>` : ''}
-
             <div class="msb-moral-grid">
                 ${renderMoralCard('karma', k, kStage, karmaLogs, state.karmaOpen)}
                 ${renderMoralCard('virtue', v, vStage, virtueLogs, state.virtueOpen)}
             </div>
 
-            <div class="msb-section">
-                <div class="msb-section-title"><span>${L.activeChars}</span><span class="msb-section-pill">${latest.chars.length}</span></div>
-                <div class="msb-char-list">${activeCharsHtml}</div>
-            </div>
+            ${reputeHtml}
 
-            ${archiveTriggerHtml}
+            ${userDetailRows.length ? `<div class="msb-detail-card">${userDetailRows.join('')}</div>` : ''}
         `;
     }
 
     function renderCharTab(c, prevChar, idx, isArchived, personaName, detailMode, isSamgukji, L, msgIdx) {
-        const rel = getRelationStage(c.affinity);
+        const rel = getRelationStage(c.affinity, isSamgukji);
         const kao = getKaomoji(c.name, c.emotion);
 
         if (!isArchived && state.editMode) {
@@ -1766,10 +1839,19 @@ HP:
                     <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(c.name)}" data-emo="${escapeHtml(c.emotion)}" title="클릭하여 다른 표정 보기">${escapeHtml(kao)}</div>
                 </div>
                 <div class="msb-char-head-right">
-                    <span class="msb-rel ${rel.cls}">${rel.label}</span>
+                    <div role="button" tabindex="0" class="msb-rel msb-rel-btn ${rel.cls}" data-action="toggle-rel" aria-expanded="${state.relOpen}" title="관계 단계 보기">${rel.label}</div>
                     ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-icon-edit" data-action="start-edit" title="인물 상태 수정">✎ 수정</div>`}
                 </div>
             </div>
+
+            ${state.relOpen ? `
+                <div class="msb-rel-scale">
+                    ${RELATIONS.map((x) => {
+                        const label = isSamgukji ? x.sam : x.label;
+                        return `<span class="${label === rel.label ? `is-now ${x.cls}` : ''}"><b>${label}</b><small>${x.min}~</small></span>`;
+                    }).join('')}
+                </div>
+            ` : ''}
 
             <div class="msb-bars-row">
                 <div class="msb-bar-item">
@@ -1790,7 +1872,8 @@ HP:
 
     function renderLogItems(entries, L) {
         const q = state.searchQuery.trim().toLowerCase();
-        const filtered = entries.slice().reverse().filter((e) => {
+        const isSamgukji = getEffectiveTheme() === 'samgukji';
+        const filtered = entries.map((e, i) => ({ ...e, no: i + 1 })).reverse().filter((e) => {
             if (!q) return true;
             const hay = `${e.time} ${e.location} ${e.weather} ${e.summary} ${e.karma.reason} ${e.virtue.reason}`.toLowerCase();
             return hay.includes(q);
@@ -1826,9 +1909,9 @@ HP:
                     return `
                         ${divider}
                         <div class="msb-log-item">
-                            ${(metaText || chips.length) ? `
+                            ${(metaText || chips.length || isSamgukji) ? `
                                 <div class="msb-log-meta">
-                                    <span>${escapeHtml(metaText)}</span>
+                                    <span>${isSamgukji ? `<b class="msb-log-no">제${e.no}회</b>` : ''}${escapeHtml(metaText)}</span>
                                     ${chips.length ? `<span class="msb-log-chips">${chips.join('')}</span>` : ''}
                                 </div>
                             ` : ''}
@@ -1914,6 +1997,12 @@ HP:
         for (const key of ['faction', 'role', 'emotion', 'condition', 'outfit', 'stats', 'items']) user[key] = f.text(key);
         data.user = user;
         data.karma = editMoral(data.karma, prev?.karma.value ?? 0, f.score('karmaValue', data.karma.value), f.text('karmaReason'));
+        if (form.elements.reputeWei) {
+            const before = data.repute;
+            const next = {};
+            for (const [key] of REPUTE_KEYS) next[key] = f.score(`repute${key[0].toUpperCase()}${key.slice(1)}`, before?.[key] ?? 50);
+            if (before || Object.values(next).some((n) => n !== 50)) data.repute = next;
+        }
         data.virtue = editMoral(data.virtue, prev?.virtue.value ?? 0, f.score('virtueValue', data.virtue.value), f.text('virtueReason'));
         await commitEdit(target);
     }
@@ -1946,12 +2035,50 @@ HP:
             .map((type) => ({ type, reason: latest[type].reason, key: `${getChatKey()}#${latest.msgIdx}#${swipe}#${type}` }));
     }
 
+    let proclaimTimer = null;
+    function hideProclaim() {
+        clearTimeout(proclaimTimer);
+        document.getElementById('msb-proclaim')?.remove();
+    }
+
+    // 삼국지 테마: 사건이 발동하면 상태바 위에 격문(응보)·교지(보답)를 잠깐 펼친다.
+    function showProclaim(events) {
+        hideProclaim();
+        const bar = document.getElementById(BAR_ID);
+        if (!bar || !events.length) return;
+        const rect = bar.getBoundingClientRect();
+        const box = document.createElement('div');
+        box.id = 'msb-proclaim';
+        box.setAttribute('role', 'status');
+        box.style.left = `${Math.round(rect.left)}px`;
+        box.style.width = `${Math.round(rect.width)}px`;
+        box.style.bottom = `${Math.round(window.innerHeight - rect.top + 8)}px`;
+        box.innerHTML = events.map((e) => `
+            <div class="msb-proclaim-sheet is-${e.type}">
+                <span class="msb-proclaim-seal">${e.type === 'karma' ? '檄' : '敎'}</span>
+                <strong>${e.type === 'karma' ? '격문' : '교지'}</strong>
+                <p>${escapeHtml(e.reason || (e.type === 'karma' ? '악행의 대가가 돌아왔다' : '덕행이 보답을 받았다'))}</p>
+            </div>
+        `).join('');
+        box.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            hideProclaim();
+        });
+        document.body.append(box);
+        proclaimTimer = setTimeout(hideProclaim, 4000);
+    }
+
     function notifyEvents() {
         if (!getEffectiveEnabled()) return;
-        const L = getLabels(getEffectiveTheme() === 'samgukji');
-        for (const e of getEventKeys()) {
-            if (state.notified.has(e.key)) continue;
-            state.notified.add(e.key);
+        const isSamgukji = getEffectiveTheme() === 'samgukji';
+        const L = getLabels(isSamgukji);
+        const fresh = getEventKeys().filter((e) => !state.notified.has(e.key));
+        fresh.forEach((e) => state.notified.add(e.key));
+        if (isSamgukji) {
+            if (fresh.length) showProclaim(fresh);
+            return;
+        }
+        for (const e of fresh) {
             notify(e.type === 'karma' ? 'warning' : 'success', `${e.type === 'karma' ? L.karmaEvent : L.virtueEvent}${e.reason ? `: ${escapeHtml(e.reason)}` : ''}`);
         }
     }
@@ -2037,6 +2164,12 @@ HP:
                 const mType = actionEl.dataset.moral;
                 if (mType === 'karma') state.karmaOpen = !state.karmaOpen;
                 if (mType === 'virtue') state.virtueOpen = !state.virtueOpen;
+                renderBar();
+            } else if (action === 'toggle-titles') {
+                state.titlesOpen = !state.titlesOpen;
+                renderBar();
+            } else if (action === 'toggle-rel') {
+                state.relOpen = !state.relOpen;
                 renderBar();
             } else if (action === 'cycle-kao') {
                 cycleKaomoji(actionEl.dataset.name, actionEl.dataset.emo);
@@ -2136,7 +2269,7 @@ HP:
             btn.setAttribute('aria-pressed', String(on));
         });
         const preview = root.querySelector('.msb-prompt-preview');
-        if (preview) preview.textContent = buildPrompt(getMoralLimit());
+        if (preview) preview.textContent = buildPrompt(getMoralLimit(), '', isSamgukji);
         const trimEl = root.querySelector('#msb-opt-trim');
         if (trimEl) trimEl.checked = Boolean(s.trimHistory);
 
@@ -2380,6 +2513,7 @@ HP:
         root.querySelectorAll('[data-set-theme]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 setChatOrGlobalPref('theme', btn.dataset.setTheme);
+                syncExtensionPrompt();
                 syncSettingsPanelUI();
                 renderBar();
             });
@@ -2464,7 +2598,7 @@ HP:
         root.querySelector('#msb-copy-prompt').addEventListener('click', async (e) => {
             const btn = e.currentTarget;
             try {
-                await navigator.clipboard.writeText(buildPrompt(getMoralLimit()));
+                await navigator.clipboard.writeText(buildPrompt(getMoralLimit(), '', getEffectiveTheme() === 'samgukji'));
                 btn.textContent = '복사됨 ✓';
                 setTimeout(() => { btn.textContent = '복사'; }, 1500);
             } catch (_) {
