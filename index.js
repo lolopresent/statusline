@@ -18,6 +18,7 @@ ${withRepute ? `- 세력: {{user}}와 각 인물의 소속 나라·진영을 반
   · 감정: 본문에 드러난 {{user}}의 겉분위기·태도 낱말 1~2개 (예: 여유, 경계, 집중).
   · HP는 0~100, 컨디션은 신체·피로 상태(예: 양호, 가벼운 피로, 왼팔 찰과상).
 - 현재 장면에 있거나 방금 대화·설전한 인물마다 <npc> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 <npc>에 쓰지 않는다. 장면을 완전히 떠난 인물은 뺀다.
+- 능력치: '항목 숫자'를 쉼표로 구분해 적는다 (예: 통솔 70, 무력 85, 지력 60).
 - 감정: 지금 감정을 한국어 낱말 1~2개로 (예: 설렘, 당황, 경계, 혐오, 우려).
 - 속마음: 그 인물이 말하지 않는 진짜 생각, 1인칭 한국어 한 문장.
 - 호감도(그 인물이 {{user}}에게 느끼는 호감)·HP는 0~100. 직전 상태에서 이어서 1~5씩 움직인다.
@@ -230,7 +231,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 faction: '세력',
                 archiveTab: '외지',
                 archiveBanner: '외지에 머무는 인물',
-                archiveTray: '장면을 떠난 인물 · 마지막으로 본 모습',
+                archiveTray: '장면을 떠난 인물 · 누르면 마지막 모습을 볼 수 있어요',
                 log: '연대기',
                 logSearch: '전황, 장소, 악명·덕망 사유 검색...',
             };
@@ -255,7 +256,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             faction: '세력·소속',
             archiveTab: '장면 밖',
             archiveBanner: '지금 장면에 없는 인물',
-            archiveTray: '장면을 떠난 인물 · 마지막으로 본 모습',
+            archiveTray: '장면을 떠난 인물 · 누르면 마지막 모습을 볼 수 있어요',
             log: '기록',
             logSearch: '요약, 장소, 업보·선행 사유 검색...',
         };
@@ -1162,27 +1163,33 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return num >= 90 ? 'tier-s' : num >= 75 ? 'tier-a' : num >= 55 ? 'tier-b' : 'tier-c';
     }
 
+    // "통솔 38 무력 45"처럼 쉼표 없이 적어도, "무력: 85, 검술 달인"처럼 섞여 있어도 항목별로 나눈다.
+    function splitStats(text) {
+        const out = [];
+        for (const part of String(text).split(/\s*[,·/|]\s*/).map((x) => x.trim()).filter(Boolean)) {
+            const pairs = Array.from(part.matchAll(/([^\d:：()]+?)\s*[:：]?\s*(\d+)\s*([%점]?)(?=\s|$)/g));
+            if (!pairs.length) {
+                out.push({ label: part });
+                continue;
+            }
+            for (const m of pairs) out.push({ label: m[1].trim(), num: Number(m[2]), suffix: m[3] || '' });
+        }
+        return out;
+    }
+
     function renderStats(statsText, isSamgukji) {
         if (!statsText) return '<span class="msb-muted">-</span>';
-        const items = statsText.split(/\s*[,·/]\s*/).map((s) => s.trim()).filter(Boolean);
-        return `<div class="msb-stats-wrap">${items
-            .map((item) => {
-                const m = item.match(/^(.+?)\s*[:：]?\s*(\d+)(.*)$/);
-                if (!m) return `<span class="msb-stat-chip">${escapeHtml(item)}</span>`;
-                const label = m[1].trim();
-                const num = Number(m[2]);
-                const suffix = m[3] || '';
-                const pct = Math.max(0, Math.min(100, num));
-                const colorCls = getStatColorClass(label, num, isSamgukji);
-                return `
-                    <span class="msb-stat-chip ${colorCls}">
-                        <span class="msb-stat-label">${escapeHtml(label)}</span>
-                        <span class="msb-stat-num">${escapeHtml(String(num) + suffix)}</span>
-                        <span class="msb-stat-bar"><i style="width:${pct}%"></i></span>
-                    </span>
-                `;
-            })
-            .join('')}</div>`;
+        return `<div class="msb-stats-wrap">${splitStats(statsText).map(({ label, num, suffix }) => {
+            if (num === undefined) return `<span class="msb-stat-chip">${escapeHtml(label)}</span>`;
+            const pct = Math.max(0, Math.min(100, num));
+            return `
+                <span class="msb-stat-chip ${getStatColorClass(label, num, isSamgukji)}">
+                    <span class="msb-stat-label">${escapeHtml(label)}</span>
+                    <span class="msb-stat-num">${escapeHtml(String(num) + suffix)}</span>
+                    <span class="msb-stat-bar"><i style="width:${pct}%"></i></span>
+                </span>
+            `;
+        }).join('')}</div>`;
     }
 
     // 화면 글자를 한 줄로 이어 붙이면서 각 글자가 어느 텍스트 노드에서 왔는지 기억한다.
@@ -1523,12 +1530,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         const isCur = state.activeTab === `archive:${c.name}`;
                         const rel = getRelationStage(c.affinity, isSamgukji);
                         return `
-                            <div role="button" tabindex="0" class="msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}">
+                            <div role="button" tabindex="0" class="msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}" title="${escapeHtml([c.lastTime, c.lastLocation].filter(Boolean).join(' · '))}">
                                 ${renderFactionSeal(c.faction, isSamgukji)}
-                                <strong>${escapeHtml(c.name)}</strong>
-                                <span class="msb-rel ${rel.cls}">${rel.label}</span>
-                                <span class="msb-mini-heart">♥${c.affinity}</span>
-                                ${c.lastLocation ? `<small class="msb-archive-where">${escapeHtml(c.lastLocation)}</small>` : ''}
+                                <span class="msb-archive-name">${escapeHtml(c.name)}</span>
                             </div>
                         `;
                     }).join('')}
@@ -2299,17 +2303,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.classList.toggle('msb-theme-samgukji', isSamgukji);
         root.classList.toggle('msb-theme-letter', !isSamgukji);
 
-        const headEmblem = root.querySelector('#msb-set-emblem');
-        if (headEmblem) {
-            headEmblem.innerHTML = isSamgukji ? '<span class="msb-stamp">印</span>' : '💌';
-        }
-
         const headSub = root.querySelector('#msb-set-sub');
         if (headSub) headSub.textContent = `${isSamgukji ? '삼국지' : '레터'} 테마 · ${s.perChatPrefs && getChatKey() ? '이 채팅방' : '모든 채팅방'}`;
 
         const headPill = root.querySelector('#msb-set-status-pill');
         if (headPill) {
-            headPill.textContent = enabled ? '켜짐' : '꺼짐';
+            headPill.innerHTML = `<span class="msb-t">${enabled ? '켜짐' : '꺼짐'}</span>`;
             headPill.classList.toggle('is-on', enabled);
         }
 
@@ -2373,7 +2372,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const injectBadge = root.querySelector('#msb-set-prompt-badge');
         if (injectBadge) {
-            injectBadge.textContent = s.injectPrompt ? '자동 주입 중' : '주입 꺼짐';
+            injectBadge.innerHTML = `<span class="msb-t">${s.injectPrompt ? '자동 주입 중' : '주입 꺼짐'}</span>`;
             injectBadge.classList.toggle('is-on', Boolean(s.injectPrompt));
         }
     }
@@ -2393,9 +2392,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.innerHTML = `
             <div class="inline-drawer-toggle inline-drawer-header msb-set-header">
                 <div class="msb-set-head-left">
-                    <span id="msb-set-emblem" class="msb-set-emblem">💌</span>
                     <span class="msb-set-titles">
-                        <b class="msb-set-title">스테이터스 레터</b>
+                        <b class="msb-set-title">💌 ˢᵗᵃᵗᵘˢ ˡᵉᵗᵗᵉʳ</b>
                         <small id="msb-set-sub" class="msb-set-subtitle"></small>
                     </span>
                 </div>
@@ -2438,25 +2436,25 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             <div class="msb-set-block">
                                 <div class="msb-set-label">한 줄 바에 보일 내용</div>
                                 <div class="msb-seg-group msb-seg-2">
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-barlayout="compact">시간 · 장소만</div>
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-barlayout="summary">요약 포함</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-barlayout="compact"><span class="msb-t">시간 · 장소만</span></div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-barlayout="summary"><span class="msb-t">요약 포함</span></div>
                                 </div>
                             </div>
 
                             <div class="msb-set-block">
                                 <div class="msb-set-label">인물 정보 양</div>
                                 <div class="msb-seg-group msb-seg-3">
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="slim">간단히</div>
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="outfit">복장까지</div>
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="full">전부</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="slim"><span class="msb-t">간단히</span></div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="outfit"><span class="msb-t">복장까지</span></div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="full"><span class="msb-t">전부</span></div>
                                 </div>
                             </div>
 
                             <div class="msb-set-block msb-only-samgukji">
                                 <div class="msb-set-label">세력 표시 글자</div>
                                 <div class="msb-seg-group msb-seg-2">
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-script="hanja">한자 (魏)</div>
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-script="hangul">한글 (위)</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-script="hanja"><span class="msb-t">한자 (魏)</span></div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-script="hangul"><span class="msb-t">한글 (위)</span></div>
                                 </div>
                             </div>
 
@@ -2464,15 +2462,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             <div class="msb-set-block">
                                 <div class="msb-set-label"><span id="msb-set-moral-name">업보·선행</span> 발동 기준 <small>낮을수록 자주 일어나요</small></div>
                                 <div class="msb-seg-group msb-seg-3">
-                                    ${MORAL_LIMITS.map((n) => `<div role="button" tabindex="0" class="msb-seg-btn" data-set-limit="${n}">${n}점</div>`).join('')}
+                                    ${MORAL_LIMITS.map((n) => `<div role="button" tabindex="0" class="msb-seg-btn" data-set-limit="${n}"><span class="msb-t">${n}점</span></div>`).join('')}
                                 </div>
                             </div>
 
                             <div class="msb-set-block msb-only-samgukji">
                                 <div class="msb-set-label">사건 연출 미리보기</div>
                                 <div class="msb-preview-row">
-                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="virtue">교지 펼치기</div>
-                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="karma">격문 펼치기</div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="virtue"><span class="msb-t">교지 펼치기</span></div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="karma"><span class="msb-t">격문 펼치기</span></div>
                                 </div>
                             </div>
 
@@ -2562,7 +2560,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                     <div class="msb-prompt-preview-wrap">
                                         <div class="msb-prompt-preview-head">
                                             <span>내장 프롬프트 (자동 적용 · 읽기 전용)</span>
-                                            <div role="button" tabindex="0" id="msb-copy-prompt" class="msb-copy-btn">복사</div>
+                                            <div role="button" tabindex="0" id="msb-copy-prompt" class="msb-copy-btn"><span class="msb-t">복사</span></div>
                                         </div>
                                         <pre class="msb-prompt-preview"></pre>
                                     </div>
@@ -2700,11 +2698,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             const btn = e.currentTarget;
             try {
                 await navigator.clipboard.writeText(buildPrompt(getMoralLimit(), '', getEffectiveTheme() === 'samgukji'));
-                btn.textContent = '복사됨 ✓';
-                setTimeout(() => { btn.textContent = '복사'; }, 1500);
+                btn.innerHTML = '<span class="msb-t">복사됨 ✓</span>';
+                setTimeout(() => { btn.innerHTML = '<span class="msb-t">복사</span>'; }, 1500);
             } catch (_) {
-                btn.textContent = '실패';
-                setTimeout(() => { btn.textContent = '복사'; }, 1500);
+                btn.innerHTML = '<span class="msb-t">실패</span>';
+                setTimeout(() => { btn.innerHTML = '<span class="msb-t">복사</span>'; }, 1500);
             }
         });
 
