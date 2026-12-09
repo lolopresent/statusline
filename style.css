@@ -2221,6 +2221,19 @@ body.msb-hide-active .msb-hidden-status {
     line-height: 1;
 }
 
+/* 이름 앞뒤의 점·숫자는 글자의 가운데 높이에 맞춘다 */
+#st-minimal-status-bar.msb-theme-samgukji .msb-moral-dot {
+    transform: translateY(-0.75px);
+}
+
+#st-minimal-status-bar .msb-cond-pill i {
+    transform: translateY(-0.75px);
+}
+
+#st-minimal-status-bar .msb-tab :is(.msb-tab-cnt, .msb-mini-arrow) {
+    transform: translateY(-1px);
+}
+
 /* 숫자만 든 동그라미 */
 #st-minimal-status-bar :is(.msb-tab-cnt, .msb-section-pill) {
     min-width: 18px;
