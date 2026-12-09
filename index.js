@@ -70,6 +70,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         injectPrompt: true,
         hideInChat: true,
         showRecoverBtn: false,
+        eventEffect: true,      // 삼국지 테마의 격문·교지 연출
         trimHistory: true,      // 지난 상태 기록은 최근 것만 AI에게 보냄
         moralLimit: 100,        // 업보·선행 발동 기준: 50 | 70 | 100
         perChatPrefs: true,
@@ -2034,40 +2035,79 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (!latest || missingLatest) return [];
         const swipe = getCtx().chat[latest.msgIdx]?.swipe_id ?? 0;
         return ['karma', 'virtue'].filter((t) => latest[t].triggered)
-            .map((type) => ({ type, reason: latest[type].reason, key: `${getChatKey()}#${latest.msgIdx}#${swipe}#${type}` }));
+            .map((type) => ({ type, reason: latest[type].reason, time: latest.time, key: `${getChatKey()}#${latest.msgIdx}#${swipe}#${type}` }));
     }
 
     let proclaimTimer = null;
+    let proclaimQueue = [];
+
+    function closeProclaim() {
+        clearTimeout(proclaimTimer);
+        const box = document.getElementById('msb-proclaim');
+        if (!box || box.classList.contains('is-leaving')) return;
+        box.classList.add('is-leaving');
+        setTimeout(() => {
+            box.remove();
+            if (proclaimQueue.length) openProclaim(proclaimQueue.shift());
+        }, 400);
+    }
+
     function hideProclaim() {
         clearTimeout(proclaimTimer);
+        proclaimQueue = [];
         document.getElementById('msb-proclaim')?.remove();
     }
 
-    // 삼국지 테마: 사건이 발동하면 상태바 위에 격문(응보)·교지(보답)를 잠깐 펼친다.
-    function showProclaim(events) {
-        hideProclaim();
-        const bar = document.getElementById(BAR_ID);
-        if (!bar || !events.length) return;
-        const rect = bar.getBoundingClientRect();
+    function openProclaim(e) {
+        const isKarma = e.type === 'karma';
+        const full = Array.from(e.reason || (isKarma ? '악행의 대가가 돌아왔다' : '덕행이 보답을 받았다'));
+        const reason = full.length > 48 ? `${full.slice(0, 47).join('')}…` : full.join('');
+        const width = Math.min(440, window.innerWidth - 32);
+        const height = Math.min(430, Math.max(300, window.innerHeight - 230));
+        const rand = (min, max) => (min + Math.random() * (max - min)).toFixed(2);
+        const bits = Array.from({ length: isKarma ? 34 : 26 }, () =>
+            `<i style="--x:${rand(0, 100)}%;--s:${rand(10, 19)}px;--t:${rand(4, 8)}s;--d:${rand(0.3, 4)}s;--dx:${rand(-90, 90)}px"></i>`).join('');
+
         const box = document.createElement('div');
         box.id = 'msb-proclaim';
+        box.className = isKarma ? 'is-karma' : 'is-virtue';
         box.setAttribute('role', 'status');
-        box.style.left = `${Math.round(rect.left)}px`;
-        box.style.width = `${Math.round(rect.width)}px`;
-        box.style.bottom = `${Math.round(window.innerHeight - rect.top + 8)}px`;
-        box.innerHTML = events.map((e) => `
-            <div class="msb-proclaim-sheet is-${e.type}">
-                <span class="msb-proclaim-seal">${e.type === 'karma' ? '檄' : '敎'}</span>
-                <strong>${e.type === 'karma' ? '격문' : '교지'}</strong>
-                <p>${escapeHtml(e.reason || (e.type === 'karma' ? '악행의 대가가 돌아왔다' : '덕행이 보답을 받았다'))}</p>
+        box.style.setProperty('--w', `${width}px`);
+        box.style.setProperty('--h', `${height}px`);
+        box.innerHTML = `
+            <div class="msb-p-light"></div>
+            <div class="msb-p-scroll">
+                <div class="msb-p-paper">
+                    <div class="msb-p-text">
+                        <div class="msb-p-title" aria-label="${isKarma ? '격문' : '교지'}">${isKarma ? '<b>격</b><b>문</b>' : '<b>교</b><b>지</b>'}</div>
+                        <div class="msb-p-body ${Array.from(reason).length > 22 ? 'is-long' : ''}">${escapeHtml(reason)}${e.time && full.length <= 34 ? `<small>${escapeHtml(e.time)}</small>` : ''}</div>
+                    </div>
+                </div>
+                <div class="msb-p-rod is-l"></div>
+                <div class="msb-p-rod is-r"></div>
+                <div class="msb-p-ring"></div>
+                <div class="msb-p-seal" aria-hidden="true">${(isKarma ? '因果應報' : '積善餘慶').split('').map((c) => `<span>${c}</span>`).join('')}</div>
             </div>
-        `).join('');
+            <div class="msb-p-award"><small>칭호를 얻었어요</small><strong>${escapeHtml(e.title)}</strong></div>
+            <div class="msb-p-bits" aria-hidden="true">${bits}</div>
+            <div class="msb-p-flash"></div>
+        `;
+        // 뒤에 있는 화면(설정 창 등)이 눌린 것으로 처리되지 않게 막는다.
+        ['pointerdown', 'mousedown', 'touchstart'].forEach((type) => box.addEventListener(type, (ev) => ev.stopPropagation(), { passive: true }));
         box.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            hideProclaim();
+            closeProclaim();
         });
         document.body.append(box);
-        proclaimTimer = setTimeout(hideProclaim, 4000);
+        proclaimTimer = setTimeout(closeProclaim, 7500);
+    }
+
+    // 삼국지 테마: 사건이 발동하면 격문(응보)·교지(보답) 두루마리를 펼친다. 둘 다 터지면 차례로 보여준다.
+    function showProclaim(events) {
+        hideProclaim();
+        const list = events.map((e) => ({ ...e, title: TITLES.find((t) => t.test(e.type === 'karma' ? { kFired: true } : { vFired: true })).name }));
+        proclaimQueue = list.slice(1);
+        openProclaim(list[0]);
     }
 
     function notifyEvents() {
@@ -2076,7 +2116,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const L = getLabels(isSamgukji);
         const fresh = getEventKeys().filter((e) => !state.notified.has(e.key));
         fresh.forEach((e) => state.notified.add(e.key));
-        if (isSamgukji) {
+        if (isSamgukji && getSettings().eventEffect) {
             if (fresh.length) showProclaim(fresh);
             return;
         }
@@ -2277,6 +2317,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (moralName) moralName.textContent = isSamgukji ? '악명·덕망' : '업보·선행';
         const preview = root.querySelector('.msb-prompt-preview');
         if (preview) preview.textContent = buildPrompt(getMoralLimit(), '', isSamgukji);
+        const effectEl = root.querySelector('#msb-opt-effect');
+        if (effectEl) effectEl.checked = Boolean(s.eventEffect);
         const trimEl = root.querySelector('#msb-opt-trim');
         if (trimEl) trimEl.checked = Boolean(s.trimHistory);
 
@@ -2391,6 +2433,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 </div>
                             </div>
 
+                            <div class="msb-set-block msb-only-samgukji">
+                                <div class="msb-set-label">사건 연출 미리보기</div>
+                                <div class="msb-preview-row">
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="virtue">교지 펼치기</div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="karma">격문 펼치기</div>
+                                </div>
+                            </div>
+
                             <div class="msb-set-group"><span>동작</span></div>
                             <div class="msb-set-toggle-list">
                                 <label class="msb-toggle-row">
@@ -2410,6 +2460,16 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                     </div>
                                     <span class="msb-switch">
                                         <input id="msb-opt-hide" type="checkbox" />
+                                        <span class="msb-switch-track"><i></i></span>
+                                    </span>
+                                </label>
+                                <label class="msb-toggle-row msb-only-samgukji">
+                                    <div class="msb-toggle-copy">
+                                        <strong>격문·교지 연출</strong>
+                                        <span>끄면 사건이 일반 알림으로 나와요</span>
+                                    </div>
+                                    <span class="msb-switch">
+                                        <input id="msb-opt-effect" type="checkbox" />
                                         <span class="msb-switch-track"><i></i></span>
                                     </span>
                                 </label>
@@ -2556,6 +2616,18 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 syncExtensionPrompt();
                 renderBar();
             });
+        });
+
+        root.querySelectorAll('[data-preview]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const type = btn.dataset.preview;
+                showProclaim([{ type, time: '건안 2년 봄 아침', reason: type === 'karma' ? '거짓 밀서의 죄가 천하에 드러나다' : '구해준 병사가 은혜를 갚다' }]);
+            });
+        });
+
+        root.querySelector('#msb-opt-effect').addEventListener('change', (e) => {
+            getSettings().eventEffect = e.target.checked;
+            saveSettings();
         });
 
         root.querySelector('#msb-opt-trim').addEventListener('change', (e) => {
@@ -2710,6 +2782,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         document.addEventListener('keydown', (e) => {
             if (!getEffectiveEnabled()) return;
+            if (e.key === 'Escape' && document.getElementById('msb-proclaim')) {
+                closeProclaim();
+                return;
+            }
             if (e.key === 'Escape' && state.isOpen && !e.isComposing) {
                 const tip = document.getElementById('msb-faction-tip');
                 if (tip && tip.style.display !== 'none') {
