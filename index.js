@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.4.5'; // manifest.json 과 같이 올린다
+    const VERSION = '1.4.6'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1508,16 +1508,18 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         }
 
         const isArchiveSelected = state.activeTab.startsWith('archive:');
+        // 외지를 펼쳤거나 외지 인물을 보는 동안에는 외지 탭만 선택 표시한다
+        const archiveFocus = Boolean(archivedChars.length && (state.archiveTrayOpen || isArchiveSelected));
         const tabItems = [
-            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'user' ? 'msb-selected' : ''}" data-action="tab" data-tab="user">${escapeHtml(personaName)}</div>`,
+            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'user' && !archiveFocus ? 'msb-selected' : ''}" data-action="tab" data-tab="user">${escapeHtml(personaName)}</div>`,
             ...latest.chars.map((c, idx) =>
-                `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === `char:${idx}` ? 'msb-selected' : ''}" data-action="tab" data-tab="char:${idx}">${escapeHtml(c.name)}</div>`
+                `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === `char:${idx}` && !archiveFocus ? 'msb-selected' : ''}" data-action="tab" data-tab="char:${idx}">${escapeHtml(c.name)}</div>`
             ),
         ];
 
         if (archivedChars.length) {
             tabItems.push(
-                `<div role="button" tabindex="0" class="msb-tab msb-tab-archive ${(state.archiveTrayOpen || isArchiveSelected) ? 'msb-selected' : ''}" data-action="toggle-archive-tray" aria-expanded="${state.archiveTrayOpen}">${L.archiveTab} <span class="msb-tab-cnt">${archivedChars.length}</span> <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▾'}</span></div>`
+                `<div role="button" tabindex="0" class="msb-tab msb-tab-archive ${archiveFocus ? 'msb-selected' : ''}" data-action="toggle-archive-tray" aria-expanded="${state.archiveTrayOpen}">${L.archiveTab} <span class="msb-tab-cnt">${archivedChars.length}</span> <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▾'}</span></div>`
             );
         }
 
@@ -1532,9 +1534,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         const isCur = state.activeTab === `archive:${c.name}`;
                         const rel = getRelationStage(c.affinity, isSamgukji);
                         return `
-                            <div role="button" tabindex="0" class="msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}" title="${escapeHtml([c.lastTime, c.lastLocation].filter(Boolean).join(' · '))}">
-                                ${renderFactionSeal(c.faction, isSamgukji)}
+                            <div role="button" tabindex="0" class="msb-archive-pill ${isCur ? 'msb-selected' : ''}" data-action="select-archive" data-name="${escapeHtml(c.name)}">
+                                <span class="msb-archive-seal">${renderFactionSeal(c.faction, isSamgukji)}</span>
                                 <span class="msb-archive-name">${escapeHtml(c.name)}</span>
+                                <span class="msb-archive-where">${escapeHtml(c.lastLocation || c.lastTime || '')}</span>
+                                <span class="msb-archive-go" aria-hidden="true">›</span>
                             </div>
                         `;
                     }).join('')}
