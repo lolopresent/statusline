@@ -3052,3 +3052,9 @@ body.msb-hide-active .msb-hidden-status {
 }
 #msb-proclaim.is-feud .msb-p-bits i:nth-child(4n) { background: #e2413a; width: 5px; height: 5px; border-radius: 50%; }
 #msb-proclaim.is-feud .msb-p-award strong { color: #ff8e86; }
+
+/* 미리보기 버튼 네 개를 한 줄로, 모두 두루마리 색으로 칠한다 */
+#msb-settings-root .msb-preview-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#msb-settings-root .msb-preview-btn { min-height: 34px !important; padding: 0 4px !important; font-size: 13px; white-space: nowrap; border-color: transparent !important; }
+#msb-settings-root .msb-preview-btn[data-preview="oath"] { background-color: #f2c3d0; color: #4a1424; }
+#msb-settings-root .msb-preview-btn[data-preview="feud"] { background-color: #2c2d33; color: #e9e4da; }

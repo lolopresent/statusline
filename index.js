@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.4.8'; // manifest.json 과 같이 올린다
+    const VERSION = '1.4.9'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2591,9 +2591,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             <div class="msb-set-block msb-only-samgukji">
                                 <div class="msb-set-label">사건 연출 미리보기</div>
                                 <div class="msb-preview-row">
-                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="virtue"><span class="msb-t">교지 펼치기</span></div>
-                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="karma"><span class="msb-t">격문 펼치기</span></div>
-                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="oath"><span class="msb-t">도원결의</span></div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="virtue"><span class="msb-t">교지</span></div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="karma"><span class="msb-t">격문</span></div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="oath"><span class="msb-t">결의</span></div>
                                     <div role="button" tabindex="0" class="msb-preview-btn" data-preview="feud"><span class="msb-t">원수</span></div>
                                 </div>
                             </div>
