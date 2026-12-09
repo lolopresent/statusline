@@ -1723,7 +1723,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             : '';
         const reputeHtml = isSamgukji
             ? `
-                <div class="msb-repute">
+                <div class="msb-repute ${REPUTE_KEYS.some(([key]) => prev?.repute && latest.repute?.[key] !== prev.repute[key]) ? 'has-delta' : ''}">
                     <div class="msb-repute-title msb-brush-sub">천하의 평판</div>
                     ${REPUTE_KEYS.map(([key, name]) => {
                         const n = latest.repute?.[key] ?? 50;
@@ -1731,7 +1731,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             <div class="msb-repute-row fac-${key}">
                                 ${renderFactionSeal(name, true)}
                                 <div class="msb-gauge"><i style="width:${n}%"></i></div>
-                                <span class="msb-repute-val"><b>${getReputeStage(n)}</b> ${n}${renderDelta(n, prev?.repute?.[key])}</span>
+                                <span class="msb-repute-val">${getReputeStage(n)}</span>
+                                <span class="msb-repute-val">${n}</span>
+                                ${renderDelta(n, prev?.repute?.[key])}
                             </div>
                         `;
                     }).join('')}
@@ -2224,12 +2226,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const headEmblem = root.querySelector('#msb-set-emblem');
         if (headEmblem) {
-            headEmblem.innerHTML = isSamgukji ? '<span class="msb-stamp msb-stamp-sm">印</span>' : '💌';
+            headEmblem.innerHTML = isSamgukji ? '<span class="msb-stamp">印</span>' : '💌';
         }
+
+        const headSub = root.querySelector('#msb-set-sub');
+        if (headSub) headSub.textContent = `${isSamgukji ? '삼국지' : '레터'} 테마 · ${s.perChatPrefs && getChatKey() ? '이 채팅방' : '모든 채팅방'}`;
 
         const headPill = root.querySelector('#msb-set-status-pill');
         if (headPill) {
-            headPill.textContent = enabled ? 'ON' : 'OFF';
+            headPill.textContent = enabled ? '켜짐' : '꺼짐';
             headPill.classList.toggle('is-on', enabled);
         }
 
@@ -2268,6 +2273,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             btn.classList.toggle('is-active', on);
             btn.setAttribute('aria-pressed', String(on));
         });
+        const moralName = root.querySelector('#msb-set-moral-name');
+        if (moralName) moralName.textContent = isSamgukji ? '악명·덕망' : '업보·선행';
         const preview = root.querySelector('.msb-prompt-preview');
         if (preview) preview.textContent = buildPrompt(getMoralLimit(), '', isSamgukji);
         const trimEl = root.querySelector('#msb-opt-trim');
@@ -2310,9 +2317,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             <div class="inline-drawer-toggle inline-drawer-header msb-set-header">
                 <div class="msb-set-head-left">
                     <span id="msb-set-emblem" class="msb-set-emblem">💌</span>
-                    <b class="msb-set-title">스테이터스 레터</b>
-                    <span id="msb-set-status-pill" class="msb-set-pill">ON</span>
+                    <span class="msb-set-titles">
+                        <b class="msb-set-title">스테이터스 레터</b>
+                        <small id="msb-set-sub" class="msb-set-subtitle"></small>
+                    </span>
                 </div>
+                <span id="msb-set-status-pill" class="msb-set-pill">ON</span>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content msb-set-content">
@@ -2332,36 +2342,18 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         </label>
 
                         <div id="msb-sub-options" class="msb-set-sub">
+                            <div class="msb-set-group"><span>꾸미기</span></div>
                             <div class="msb-set-block">
-                                <div class="msb-set-label">테마</div>
                                 <div class="msb-theme-grid">
                                     <div role="button" tabindex="0" class="msb-theme-card msb-tc-letter" data-set-theme="letter">
-                                        <div class="msb-tc-top">
-                                            <span class="msb-tc-icon">💌</span>
-                                            <strong>레터</strong>
-                                            <span class="msb-tc-check">✓</span>
-                                        </div>
-                                        <div class="msb-tc-desc">부드러운 파스텔 편지지</div>
-                                        <div class="msb-tc-swatches">
-                                            <i style="background:#9896d6"></i>
-                                            <i style="background:#9bb7d4"></i>
-                                            <i style="background:#f2b5c4"></i>
-                                            <i style="background:#f3d27a"></i>
-                                        </div>
+                                        <div class="msb-tc-art" aria-hidden="true"><span class="msb-tc-flap"></span><span class="msb-tc-heart">♥</span></div>
+                                        <div class="msb-tc-top"><strong>레터</strong><span class="msb-tc-check">✓</span></div>
+                                        <div class="msb-tc-desc">부드러운 파스텔 편지</div>
                                     </div>
                                     <div role="button" tabindex="0" class="msb-theme-card msb-tc-samgukji" data-set-theme="samgukji">
-                                        <div class="msb-tc-top">
-                                            <span class="msb-stamp msb-stamp-sm">印</span>
-                                            <strong>삼국지</strong>
-                                            <span class="msb-tc-check">✓</span>
-                                        </div>
-                                        <div class="msb-tc-desc">한지 · 먹선 · 세력 낙관</div>
-                                        <div class="msb-tc-swatches">
-                                            <i style="background:#a83226"></i>
-                                            <i style="background:#244675"></i>
-                                            <i style="background:#266347"></i>
-                                            <i style="background:#b5892b"></i>
-                                        </div>
+                                        <div class="msb-tc-art" aria-hidden="true"><span class="msb-tc-seal">魏</span><span class="msb-tc-seal">蜀</span><span class="msb-tc-seal">吳</span></div>
+                                        <div class="msb-tc-top"><strong>삼국지</strong><span class="msb-tc-check">✓</span></div>
+                                        <div class="msb-tc-desc">두루마리 · 칭호 · 평판</div>
                                     </div>
                                 </div>
                             </div>
@@ -2383,7 +2375,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 </div>
                             </div>
 
-                            <div class="msb-set-block">
+                            <div class="msb-set-block msb-only-samgukji">
                                 <div class="msb-set-label">세력 표시 글자</div>
                                 <div class="msb-seg-group msb-seg-2">
                                     <div role="button" tabindex="0" class="msb-seg-btn" data-set-script="hanja">한자 (魏)</div>
@@ -2391,13 +2383,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 </div>
                             </div>
 
+                            <div class="msb-set-group"><span>이야기</span></div>
                             <div class="msb-set-block">
-                                <div class="msb-set-label">업보·선행 발동 기준 (낮을수록 자주)</div>
+                                <div class="msb-set-label"><span id="msb-set-moral-name">업보·선행</span> 발동 기준 <small>낮을수록 자주 일어나요</small></div>
                                 <div class="msb-seg-group msb-seg-3">
                                     ${MORAL_LIMITS.map((n) => `<div role="button" tabindex="0" class="msb-seg-btn" data-set-limit="${n}">${n}점</div>`).join('')}
                                 </div>
                             </div>
 
+                            <div class="msb-set-group"><span>동작</span></div>
                             <div class="msb-set-toggle-list">
                                 <label class="msb-toggle-row">
                                     <div class="msb-toggle-copy">
