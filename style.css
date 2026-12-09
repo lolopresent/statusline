@@ -2967,3 +2967,7 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar .msb-archive-tray { flex-wrap: wrap !important; }
 #st-minimal-status-bar .msb-archive-tray .msb-archive-banner { flex: 0 0 calc(100% + 16px); margin: 0 -8px; border-radius: 0 !important; padding: 8px 14px !important; }
 #st-minimal-status-bar .msb-archive-tray .msb-archive-stamp { width: 28px; height: 28px; font-size: 16px; }
+
+/* 외지: 바탕만 회색, 내용 색은 그대로 */
+#st-minimal-status-bar.msb-viewing-archive .msb-drawer-body > :not(.msb-archive-banner) { filter: none !important; opacity: 1 !important; }
+#st-minimal-status-bar.msb-viewing-archive .msb-drawer-body { background-color: rgba(120, 118, 112, 0.16) !important; }
