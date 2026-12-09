@@ -151,6 +151,7 @@ HP:
                 karma: '악명',
                 virtue: '덕망',
                 karmaEvent: '응보 사건 발동',
+                karmaFired: '응보 발동',
                 virtueEvent: '보답 사건 발동',
                 affinity: '신임',
                 hp: '기력',
@@ -176,6 +177,7 @@ HP:
             karma: '업보',
             virtue: '선행',
             karmaEvent: '보복 사건 발동',
+            karmaFired: '보복 발동',
             virtueEvent: '보답 사건 발동',
             affinity: '호감도',
             hp: 'HP',
@@ -940,7 +942,7 @@ HP:
     }
 
     function getKarmaStage(val, triggered, isSamgukji) {
-        if (triggered) return { label: isSamgukji ? '응보 발동' : '보복 발동', cls: 'msb-alert' };
+        if (triggered) return { label: isSamgukji ? '응보 발동' : '보복 발동', cls: 'msb-fired' };
         if (val >= 85) return { label: isSamgukji ? '응보 임박' : '보복 임박', cls: 'msb-alert' };
         if (val >= 70) return { label: '경고', cls: 'msb-warn' };
         if (val >= 30) return { label: '누적', cls: '' };
@@ -948,7 +950,7 @@ HP:
     }
 
     function getVirtueStage(val, triggered) {
-        if (triggered) return { label: '보답 발동', cls: 'msb-alert' };
+        if (triggered) return { label: '보답 발동', cls: 'msb-fired' };
         if (val >= 85) return { label: '보답 임박', cls: 'msb-alert' };
         if (val >= 70) return { label: '충만', cls: 'msb-warn' };
         if (val >= 30) return { label: '축적', cls: '' };
@@ -1309,7 +1311,7 @@ HP:
         const vData = latest.virtue;
 
         if (kData.triggered) {
-            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">${L.karma} 발동</div>`);
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-fired" data-action="open-user">${L.karmaFired}</div>`);
         } else if (kData.value >= 85) {
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">${L.karma} 임박 ${kData.value}</div>`);
         } else if (kData.delta && kData.delta > 0 && s.barLayout !== 'compact') {
@@ -1317,7 +1319,7 @@ HP:
         }
 
         if (vData.triggered) {
-            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">${L.virtue} 발동</div>`);
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-fired" data-action="open-user">보답 발동</div>`);
         } else if (vData.value >= 85) {
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">${L.virtue} 임박 ${vData.value}</div>`);
         } else if (vData.delta && vData.delta > 0 && s.barLayout !== 'compact') {
@@ -1527,7 +1529,9 @@ HP:
             const badgeCls = isKarma ? 'msb-karma-badge' : 'msb-virtue-badge';
             const triggerPrefix = isKarma ? L.karmaEvent : L.virtueEvent;
 
-            const countText = logs.length ? `누적 기록 ${logs.length}건` : '기록된 변동 없음';
+            const countText = data.triggered
+                ? '0부터 다시 쌓여요'
+                : `발동까지 ${100 - data.value}${logs.length ? ` · 기록 ${logs.length}건` : ''}`;
             const toggleLabel = logs.length ? (isOpen ? '접기 ▴' : '펼치기 ▾') : '';
 
             const historyHtml = (isOpen && logs.length)
@@ -1535,7 +1539,7 @@ HP:
                     <ul class="msb-moral-history">
                         ${logs.map((l) => `
                             <li>
-                                <span class="msb-hist-badge ${badgeCls}">${l.triggered ? '발동' : `+${l.delta}`}</span>
+                                <span class="msb-hist-badge ${badgeCls} ${l.triggered ? 'msb-fired' : ''}">${l.triggered ? '발동' : `+${l.delta}`}</span>
                                 <span class="msb-hist-text ${l.muted ? 'msb-hist-muted' : ''}">
                                     ${escapeHtml(l.reason)}
                                     ${l.location ? `<span class="msb-hist-loc"> · ${escapeHtml(l.location)}</span>` : ''}
@@ -1555,7 +1559,7 @@ HP:
                         <span class="msb-moral-val">${data.value}<small>/100</small></span>
                     </div>
                     <div class="msb-gauge"><i style="width:${data.value}%"></i></div>
-                    ${data.triggered ? `<div class="msb-trigger-note">${triggerPrefix}${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}</div>` : ''}
+                    ${data.triggered ? `<div class="msb-trigger-note msb-fired">${triggerPrefix}${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}</div>` : ''}
                     <div class="msb-moral-foot">
                         <span>${countText}</span>
                         ${toggleLabel ? `<span class="msb-moral-toggle">${toggleLabel}</span>` : ''}
@@ -1747,12 +1751,12 @@ HP:
 
                     const chips = [];
                     if (e.karma.triggered) {
-                        chips.push(`<span class="msb-log-chip msb-karma-chip">${L.karma} 발동${e.karma.reason ? ` · ${escapeHtml(e.karma.reason)}` : ''}</span>`);
+                        chips.push(`<span class="msb-log-chip msb-karma-chip msb-fired">${L.karmaFired}${e.karma.reason ? ` · ${escapeHtml(e.karma.reason)}` : ''}</span>`);
                     } else if (e.karma.delta && e.karma.delta > 0 && e.karma.reason) {
                         chips.push(`<span class="msb-log-chip msb-karma-chip">${L.karma} +${e.karma.delta} · ${escapeHtml(e.karma.reason)}</span>`);
                     }
                     if (e.virtue.triggered) {
-                        chips.push(`<span class="msb-log-chip msb-virtue-chip">${L.virtue} 발동${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
+                        chips.push(`<span class="msb-log-chip msb-virtue-chip msb-fired">보답 발동${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
                     } else if (e.virtue.delta && e.virtue.delta > 0 && e.virtue.reason) {
                         chips.push(`<span class="msb-log-chip msb-virtue-chip">${L.virtue} +${e.virtue.delta} · ${escapeHtml(e.virtue.reason)}</span>`);
                     }
