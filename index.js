@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.4.9'; // manifest.json 과 같이 올린다
+    const VERSION = '1.5.0'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2208,11 +2208,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             <div class="msb-p-award"><small>${e.type === 'oath' ? '관계가 깊어졌어요' : e.type === 'feud' ? '관계가 무너졌어요' : '칭호를 얻었어요'}</small><strong>${escapeHtml(isRelation ? `${e.name} · ${e.type === 'oath' ? '도원결의' : '원수'}` : e.title)}</strong></div>
             <div class="msb-p-bits" aria-hidden="true">${bits}</div>
             <div class="msb-p-flash"></div>
+            <div class="msb-p-hint" aria-hidden="true">화면을 누르면 닫혀요</div>
         `;
         // 뒤에 있는 화면(설정 창 등)이 눌린 것으로 처리되지 않게 막는다.
         ['pointerdown', 'mousedown', 'touchstart'].forEach((type) => box.addEventListener(type, (ev) => ev.stopPropagation(), { passive: true }));
+        // 저절로 닫히지 않는다. 펼쳐지는 도중 실수로 누른 건 무시하고, 그 뒤엔 눌러야 닫힌다.
+        const openedAt = Date.now();
         box.addEventListener('click', (ev) => {
             ev.stopPropagation();
+            if (Date.now() - openedAt < 1500) return;
             closeProclaim();
         });
         const layer = getProclaimLayer();
@@ -2222,7 +2226,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (document.fonts && !document.fonts.check('27px YiSunShinRegular', reason)) {
             document.fonts.load('27px YiSunShinRegular', reason).then(() => box.isConnected && fitProclaim(box, width, height)).catch(() => {});
         }
-        proclaimTimer = setTimeout(closeProclaim, 7500);
     }
 
     // 삼국지 테마: 사건이 발동하면 격문(응보)·교지(보답) 두루마리를 펼친다. 둘 다 터지면 차례로 보여준다.

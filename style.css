@@ -3058,3 +3058,19 @@ body.msb-hide-active .msb-hidden-status {
 #msb-settings-root .msb-preview-btn { min-height: 34px !important; padding: 0 4px !important; font-size: 13px; white-space: nowrap; border-color: transparent !important; }
 #msb-settings-root .msb-preview-btn[data-preview="oath"] { background-color: #f2c3d0; color: #4a1424; }
 #msb-settings-root .msb-preview-btn[data-preview="feud"] { background-color: #2c2d33; color: #e9e4da; }
+
+/* 저절로 닫히지 않으니 닫는 법을 알려 준다 */
+#msb-proclaim .msb-p-hint {
+    position: absolute;
+    left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom));
+    text-align: center;
+    font-family: var(--msb-font-ui);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: rgba(255, 244, 228, 0.72);
+    opacity: 0;
+    pointer-events: none;
+    animation: msbPHint 0.6s 3.4s ease-out forwards, msbPHintPulse 2.4s 4s ease-in-out infinite;
+}
+@keyframes msbPHint { to { opacity: 1; } }
+@keyframes msbPHintPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
