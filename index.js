@@ -5,7 +5,7 @@
 
     // 확장 내장 프롬프트 (업데이트 시 모든 사용자에게 자동 반영)
     // 주의: SillyTavern은 프롬프트 속 <user>, <char>를 이름으로 치환한다. 반드시 <persona>, <npc>를 쓸 것.
-    const BUILT_IN_PROMPT = `[필수 시스템 규칙: 스테이터스 레터]
+    const buildPrompt = (limit, notes = '') => `[필수 시스템 규칙: 스테이터스 레터]
 다른 형식(<state>, <choices> 등)과 완전히 별개로, 모든 응답 출력(</choices> 포함)이 끝난 진짜 맨 마지막 줄에 반드시 아래 <status> 블록을 추가한다.
 - <state> 블록은 <status>를 대신할 수 없으며, 직전 턴에 <status>가 누락되었더라도 이번 응답에서는 무조건 출력한다.
 - 이전 턴의 <status>가 다른 태그를 썼거나 항목이 빠져 있었더라도, 이번 턴부터는 반드시 아래 최신 양식(<persona>·<npc> 블록과 세력 항목 포함)을 빠짐없이 출력한다.
@@ -21,7 +21,7 @@
 - 감정: 지금 감정을 한국어 낱말 1~2개로 (예: 설렘, 당황, 경계, 혐오, 우려).
 - 속마음: 그 인물이 말하지 않는 진짜 생각, 1인칭 한국어 한 문장.
 - 호감도(그 인물이 {{user}}에게 느끼는 호감)·HP는 0~100. 직전 상태에서 이어서 1~5씩 움직인다.
-- 업보·선행은 오직 {{user}} 본인이 이번 턴에 직접 행한 명확한 선악 행동만 판정한다(0~100).
+- 업보·선행은 오직 {{user}} 본인이 이번 턴에 직접 행한 명확한 선악 행동만 판정한다(0~${limit}).
   · NPC의 행동·압박·감정이나, 단순 설전·기싸움·협상·도발·오만한 태도·재치 있는 응수는 악행이나 선행이 아니므로 반드시 0(무변동)으로 둔다.
   · 무변동(0): 일상 대화, 설전·기싸움·도발·허세, 거래·협상, 피해 없는 사익, 단순 예의, 대가 있는 업무
   · 경미(1~3): 업보(거짓말·비방·작은 이기심으로 타인에게 피해) / 선행(친절·양보·위로·소소한 호의)
@@ -30,8 +30,8 @@
   · 극단(13~15): 업보(살해·고문·대규모 피해) / 선행(목숨 건 구원·다수 구출)
   · 수단과 결과가 엇갈리는 회색지대 행동은 해당하는 쪽을 둘 다 반영한다.
 - 업보·선행 출력 형식: 변동이 없으면 직전 숫자만 적는다(예: 42). 변동이 있을 때만 '누적점수 (+증감, {{user}}의 행동 사유)' 형식으로 적는다(예: 42 (+5, 거짓 밀서로 함정 유도)). 사유는 15자 이내 명사구로 통일하며 턴 요약 문장을 복사하지 않는다.
-- 업보가 100에 닿으면 악행이 되돌아오는 큰 사건을, 선행이 100에 닿으면 보답받는 큰 사건을 그 응답에서 일으키고 해당 수치를 0으로 되돌리며 '0 (보복 발동, 사유)' 또는 '0 (보답 발동, 사유)'로 적는다.
-- 요약: 지금까지의 흐름을 한국어 1문장으로 적되, 반드시 '~한다.' 또는 '~했다.' 형태의 평서체(해라체)로 말투를 통일하고 마침표(.)로 끝낸다. '~함', '~임', '~하는 자리' 같은 개조식·명사형 종결은 절대 쓰지 않는다.
+- 업보가 ${limit}에 닿으면 악행이 되돌아오는 큰 사건을, 선행이 ${limit}에 닿으면 보답받는 큰 사건을 그 응답에서 일으키고 해당 수치를 0으로 되돌리며 '0 (보복 발동, 사유)' 또는 '0 (보답 발동, 사유)'로 적는다.
+- 요약: 지금까지의 흐름을 한국어 1문장으로 적되, 반드시 '~한다.' 또는 '~했다.' 형태의 평서체(해라체)로 말투를 통일하고 마침표(.)로 끝낸다. '~함', '~임', '~하는 자리' 같은 개조식·명사형 종결은 절대 쓰지 않는다.${notes ? `\n${notes}` : ''}
 
 <status>
 시간: 
@@ -70,6 +70,8 @@ HP:
         injectPrompt: true,
         hideInChat: true,
         showRecoverBtn: false,
+        trimHistory: true,      // 지난 상태 기록은 최근 것만 AI에게 보냄
+        moralLimit: 100,        // 업보·선행 발동 기준: 50 | 70 | 100
         perChatPrefs: true,
         chatPrefs: {},
         theme: 'samgukji',      // 'letter' | 'samgukji'
@@ -80,6 +82,9 @@ HP:
         promptDepth: 0,
         barMode: 'summary',
     };
+
+    const KEEP_STATUS_COUNT = 2;
+    const MORAL_LIMITS = [50, 70, 100];
 
     const FACTION_META = {
         wei: { hanja: '魏', hangul: '위', title: '조위 (魏)', desc: '조조가 이끄는 북방의 패권 진영' },
@@ -426,7 +431,56 @@ HP:
         document.body?.classList.toggle('msb-hide-active', hideActive);
     }
 
-    function syncExtensionPrompt() {
+    function getMoralLimit() {
+        const n = Number(getSettings().moralLimit);
+        return MORAL_LIMITS.includes(n) ? n : 100;
+    }
+
+    // 상황에 따라 프롬프트에 덧붙이는 줄: 밀린 사건, 장면 밖 인물의 마지막 수치
+    function buildPromptNotes(chat) {
+        const s = getSettings();
+        const { latest, archivedChars } = collectHistory(chat);
+        if (!latest) return '';
+        const limit = getMoralLimit();
+        const lines = [];
+        if (s.injectPrompt) {
+            for (const [key, name, word, what] of [['karma', '업보', '보복', '악행이 되돌아오는'], ['virtue', '선행', '보답', '선행이 보답받는']]) {
+                if (latest[key].triggered || latest[key].value < limit) continue;
+                lines.push(`- [이번 응답 필수] ${name}가 이미 ${latest[key].value}로 기준(${limit})에 닿았으나 사건이 아직 일어나지 않았다. 이번 응답 본문에서 ${what} 큰 사건을 반드시 일으키고 ${name}를 '0 (${word} 발동, 사유)'로 적는다.`.replaceAll('선행가', '선행이').replaceAll('선행를', '선행을'));
+            }
+        }
+        if (s.trimHistory && archivedChars.length) {
+            const list = archivedChars.slice(0, 15).map((c) => `${c.name.replace(/[<>{}]/g, '')} 호감도 ${c.affinity}·HP ${c.hp}`).join(', ');
+            lines.push(`- 장면을 떠난 인물의 마지막 수치(다시 등장하면 여기서 이어 간다): ${list}`);
+        }
+        return lines.join('\n');
+    }
+
+    // SillyTavern이 AI에게 보낼 대화를 만들 때 부른다. 넘겨받은 사본만 바꾸고 저장된 채팅은 건드리지 않는다.
+    globalThis.statusLetterInterceptor = async function (chat, _contextSize, _abort, type) {
+        if (!getEffectiveEnabled()) return;
+        const saved = getCtx()?.chat || [];
+        // 스와이프는 마지막 답변을 다시 쓰는 것이므로 그 답변의 상태는 빼고 판단한다.
+        syncExtensionPrompt(type === 'swipe' ? saved.slice(0, -1) : saved);
+        if (!getSettings().trimHistory) return;
+
+        let kept = 0;
+        for (let i = chat.length - 1; i >= 0; i--) {
+            const mes = chat[i]?.mes;
+            if (typeof mes !== 'string' || !locateStatusBlock(mes)) continue;
+            if (kept < KEEP_STATUS_COUNT) {
+                kept++;
+                continue;
+            }
+            let text = mes;
+            for (let block = locateStatusBlock(text); block; block = locateStatusBlock(text)) {
+                text = text.slice(0, block.start).trimEnd() + text.slice(block.end);
+            }
+            if (text.trim()) chat[i] = { ...chat[i], mes: text };
+        }
+    };
+
+    function syncExtensionPrompt(chat) {
         const ctx = getCtx();
         if (!ctx || typeof ctx.setExtensionPrompt !== 'function') return;
         const s = getSettings();
@@ -435,7 +489,12 @@ HP:
         const sysRole = ctx.extension_prompt_roles?.SYSTEM ?? 0;
         const pos = Number(s.promptPosition) === 0 ? inPrompt : inChat;
         const depth = Math.max(0, Number(s.promptDepth) || 0);
-        const text = (getEffectiveEnabled() && s.injectPrompt) ? BUILT_IN_PROMPT : '';
+        let text = '';
+        if (getEffectiveEnabled()) {
+            const notes = buildPromptNotes(chat);
+            if (s.injectPrompt) text = buildPrompt(getMoralLimit(), notes);
+            else if (notes) text = `[스테이터스 레터 참고]\n${notes}`;
+        }
         try {
             ctx.setExtensionPrompt(PROMPT_KEY, text, pos, depth, false, sysRole);
         } catch (err) {
@@ -739,9 +798,9 @@ HP:
         ].filter(Boolean).join('\n');
     }
 
-    function collectHistory() {
-        const ctx = getCtx();
-        if (!ctx || !Array.isArray(ctx.chat)) {
+    function collectHistory(chat = getCtx()?.chat) {
+        const nearLimit = getMoralLimit() * 0.85;
+        if (!Array.isArray(chat)) {
             return { entries: [], latest: null, prev: null, missingLatest: false, lastAiIdx: -1, archivedChars: [], karmaLogs: [], virtueLogs: [] };
         }
 
@@ -750,8 +809,8 @@ HP:
         let lastUserHp = 100;
         let lastAiIdx = -1;
 
-        for (let i = 0; i < ctx.chat.length; i++) {
-            const msg = ctx.chat[i];
+        for (let i = 0; i < chat.length; i++) {
+            const msg = chat[i];
             if (!msg) continue;
             // 토큰을 아끼려고 숨긴(/hide) 메시지도 기록에는 남긴다.
             if (!msg.is_user && !msg.is_system) lastAiIdx = i;
@@ -773,14 +832,14 @@ HP:
                 if (prevEntry) {
                     const isAdjacent = (i - prevEntry.msgIdx) <= 3;
                     if (parsed.karma.delta === null && !parsed.karma.triggered && isAdjacent) {
-                        if (prevEntry.karma.value >= 85 && parsed.karma.value === 0) {
+                        if (prevEntry.karma.value >= nearLimit && parsed.karma.value === 0) {
                             parsed.karma.triggered = true;
                         } else if (parsed.karmaDiff !== 0) {
                             parsed.karma.delta = parsed.karmaDiff;
                         }
                     }
                     if (parsed.virtue.delta === null && !parsed.virtue.triggered && isAdjacent) {
-                        if (prevEntry.virtue.value >= 85 && parsed.virtue.value === 0) {
+                        if (prevEntry.virtue.value >= nearLimit && parsed.virtue.value === 0) {
                             parsed.virtue.triggered = true;
                         } else if (parsed.virtueDiff !== 0) {
                             parsed.virtue.delta = parsed.virtueDiff;
@@ -941,20 +1000,15 @@ HP:
         return { label: '각별', cls: 'rel-bond' };
     }
 
-    function getKarmaStage(val, triggered, isSamgukji) {
-        if (triggered) return { label: isSamgukji ? '응보 발동' : '보복 발동', cls: 'msb-fired' };
-        if (val >= 85) return { label: isSamgukji ? '응보 임박' : '보복 임박', cls: 'msb-alert' };
-        if (val >= 70) return { label: '경고', cls: 'msb-warn' };
-        if (val >= 30) return { label: '누적', cls: '' };
-        return { label: '평온', cls: '' };
-    }
-
-    function getVirtueStage(val, triggered) {
-        if (triggered) return { label: '보답 발동', cls: 'msb-fired' };
-        if (val >= 85) return { label: '보답 임박', cls: 'msb-alert' };
-        if (val >= 70) return { label: '충만', cls: 'msb-warn' };
-        if (val >= 30) return { label: '축적', cls: '' };
-        return { label: '미미', cls: '' };
+    // 낮은 점수는 막대만으로 충분하므로 배지는 70%부터 붙인다.
+    function getMoralStage(type, data, L) {
+        const ratio = data.value / getMoralLimit();
+        const fired = type === 'karma' ? L.karmaFired : '보답 발동';
+        if (data.triggered) return { label: fired, cls: 'msb-fired' };
+        if (ratio >= 1) return { label: `${fired} 대기`, cls: 'msb-alert' };
+        if (ratio >= 0.85) return { label: fired.replace('발동', '임박'), cls: 'msb-alert' };
+        if (ratio >= 0.7) return { label: type === 'karma' ? '경고' : '충만', cls: '' };
+        return { label: '', cls: '' };
     }
 
     function getConditionTone(cond) {
@@ -1312,7 +1366,9 @@ HP:
 
         if (kData.triggered) {
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-fired" data-action="open-user">${L.karmaFired}</div>`);
-        } else if (kData.value >= 85) {
+        } else if (kData.value >= getMoralLimit()) {
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">${L.karma} 발동 대기</div>`);
+        } else if (kData.value >= getMoralLimit() * 0.85) {
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma msb-alert" data-action="open-user">${L.karma} 임박 ${kData.value}</div>`);
         } else if (kData.delta && kData.delta > 0 && s.barLayout !== 'compact') {
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-karma" data-action="open-user">${L.karma} +${kData.delta}</div>`);
@@ -1320,7 +1376,9 @@ HP:
 
         if (vData.triggered) {
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-fired" data-action="open-user">보답 발동</div>`);
-        } else if (vData.value >= 85) {
+        } else if (vData.value >= getMoralLimit()) {
+            moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">${L.virtue} 발동 대기</div>`);
+        } else if (vData.value >= getMoralLimit() * 0.85) {
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue msb-alert" data-action="open-user">${L.virtue} 임박 ${vData.value}</div>`);
         } else if (vData.delta && vData.delta > 0 && s.barLayout !== 'compact') {
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue" data-action="open-user">${L.virtue} +${vData.delta}</div>`);
@@ -1479,8 +1537,9 @@ HP:
         const pu = prev?.user || null;
         const k = latest.karma;
         const v = latest.virtue;
-        const kStage = getKarmaStage(k.value, k.triggered, isSamgukji);
-        const vStage = getVirtueStage(v.value, v.triggered);
+        const kStage = getMoralStage('karma', k, L);
+        const vStage = getMoralStage('virtue', v, L);
+        const limit = getMoralLimit();
         const userKao = getKaomoji(`__user__:${personaName}`, u.emotion || '여유');
 
         if (state.userEditMode) {
@@ -1531,7 +1590,7 @@ HP:
 
             const countText = data.triggered
                 ? '0부터 다시 쌓여요'
-                : `발동까지 ${100 - data.value}${logs.length ? ` · 기록 ${logs.length}건` : ''}`;
+                : `${data.value >= limit ? (getSettings().injectPrompt ? '다음 답변에서 발동 예정' : '발동 기준 도달') : `발동까지 ${limit - data.value}`}${logs.length ? ` · 기록 ${logs.length}건` : ''}`;
             const toggleLabel = logs.length ? (isOpen ? '접기 ▴' : '펼치기 ▾') : '';
 
             const historyHtml = (isOpen && logs.length)
@@ -1555,10 +1614,10 @@ HP:
                     <div class="msb-moral-top">
                         <span class="msb-moral-dot"></span>
                         <span class="msb-moral-title msb-brush-sub">${title}</span>
-                        <span class="msb-moral-stage">${stage.label}</span>
-                        <span class="msb-moral-val">${data.value}<small>/100</small></span>
+                        ${stage.label ? `<span class="msb-moral-stage">${stage.label}</span>` : ''}
+                        <span class="msb-moral-val">${data.value}<small>/${limit}</small></span>
                     </div>
-                    <div class="msb-gauge"><i style="width:${data.value}%"></i></div>
+                    <div class="msb-gauge"><i style="width:${Math.min(100, (data.value / limit) * 100)}%"></i></div>
                     ${data.triggered ? `<div class="msb-trigger-note msb-fired">${triggerPrefix}${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}</div>` : ''}
                     <div class="msb-moral-foot">
                         <span>${countText}</span>
@@ -1761,7 +1820,7 @@ HP:
                         chips.push(`<span class="msb-log-chip msb-virtue-chip">${L.virtue} +${e.virtue.delta} · ${escapeHtml(e.virtue.reason)}</span>`);
                     }
 
-                    const metaText = [e.time, e.location].filter(Boolean).join(' · ');
+                    const metaText = e.time; // 장소는 위 구분선에 있음
                     const summaryText = formatSummaryDisplay(e.summary) || '-';
 
                     return `
@@ -2071,6 +2130,16 @@ HP:
             btn.setAttribute('aria-pressed', String(btn.classList.contains('is-active')));
         });
 
+        root.querySelectorAll('[data-set-limit]').forEach((btn) => {
+            const on = Number(btn.dataset.setLimit) === getMoralLimit();
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-pressed', String(on));
+        });
+        const preview = root.querySelector('.msb-prompt-preview');
+        if (preview) preview.textContent = buildPrompt(getMoralLimit());
+        const trimEl = root.querySelector('#msb-opt-trim');
+        if (trimEl) trimEl.checked = Boolean(s.trimHistory);
+
         const perChatEl = root.querySelector('#msb-opt-perchat');
         const hideEl = root.querySelector('#msb-opt-hide');
         const recoverEl = root.querySelector('#msb-opt-recover');
@@ -2189,6 +2258,13 @@ HP:
                                 </div>
                             </div>
 
+                            <div class="msb-set-block">
+                                <div class="msb-set-label">업보·선행 발동 기준 (낮을수록 자주)</div>
+                                <div class="msb-seg-group msb-seg-3">
+                                    ${MORAL_LIMITS.map((n) => `<div role="button" tabindex="0" class="msb-seg-btn" data-set-limit="${n}">${n}점</div>`).join('')}
+                                </div>
+                            </div>
+
                             <div class="msb-set-toggle-list">
                                 <label class="msb-toggle-row">
                                     <div class="msb-toggle-copy">
@@ -2207,6 +2283,16 @@ HP:
                                     </div>
                                     <span class="msb-switch">
                                         <input id="msb-opt-hide" type="checkbox" />
+                                        <span class="msb-switch-track"><i></i></span>
+                                    </span>
+                                </label>
+                                <label class="msb-toggle-row">
+                                    <div class="msb-toggle-copy">
+                                        <strong>지난 상태 기록 줄여 보내기</strong>
+                                        <span>AI에게 최근 2개만 보내 토큰을 아껴요. 저장된 채팅은 그대로예요</span>
+                                    </div>
+                                    <span class="msb-switch">
+                                        <input id="msb-opt-trim" type="checkbox" />
                                         <span class="msb-switch-track"><i></i></span>
                                     </span>
                                 </label>
@@ -2256,7 +2342,7 @@ HP:
                                             <span>내장 프롬프트 (자동 적용 · 읽기 전용)</span>
                                             <div role="button" tabindex="0" id="msb-copy-prompt" class="msb-copy-btn">복사</div>
                                         </div>
-                                        <pre class="msb-prompt-preview">${escapeHtml(BUILT_IN_PROMPT)}</pre>
+                                        <pre class="msb-prompt-preview"></pre>
                                     </div>
                                 </div>
                             </details>
@@ -2334,6 +2420,22 @@ HP:
             if (e.target.checked) scheduleHideAllStatuses();
         });
 
+        root.querySelectorAll('[data-set-limit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                getSettings().moralLimit = Number(btn.dataset.setLimit);
+                saveSettings();
+                syncSettingsPanelUI();
+                syncExtensionPrompt();
+                renderBar();
+            });
+        });
+
+        root.querySelector('#msb-opt-trim').addEventListener('change', (e) => {
+            getSettings().trimHistory = e.target.checked;
+            saveSettings();
+            syncExtensionPrompt();
+        });
+
         root.querySelector('#msb-opt-recover').addEventListener('change', (e) => {
             getSettings().showRecoverBtn = e.target.checked;
             saveSettings();
@@ -2362,7 +2464,7 @@ HP:
         root.querySelector('#msb-copy-prompt').addEventListener('click', async (e) => {
             const btn = e.currentTarget;
             try {
-                await navigator.clipboard.writeText(BUILT_IN_PROMPT);
+                await navigator.clipboard.writeText(buildPrompt(getMoralLimit()));
                 btn.textContent = '복사됨 ✓';
                 setTimeout(() => { btn.textContent = '복사'; }, 1500);
             } catch (_) {
