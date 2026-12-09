@@ -4,19 +4,20 @@
     const BAR_ID = 'st-minimal-status-bar';
 
     // 확장 내장 프롬프트 (업데이트 시 모든 사용자에게 자동 반영)
+    // 주의: SillyTavern은 프롬프트 속 <user>, <char>를 이름으로 치환한다. 반드시 <persona>, <npc>를 쓸 것.
     const BUILT_IN_PROMPT = `[필수 시스템 규칙: 스테이터스 레터]
 다른 형식(<state>, <choices> 등)과 완전히 별개로, 모든 응답 출력(</choices> 포함)이 끝난 진짜 맨 마지막 줄에 반드시 아래 <status> 블록을 추가한다.
 - <state> 블록은 <status>를 대신할 수 없으며, 직전 턴에 <status>가 누락되었더라도 이번 응답에서는 무조건 출력한다.
-- 이전 턴의 <status>에 <user> 블록이나 세력 항목이 빠져 있었더라도, 이번 턴부터는 반드시 아래 최신 양식(<user> 블록과 세력 항목 포함)을 빠짐없이 출력한다.
+- 이전 턴의 <status>가 다른 태그를 썼거나 항목이 빠져 있었더라도, 이번 턴부터는 반드시 아래 최신 양식(<persona>·<npc> 블록과 세력 항목 포함)을 빠짐없이 출력한다.
 - 본문이나 <state>가 중국어·한자·영어로 작성되더라도 <status> 블록 안의 모든 항목명과 내용(시간·장소·날씨·인물명·신분·소지품·요약 포함)은 한자·중국어·외국어 없이 반드시 순한글과 아라비아 숫자로만 적는다. <state>의 한자 표기를 절대 그대로 복사하지 않는다. (예: 建安二年春 清晨 → 건안 2년 봄 이른 아침 / 豫州 許縣 曹軍大營 → 예주 허현 조조군 대영)
 - 항목 이름과 순서를 바꾸지 않는다. 코드블록·굵게·글머리 기호(-) 같은 마크다운을 절대 쓰지 않는다.
 - 모든 항목은 짧게 쓴다. 숫자 항목을 뺀 나머지는 각각 15자 안팎.
 - {{user}}를 '당신', '너'라고 부르지 않고 이름({{user}})으로 쓴다.
 - 세력: {{user}}와 각 인물의 소속 나라·진영을 반드시 한글로 적는다. 삼국지 배경이면 '위·촉·오·한·군웅·재야' 중 하나를 적으며, 정식 소속 나라가 없으면 비우지 말고 반드시 '재야'로 적는다.
-- <user> 블록에는 {{user}}의 현재 상태를 반드시 적는다.
+- <persona> 블록에는 {{user}}의 현재 상태를 반드시 적는다.
   · 감정: 본문에 드러난 {{user}}의 겉분위기·태도 낱말 1~2개 (예: 여유, 경계, 집중).
   · HP는 0~100, 컨디션은 신체·피로 상태(예: 양호, 가벼운 피로, 왼팔 찰과상).
-- 현재 장면에 있거나 방금 대화·설전한 인물마다 <char> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 <char>에 쓰지 않는다. 장면을 완전히 떠난 인물은 뺀다.
+- 현재 장면에 있거나 방금 대화·설전한 인물마다 <npc> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 <npc>에 쓰지 않는다. 장면을 완전히 떠난 인물은 뺀다.
 - 감정: 지금 감정을 한국어 낱말 1~2개로 (예: 설렘, 당황, 경계, 혐오, 우려).
 - 속마음: 그 인물이 말하지 않는 진짜 생각, 1인칭 한국어 한 문장.
 - 호감도(그 인물이 {{user}}에게 느끼는 호감)·HP는 0~100. 직전 상태에서 이어서 1~5씩 움직인다.
@@ -36,7 +37,7 @@
 시간: 
 장소: 
 날씨: 
-<user>
+<persona>
 세력: 
 신분: 
 감정: 
@@ -45,8 +46,8 @@ HP:
 복장: 
 능력치: 
 소지품: 
-</user>
-<char>
+</persona>
+<npc>
 이름: 
 세력: 
 감정: 
@@ -58,7 +59,7 @@ HP:
 HP: 
 능력치: 
 소지품: 
-</char>
+</npc>
 업보: 
 선행: 
 요약: 
@@ -140,14 +141,8 @@ HP:
         lastRenderedTab: 'user',
         lastChatKey: '',
         lastPersonaName: '',
+        notified: new Set(),
         initialized: false,
-    };
-
-    const longPress = {
-        timer: null,
-        startX: 0,
-        startY: 0,
-        ignoreClickUntil: 0,
     };
 
     function getLabels(isSamgukji) {
@@ -210,43 +205,49 @@ HP:
         return s;
     }
 
+    const FACTION_EXACT = {
+        wei: ['위', '위국', '위나라', '조위', '조조군', '魏'],
+        shu: ['촉', '촉국', '촉한', '촉나라', '유비군', '蜀'],
+        wu: ['오', '오국', '오나라', '동오', '손오', '손권군', '吳', '吴'],
+        han: ['한', '한실', '후한', '한나라', '漢', '汉'],
+        qun: ['군웅', '群'],
+        ya: ['재야', '野'],
+    };
+
+    function detectFactionKey(raw, isSamgukji) {
+        for (const [key, words] of Object.entries(FACTION_EXACT)) {
+            if (words.includes(raw)) return key;
+        }
+        // 현대물 등 다른 배경의 소속(예: 한국대학교)을 삼국지 세력으로 오인하지 않도록 정확히 일치할 때만 인정
+        if (!isSamgukji) return 'other';
+
+        const t = raw.toLowerCase();
+        const token = (words) => new RegExp(`(?:^|[\\s(·,/])(?:${words})(?:$|[\\s)·,/]|군|나라)`).test(t);
+        if (/^(?:재야|무소속|미소속|없음|중립|방랑|야인|민간|유랑)/.test(t)) return 'ya';
+        if (token('위|魏|wei') || /조조|조위|위나라/.test(t)) return 'wei';
+        if (token('촉|蜀|shu') || /유비|촉한|촉나라/.test(t)) return 'shu';
+        if (token('오|吳|吴|wu') || /동오|손오|오나라|손권|손책|손견/.test(t)) return 'wu';
+        if (token('한|漢|汉|han') || /한실|후한|동한|한나라|황실|조정|헌제|유협/.test(t)) return 'han';
+        if (/군웅|군벌|원소|원술|여포|유표|유장|마등|마초|공손찬|동탁|장로|황건|맹획|남만|도겸|장수|한수|유언|群/.test(t)) return 'qun';
+        if (/재야|무소속|미소속|중립|방랑|야인|객사|민간|유랑|野/.test(t)) return 'ya';
+        return 'other';
+    }
+
     function resolveFaction(factionText, isSamgukji) {
         const raw = String(factionText || '').trim();
         if (!raw || EMPTY_FACTION_ONLY.has(raw.toLowerCase())) return null;
+        if (!isSamgukji && /^(?:없음|무소속)$/.test(raw)) return null;
 
-        const lower = raw.toLowerCase();
-        let key = 'other';
-
-        if (/(?:^|[\s(·,])(?:위|위국|위나라|조위|조조|wei|魏)(?:$|[\s)군국나라·,])|조조|조위|위나라|위군/.test(lower)) {
-            key = 'wei';
-        } else if (/(?:^|[\s(·,])(?:촉|촉국|촉한|촉나라|유비|shu|蜀)(?:$|[\s)군국나라·,])|유비|촉한|촉나라|촉군/.test(lower)) {
-            key = 'shu';
-        } else if (/(?:^|[\s(·,])(?:오|오국|동오|손오|오나라|손권|손책|손견|wu|吳|吴)(?:$|[\s)군국나라·,])|동오|손오|오나라|손권|손책|오군/.test(lower)) {
-            key = 'wu';
-        } else if (/(?:^|[\s(·,])(?:한|한실|후한|동한|한나라|황실|조정|헌제|유협|han|漢|汉)(?:$|[\s)군국나라·,])|한실|후한|동한|황실|조정|헌제/.test(lower)) {
-            key = 'han';
-        } else if (/군웅|군벌|원소|원술|여포|유표|유장|마등|마초|공손찬|동탁|장로|황건|맹획|남만|도겸|장수|한수|유언|群/.test(lower)) {
-            key = 'qun';
-        } else if (/재야|무소속|미소속|없음|중립|방랑|유사|야인|객사|민간|유랑|野/.test(lower)) {
-            key = 'ya';
-        }
-
+        const key = detectFactionKey(raw, isSamgukji);
         const meta = FACTION_META[key];
-        if (meta) {
-            return { key, raw, ...meta };
-        }
-        const shortLabel = isSamgukji ? Array.from(raw)[0] : raw.slice(0, 3);
-        return {
-            key: 'other',
-            raw,
-            hanja: shortLabel,
-            hangul: shortLabel,
-            title: raw,
-            desc: `${raw} 소속`,
-        };
+        if (meta) return { key, raw, ...meta };
+
+        const chars = Array.from(raw);
+        const shortLabel = isSamgukji ? chars[0] : (chars.length > 8 ? `${chars.slice(0, 7).join('')}…` : raw);
+        return { key: 'other', raw, hanja: shortLabel, hangul: shortLabel, title: raw, desc: `${raw} 소속` };
     }
 
-    function renderFactionSeal(factionText, isSamgukji, fallbackYa = false) {
+    function renderFactionSeal(factionText, isSamgukji, { fallbackYa = false, interactive = false } = {}) {
         let f = resolveFaction(factionText, isSamgukji);
         if (!f && fallbackYa && isSamgukji) {
             f = { key: 'ya', raw: '미기재', ...FACTION_META.ya };
@@ -255,7 +256,10 @@ HP:
         const script = getSettings().factionScript === 'hangul' ? 'hangul' : 'hanja';
         const displayChar = script === 'hangul' ? f.hangul : f.hanja;
 
-        return `<span role="button" tabindex="0" class="msb-faction-seal fac-${f.key}" data-action="faction-seal" data-fac-key="${escapeHtml(f.key)}" data-fac-raw="${escapeHtml(f.raw)}" title="${escapeHtml(f.title)} — 짧게 눌러 전환 / 길게 눌러 설명">${escapeHtml(displayChar)}</span>`;
+        const attrs = interactive
+            ? `role="button" tabindex="0" data-action="faction-seal" data-fac-key="${escapeHtml(f.key)}" data-fac-raw="${escapeHtml(f.raw)}" aria-label="세력 설명: ${escapeHtml(f.title)}"`
+            : '';
+        return `<span class="msb-faction-seal fac-${f.key} ${interactive ? 'msb-seal-btn' : ''}" title="${escapeHtml(f.title)}" ${attrs}>${escapeHtml(displayChar)}</span>`;
     }
 
     function hideFactionTooltip() {
@@ -284,7 +288,8 @@ HP:
                 ${showRawSub ? `<span class="msb-ftip-raw">${escapeHtml(raw)}</span>` : ''}
             </div>
             <div class="msb-ftip-desc">${escapeHtml(desc)}</div>
-            <div class="msb-ftip-hint">짧게 누르면 한자·한글 전환${raw === '미기재' ? ' · ✎ 보정으로 직접 지정 가능' : ''}</div>
+            ${raw === '미기재' ? '<div class="msb-ftip-hint">세력이 아직 안 적혔어요. 수정 버튼으로 정할 수 있어요.</div>' : ''}
+            ${meta ? `<div role="button" tabindex="0" class="msb-btn-ghost msb-ftip-toggle" data-action="toggle-script">${isHangul ? '한자' : '한글'}로 표시</div>` : ''}
         `;
 
         tip.style.visibility = 'hidden';
@@ -308,21 +313,41 @@ HP:
         tip.style.top = `${Math.round(top)}px`;
         tip.style.visibility = 'visible';
 
-        try {
-            if (typeof navigator?.vibrate === 'function') navigator.vibrate(12);
-        } catch (_) {}
     }
 
     function getCtx() {
         return window.SillyTavern?.getContext?.() || null;
     }
 
+    function getChatId(ctx) {
+        return String((typeof ctx?.getCurrentChatId === 'function' ? ctx.getCurrentChatId() : ctx?.chatId) || '');
+    }
+
+    // 캐릭터 순번(characterId)은 캐릭터를 추가·삭제하면 바뀌므로 파일명(avatar)으로 구분한다.
     function getChatKey() {
         const ctx = getCtx();
-        if (!ctx) return '';
-        const chatId = typeof ctx.getCurrentChatId === 'function' ? ctx.getCurrentChatId() : (ctx.chatId || '');
-        const scope = ctx.groupId ? `g:${ctx.groupId}` : `c:${ctx.characterId ?? ''}`;
-        return `${scope}|${chatId}`;
+        const chatId = getChatId(ctx);
+        if (!chatId) return '';
+        if (ctx.groupId) return `g:${ctx.groupId}|${chatId}`;
+        const avatar = ctx.characters?.[ctx.characterId]?.avatar;
+        return `a:${avatar || ctx.characterId || ''}|${chatId}`;
+    }
+
+    function getChatPrefs() {
+        const s = getSettings();
+        const key = getChatKey();
+        if (!s.perChatPrefs || !key) return null;
+        if (!s.chatPrefs[key] && key.startsWith('a:')) {
+            // 예전 버전이 순번으로 저장해 둔 설정을 한 번만 옮겨 온다.
+            const suffix = key.slice(key.indexOf('|'));
+            const legacy = Object.keys(s.chatPrefs).filter((k) => /^c:\d*\|/.test(k) && k.slice(k.indexOf('|')) === suffix);
+            if (legacy.length === 1) {
+                s.chatPrefs[key] = s.chatPrefs[legacy[0]];
+                delete s.chatPrefs[legacy[0]];
+                saveSettings();
+            }
+        }
+        return s.chatPrefs[key] || null;
     }
 
     function getPersonaName() {
@@ -355,25 +380,12 @@ HP:
     }
 
     function getEffectiveEnabled() {
-        const s = getSettings();
-        if (s.perChatPrefs) {
-            const key = getChatKey();
-            if (key && s.chatPrefs[key] && typeof s.chatPrefs[key].enabled === 'boolean') {
-                return s.chatPrefs[key].enabled;
-            }
-        }
-        return Boolean(s.enabled);
+        const pref = getChatPrefs();
+        return typeof pref?.enabled === 'boolean' ? pref.enabled : Boolean(getSettings().enabled);
     }
 
     function getEffectiveTheme() {
-        const s = getSettings();
-        if (s.perChatPrefs) {
-            const key = getChatKey();
-            if (key && s.chatPrefs[key] && s.chatPrefs[key].theme) {
-                return s.chatPrefs[key].theme;
-            }
-        }
-        return s.theme || 'samgukji';
+        return getChatPrefs()?.theme || getSettings().theme || 'samgukji';
     }
 
     function setChatOrGlobalPref(field, value) {
@@ -410,11 +422,6 @@ HP:
         const s = getSettings();
         const hideActive = Boolean(getEffectiveEnabled() && s.hideInChat);
         document.body?.classList.toggle('msb-hide-active', hideActive);
-        if (!hideActive) {
-            document.querySelectorAll('.msb-hidden-status').forEach((el) => {
-                el.classList.remove('msb-hidden-status');
-            });
-        }
     }
 
     function syncExtensionPrompt() {
@@ -485,33 +492,36 @@ HP:
         return m ? Number(m[0]) : fallback;
     }
 
+    function clamp100(n) {
+        return Math.max(0, Math.min(100, n));
+    }
+
+    // 항목이 없거나 숫자가 없으면 null → collectHistory에서 직전 값으로 채운다.
+    function parseScore(raw) {
+        const n = parseNumber(raw, null);
+        return n === null ? null : clamp100(n);
+    }
+
     function parseMoralField(raw) {
         const text = String(raw || '').trim();
-        if (!text) return { value: 0, delta: null, reason: '', triggered: false, raw: '' };
         const numMatch = text.match(/^\s*(\d+)/);
-        const value = numMatch ? Math.max(0, Math.min(100, Number(numMatch[1]))) : 0;
-        let delta = null;
-        let reason = '';
-        let triggered = false;
+        const result = { value: numMatch ? clamp100(Number(numMatch[1])) : null, delta: null, reason: '', triggered: false };
 
-        const parenMatch = text.match(/\(([^)]+)\)/);
-        if (parenMatch) {
-            const inner = parenMatch[1].trim();
-            if (/발동/.test(inner)) {
-                triggered = true;
-                const parts = inner.split(/[,·]/).map((p) => p.trim()).filter(Boolean);
-                reason = parts.slice(1).join(', ') || parts[0] || '';
-            } else {
-                const dMatch = inner.match(/^([+-]?\d+)\s*(?:[,·]\s*(.*))?$/);
-                if (dMatch) {
-                    delta = Number(dMatch[1]);
-                    reason = (dMatch[2] || '').trim();
-                } else {
-                    reason = inner;
-                }
-            }
+        const inner = text.match(/\((.+)\)/)?.[1].trim();
+        if (!inner) return result;
+
+        const dMatch = inner.match(/^([+-]?\d+)\s*(?:[,·]\s*(.*))?$/);
+        if (dMatch) {
+            result.delta = Number(dMatch[1]);
+            result.reason = (dMatch[2] || '').trim();
+        } else if (/^[^,·]*발동/.test(inner)) {
+            result.triggered = true;
+            if (result.value === null) result.value = 0;
+            result.reason = inner.split(/[,·]/).slice(1).map((p) => p.trim()).filter(Boolean).join(', ');
+        } else {
+            result.reason = inner;
         }
-        return { value, delta, reason, triggered, raw: text };
+        return result;
     }
 
     function parseUserChunk(rawChunk) {
@@ -533,7 +543,7 @@ HP:
             faction: cleanFaction,
             role: isPlaceholder(role) ? '' : role,
             emotion: isPlaceholder(emotion) ? '' : emotion,
-            hp: hpRaw ? Math.max(0, Math.min(100, parseNumber(hpRaw, 100))) : 100,
+            hp: parseScore(hpRaw),
             condition: isPlaceholder(condition) ? '' : condition,
             outfit: isPlaceholder(outfit) ? '' : outfit,
             stats: isPlaceholder(stats) ? '' : stats,
@@ -553,22 +563,28 @@ HP:
             appearance: extractFieldAny(chunk, ['외형', '풍채', '외모', '인상']),
             outfit: extractFieldAny(chunk, ['복장', '의상', '의복', '옷차림', '착장']),
             pose: extractFieldAny(chunk, ['자세', '거동', '행동', '동작', '태도']),
-            affinity: Math.max(0, Math.min(100, parseNumber(extractFieldAny(chunk, ['호감도', '신임', '호감', '친밀도']), 0))),
+            affinity: parseScore(extractFieldAny(chunk, ['호감도', '신임', '호감', '친밀도'])),
             thought: extractFieldAny(chunk, ['속마음', '속내', '내면', '생각', '속생각']),
-            hp: Math.max(0, Math.min(100, parseNumber(extractFieldAny(chunk, ['HP', '체력', '기력', '생명력']), 100))),
+            hp: parseScore(extractFieldAny(chunk, ['HP', '체력', '기력', '생명력'])),
             stats: extractFieldAny(chunk, ['능력치', '능력', '스탯', '특성']),
             items: extractFieldAny(chunk, ['소지품', '행장', '아이템', '물건']),
         };
     }
 
-    function parseStatusBlock(rawText) {
-        if (!rawText) return null;
-        const cleaned = String(rawText).replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, '');
-        const allMatches = Array.from(cleaned.matchAll(/<(?:status|status_block)\b[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/gi));
-        if (!allMatches.length) return null;
-        const match = allMatches[allMatches.length - 1];
+    // 화면에 쓰는 블록과 수정하는 블록이 항상 같도록, 생각(think) 밖의 마지막 <status> 위치를 한 곳에서 찾는다.
+    function locateStatusBlock(rawText) {
+        const text = String(rawText || '');
+        if (!text) return null;
+        const masked = text.replace(/<(think|thinking)\b[^>]*>[\s\S]*?<\/\1>/gi, (m) => ' '.repeat(m.length));
+        const match = Array.from(masked.matchAll(/<(?:status|status_block)(?=[\s>])[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/gi)).pop();
+        if (!match) return null;
+        return { start: match.index, end: match.index + match[0].length, body: match[1] };
+    }
 
-        const body = match[1];
+    function parseStatusBlock(rawText) {
+        const block = locateStatusBlock(rawText);
+        if (!block) return null;
+        const body = block.body;
 
         let user = null;
         const userTagRegex = /<(?:user|persona)\b[^>]*>([\s\S]*?)(?:<\/(?:user|persona)>|(?=<(?:char|character|npc)\b)|(?=\n\s*(?:업보|악명|선행|덕망|요약|전황)\s*[:：])|$)/gi;
@@ -621,7 +637,6 @@ HP:
             karma: parseMoralField(extractFieldAny(normOutside, ['업보', '악명', '악행'])),
             virtue: parseMoralField(extractFieldAny(normOutside, ['선행', '덕망', '덕행'])),
             summary: isPlaceholder(summary) ? '' : summary,
-            rawBlock: match[0],
         };
     }
 
@@ -643,15 +658,26 @@ HP:
         return mesParsed || dispParsed;
     }
 
-    function replaceStatusInMessage(msg, newXml) {
-        if (!msg) return;
-        const rx = /<(?:status|status_block)\b[^>]*>[\s\S]*?(?:<\/(?:status|status_block)>|$)/i;
-        if (typeof msg.mes === 'string' && rx.test(msg.mes)) {
-            msg.mes = msg.mes.replace(rx, newXml);
+    function replaceStatusInText(text, newXml) {
+        const block = locateStatusBlock(text);
+        return block ? text.slice(0, block.start) + newXml + text.slice(block.end) : text;
+    }
+
+    // 스와이프를 넘겼다 돌아와도 수정한 내용이 남도록 현재 스와이프에도 반영한다.
+    function syncCurrentSwipe(msg) {
+        const id = msg.swipe_id;
+        if (!Array.isArray(msg.swipes) || typeof msg.swipes[id] !== 'string') return;
+        msg.swipes[id] = msg.mes;
+        if (msg.swipe_info?.[id]) msg.swipe_info[id].extra = JSON.parse(JSON.stringify(msg.extra || {}));
+    }
+
+    async function saveStatusToMessage(msg, newXml) {
+        if (typeof msg.mes === 'string') msg.mes = replaceStatusInText(msg.mes, newXml);
+        if (typeof msg.extra?.display_text === 'string') {
+            msg.extra.display_text = replaceStatusInText(msg.extra.display_text, newXml);
         }
-        if (typeof msg.extra?.display_text === 'string' && rx.test(msg.extra.display_text)) {
-            msg.extra.display_text = msg.extra.display_text.replace(rx, newXml);
-        }
+        syncCurrentSwipe(msg);
+        await getCtx()?.saveChat?.();
     }
 
     function buildStatusXml(data) {
@@ -661,12 +687,12 @@ HP:
                 const sign = m.delta > 0 ? `+${m.delta}` : `${m.delta}`;
                 return `${m.value} (${sign}${m.reason ? `, ${m.reason}` : ''})`;
             }
-            return `${m.value}`;
+            return m.reason ? `${m.value} (${m.reason})` : `${m.value}`;
         };
 
         const userBlock = data.user
             ? [
-                '<user>',
+                '<persona>',
                 `세력: ${data.user.faction || ''}`,
                 `신분: ${data.user.role || ''}`,
                 `감정: ${data.user.emotion || ''}`,
@@ -675,13 +701,13 @@ HP:
                 `복장: ${data.user.outfit || ''}`,
                 `능력치: ${data.user.stats || ''}`,
                 `소지품: ${data.user.items || ''}`,
-                '</user>',
+                '</persona>',
             ].join('\n')
             : '';
 
         const charBlocks = data.chars
             .map((c) => [
-                '<char>',
+                '<npc>',
                 `이름: ${c.name}`,
                 `세력: ${c.faction || ''}`,
                 `감정: ${c.emotion}`,
@@ -693,7 +719,7 @@ HP:
                 `HP: ${c.hp}`,
                 `능력치: ${c.stats}`,
                 `소지품: ${c.items}`,
-                '</char>',
+                '</npc>',
             ].join('\n'))
             .join('\n');
 
@@ -718,15 +744,27 @@ HP:
         }
 
         const entries = [];
+        const lastByName = new Map();
+        let lastUserHp = 100;
         let lastAiIdx = -1;
 
         for (let i = 0; i < ctx.chat.length; i++) {
             const msg = ctx.chat[i];
-            if (!msg || msg.is_system) continue;
-            if (!msg.is_user) lastAiIdx = i;
+            if (!msg) continue;
+            // 토큰을 아끼려고 숨긴(/hide) 메시지도 기록에는 남긴다.
+            if (!msg.is_user && !msg.is_system) lastAiIdx = i;
             const parsed = parseMessageStatus(msg);
             if (parsed) {
                 const prevEntry = entries.length ? entries[entries.length - 1] : null;
+                parsed.karma.value ??= prevEntry?.karma.value ?? 0;
+                parsed.virtue.value ??= prevEntry?.virtue.value ?? 0;
+                if (parsed.user) lastUserHp = parsed.user.hp ??= lastUserHp;
+                for (const c of parsed.chars) {
+                    const before = lastByName.get(c.name);
+                    c.affinity ??= before?.affinity ?? 50;
+                    c.hp ??= before?.hp ?? 100;
+                    lastByName.set(c.name, c);
+                }
                 parsed.karmaDiff = prevEntry ? (parsed.karma.value - prevEntry.karma.value) : parsed.karma.value;
                 parsed.virtueDiff = prevEntry ? (parsed.virtue.value - prevEntry.virtue.value) : parsed.virtue.value;
 
@@ -747,8 +785,13 @@ HP:
                         }
                     }
                 }
-                entries.push({ ...parsed, msgIdx: i });
+                entries.push({ ...parsed, msgIdx: i, hidden: Boolean(msg.is_system) });
             }
+        }
+
+        // 맨 끝 메시지만 숨긴 경우에는 보이는 마지막 상태를 현재 상태로 쓴다.
+        if (entries.some((e) => !e.hidden)) {
+            while (entries[entries.length - 1].hidden) entries.pop();
         }
 
         const latest = entries.length ? entries[entries.length - 1] : null;
@@ -862,22 +905,29 @@ HP:
         return pool.length ? pool : DEFAULT_KAOMOJIS;
     }
 
+    function getKaomojiIndex(charName, emotionText, pool) {
+        const saved = state.kaomojiIndexMap[charName];
+        if (saved !== undefined) return saved % pool.length;
+        let hash = 0;
+        for (const ch of `${charName}:${emotionText}`) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+        return hash % pool.length;
+    }
+
     function getKaomoji(charName, emotionText) {
         const pool = getKaomojiPool(emotionText);
-        let idx = state.kaomojiIndexMap[charName];
-        if (idx === undefined) {
-            let hash = 0;
-            const seed = `${charName}:${emotionText}`;
-            for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-            idx = hash % pool.length;
-        }
-        return pool[idx % pool.length];
+        return pool[getKaomojiIndex(charName, emotionText, pool)];
     }
 
     function cycleKaomoji(charName, emotionText) {
         const pool = getKaomojiPool(emotionText);
-        const curr = state.kaomojiIndexMap[charName] ?? 0;
-        state.kaomojiIndexMap[charName] = (curr + 1) % pool.length;
+        state.kaomojiIndexMap[charName] = (getKaomojiIndex(charName, emotionText, pool) + 1) % pool.length;
+    }
+
+    function renderDelta(curr, prev) {
+        if (typeof prev !== 'number' || curr === prev) return '';
+        const up = curr > prev;
+        const n = Math.abs(curr - prev);
+        return `<span class="msb-delta ${up ? 'is-up' : 'is-down'}" aria-label="${n} ${up ? '상승' : '하락'}">${up ? '▲' : '▼'}${n}</span>`;
     }
 
     function getRelationStage(aff) {
@@ -998,73 +1048,116 @@ HP:
             .join('')}</div>`;
     }
 
+    // 화면 글자를 한 줄로 이어 붙이면서 각 글자가 어느 텍스트 노드에서 왔는지 기억한다.
+    function flattenText(root) {
+        const nodes = [];
+        let text = '';
+        const walk = (node) => {
+            if (node.nodeType === Node.TEXT_NODE) {
+                nodes.push({ node, start: text.length });
+                text += node.data;
+            } else if (node.nodeName === 'BR') {
+                text += '\n';
+            } else {
+                const isBlock = /^(?:P|DIV|PRE|LI|UL|OL|BLOCKQUOTE|H[1-6]|HR|TABLE|TR|DETAILS|SUMMARY)$/.test(node.nodeName);
+                if (isBlock && node !== root) text += '\n';
+                node.childNodes.forEach(walk);
+                if (isBlock && node !== root) text += '\n';
+            }
+        };
+        walk(root);
+        return { text, nodes };
+    }
+
+    function findStatusSpan(text, hasTextAfter) {
+        const literal = Array.from(text.matchAll(/<(?:status|status_block)(?=[\s>])/gi)).pop();
+        if (literal) {
+            const close = text.slice(literal.index).match(/<\/(?:status|status_block)>/i);
+            return { start: literal.index, end: close ? literal.index + close.index + close[0].length : text.length };
+        }
+        // 태그는 지워지고 내용만 보이는 경우: 마지막 상태 기록의 첫 줄을 찾는다.
+        for (const label of ['시간', '장소', '날씨']) {
+            const m = Array.from(text.matchAll(new RegExp(`(^|\\n)[ \\t]*(?:[-*•·>][ \\t]*)?${label}[ \\t]*[:：]`, 'g'))).pop();
+            if (!m) continue;
+            const start = m.index + m[1].length;
+            let end = text.length;
+            if (hasTextAfter) {
+                const tail = text.slice(start).match(/(?:^|\n)[ \t]*(?:요약|전황)[ \t]*[:：][^\n]*/);
+                if (tail) end = start + tail.index + tail[0].length;
+            }
+            return { start, end };
+        }
+        return null;
+    }
+
+    function isBlankRange(range) {
+        const frag = range.cloneContents();
+        return !frag.textContent.trim() && !frag.querySelector('img, video, audio, iframe, svg, canvas, button, input');
+    }
+
     function hideStatusInMessageElement(mesEl) {
-        const s = getSettings();
-        if (!getEffectiveEnabled() || !s.hideInChat || !mesEl) return;
+        const mesText = mesEl?.querySelector('.mes_text');
+        if (!mesText || mesText.querySelector('textarea')) return;
 
-        const mesIdAttr = mesEl.getAttribute('mesid');
-        if (mesIdAttr === null) return;
-        const mesId = Number(mesIdAttr);
-        const ctx = getCtx();
-        const msg = ctx?.chat?.[mesId];
-        const raw = `${msg?.mes || ''}\n${msg?.extra?.display_text || ''}`;
-        if (!/<(?:status|status_block)\b/i.test(raw)) return;
+        const msg = getCtx()?.chat?.[Number(mesEl.getAttribute('mesid'))];
+        const source = [msg?.extra?.display_text, msg?.mes].find((t) => locateStatusBlock(t));
+        if (!source) return;
+        if (mesText.querySelector('status, custom-status, status_block, custom-status_block')) return; // CSS가 숨김
 
-        const mesText = mesEl.querySelector('.mes_text');
-        if (!mesText) return;
+        const block = locateStatusBlock(source);
+        const { text, nodes } = flattenText(mesText);
+        const span = findStatusSpan(text, Boolean(source.slice(block.end).trim()));
+        if (!span) return;
 
-        mesText.querySelectorAll('status, custom-status, status_block, custom-status_block').forEach((node) => {
-            node.classList.add('msb-hidden-status');
-        });
-
-        mesText.querySelectorAll('pre').forEach((pre) => {
-            if (/<status\b/i.test(pre.textContent || '')) {
-                pre.classList.add('msb-hidden-status');
+        const locate = (pos) => {
+            let found = nodes[0];
+            for (const n of nodes) {
+                if (n.start > pos) break;
+                found = n;
             }
-        });
+            return found;
+        };
+        const first = nodes.find((n) => n.start + n.node.length > span.start);
+        const last = locate(Math.max(span.start, span.end - 1));
+        if (!first || !last) return;
 
-        let html = mesText.innerHTML;
-        if (/&lt;(?:status|status_block)\b/i.test(html)) {
-            const cleaned = html
-                .replace(/(?:<p[^>]*>\s*)?&lt;(?:status|status_block)\b[\s\S]*?(?:&lt;\/(?:status|status_block)&gt;|$)(?:\s*<\/p>)?/gi, '')
-                .replace(/(?:<br\s*\/?>|\s|<p>\s*<\/p>)+$/gi, '');
-            if (cleaned !== html) {
-                mesText.innerHTML = cleaned;
-                return;
-            }
+        // 이미 이 구간을 감싸 두었으면 그대로 둔다.
+        const wrapped = first.node.parentElement?.closest('.msb-hidden-status');
+        if (wrapped && wrapped.contains(last.node)) return;
+        if (mesText.querySelector('.msb-hidden-status')) {
+            mesText.querySelectorAll('.msb-hidden-status').forEach((el) => el.replaceWith(...el.childNodes));
+            mesText.normalize();
+            hideStatusInMessageElement(mesEl);
+            return;
         }
 
-        const textContent = mesText.textContent || '';
-        const looksLikeStatus = /시간\s*[:：]/.test(textContent) && (
-            /장소\s*[:：]/.test(textContent) ||
-            /날씨\s*[:：]/.test(textContent) ||
-            /요약\s*[:：]/.test(textContent) ||
-            /호감도\s*[:：]/.test(textContent) ||
-            !/<\/status>/i.test(raw)
-        );
-        if (!looksLikeStatus) return;
+        const range = document.createRange();
+        range.setStart(first.node, Math.max(0, span.start - first.start));
+        range.setEnd(last.node, Math.min(last.node.length, span.end - last.start));
 
-        const children = Array.from(mesText.children);
-        for (let i = children.length - 1; i >= 0; i--) {
-            const child = children[i];
-            if (child.classList.contains('msb-hidden-status')) continue;
-            const t = (child.textContent || '').trim();
-            if (/^(?:[-*•·>]\s*)?시간\s*[:：]/.test(t)) {
-                for (let j = i; j < children.length; j++) {
-                    children[j].classList.add('msb-hidden-status');
-                }
-                return;
-            }
+        // 문단 전체가 상태 기록이면 빈 문단이 남지 않게 문단째 감싼다.
+        const probe = document.createRange();
+        for (let el = first.node.parentElement; el && el !== mesText; el = el.parentElement) {
+            probe.setStart(el, 0);
+            probe.setEnd(range.startContainer, range.startOffset);
+            if (!isBlankRange(probe)) break;
+            range.setStartBefore(el);
+        }
+        for (let el = last.node.parentElement; el && el !== mesText; el = el.parentElement) {
+            probe.setStart(range.endContainer, range.endOffset);
+            probe.setEnd(el, el.childNodes.length);
+            if (!isBlankRange(probe)) break;
+            range.setEndAfter(el);
         }
 
-        const idxRegex = /(?:<br\s*\/?>|\n|<p[^>]*>)\s*(?:[-*•·>]\s*)?시간\s*[:：][\s\S]*$/i;
-        if (idxRegex.test(html)) {
-            const cleaned = html
-                .replace(idxRegex, '')
-                .replace(/(?:<br\s*\/?>|\s)+$/gi, '');
-            if (cleaned !== html) {
-                mesText.innerHTML = cleaned;
-            }
+        const wrapper = document.createElement('span');
+        wrapper.className = 'msb-hidden-status';
+        wrapper.append(range.extractContents());
+        range.insertNode(wrapper);
+        // 바로 앞에 남은 줄바꿈도 함께 가려 빈 줄을 없앤다.
+        while (wrapper.previousSibling && (wrapper.previousSibling.nodeName === 'BR'
+            || (wrapper.previousSibling.nodeType === Node.TEXT_NODE && !wrapper.previousSibling.data.trim()))) {
+            wrapper.prepend(wrapper.previousSibling);
         }
     }
 
@@ -1099,18 +1192,56 @@ HP:
         return bar;
     }
 
+    function isEditing() {
+        return state.editMode || state.userEditMode;
+    }
+
+    function closeDrawer() {
+        state.isOpen = false;
+        state.archiveTrayOpen = false;
+        stopEditing();
+    }
+
+    function stopEditing() {
+        state.editMode = false;
+        state.userEditMode = false;
+    }
+
+    function notify(type, text) {
+        if (typeof window.toastr?.[type] === 'function') window.toastr[type](text, '스테이터스 레터');
+    }
+
+    // 새 메시지 도착 같은 자동 갱신. 사용자가 입력하는 중이면 입력창을 다시 그리지 않는다.
+    function refreshBar() {
+        const bar = document.getElementById(BAR_ID);
+        if (getEffectiveEnabled() && state.isOpen && bar) {
+            if (isEditing() && bar.querySelector('.msb-edit-form')) return;
+            if (document.activeElement?.matches?.(`#${BAR_ID} .msb-log-search`)) {
+                updateLogList(bar);
+                return;
+            }
+        }
+        renderBar();
+    }
+
+    function updateLogList(bar) {
+        const list = bar.querySelector('.msb-log-list');
+        if (list) list.innerHTML = renderLogItems(collectHistory().entries, getLabels(getEffectiveTheme() === 'samgukji'));
+    }
+
+    const FOCUS_KEYS = ['action', 'tab', 'name', 'moral'];
+    function getFocusKey(el) {
+        return el?.dataset?.action ? FOCUS_KEYS.map((k) => el.dataset[k] || '').join('|') : '';
+    }
+
     function renderBar() {
         const s = getSettings();
         if (!getEffectiveEnabled()) {
-            state.isOpen = false;
-            state.archiveTrayOpen = false;
-            state.editMode = false;
-            state.userEditMode = false;
+            closeDrawer();
             hideFactionTooltip();
             const existing = document.getElementById(BAR_ID);
             if (existing) existing.style.display = 'none';
-            const sendForm = document.getElementById('send_form');
-            sendForm?.parentElement?.classList.remove('msb-parent-open');
+            sendFormParentClosed();
             return;
         }
 
@@ -1135,8 +1266,19 @@ HP:
         const history = collectHistory();
         const { latest, prev, missingLatest, archivedChars, karmaLogs, virtueLogs, entries } = history;
 
+        const focusKey = bar.contains(document.activeElement) ? getFocusKey(document.activeElement) : '';
+
         if (!latest) {
-            bar.style.display = 'none';
+            closeDrawer();
+            sendFormParentClosed();
+            bar.classList.remove('msb-open');
+            bar.style.display = getChatKey() ? 'block' : 'none';
+            bar.innerHTML = `
+                <div class="msb-line msb-line-empty">
+                    ${isSamgukji ? '<span class="msb-stamp">印</span>' : '<span class="msb-emblem">💌</span>'}
+                    <span class="msb-env-only">다음 답변부터 상태가 여기에 표시돼요</span>
+                </div>
+            `;
             return;
         }
         bar.style.display = 'block';
@@ -1228,9 +1370,8 @@ HP:
             );
         }
 
-        tabItems.push(
-            `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`
-        );
+        // 인물이 많아도 항상 보이도록 스크롤 영역 밖에 둔다.
+        const logTabHtml = `<div role="button" tabindex="0" class="msb-tab msb-tab-log ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`;
 
         const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && archivedChars.length)
             ? `
@@ -1270,7 +1411,7 @@ HP:
                 const idx = Number(state.activeTab.split(':')[1]);
                 const c = latest.chars[idx];
                 const prevChar = prev?.chars?.find((pc) => pc.name === c?.name) || null;
-                drawerBodyHtml = c ? renderCharTab(c, prevChar, idx, false, personaName, s.detailMode, isSamgukji, L) : '';
+                drawerBodyHtml = c ? renderCharTab(c, prevChar, idx, false, personaName, s.detailMode, isSamgukji, L, latest.msgIdx) : '';
             } else if (activeArchivedChar) {
                 drawerBodyHtml = renderCharTab(activeArchivedChar, null, -1, true, personaName, s.detailMode, isSamgukji, L);
             }
@@ -1282,13 +1423,14 @@ HP:
                 <div class="msb-drawer-head">
                     ${emblemHtml}
                     <div class="msb-tabs">${tabItems.join('')}</div>
-                    <div role="button" tabindex="0" class="msb-close-btn" data-action="close" title="닫기 (Alt+S)">✕</div>
+                    ${logTabHtml}
+                    <div role="button" tabindex="0" class="msb-close-btn" data-action="close" title="닫기 (Esc)" aria-label="닫기">✕</div>
                 </div>
                 ${archiveTrayHtml}
                 ${summaryStripHtml}
                 <div class="msb-drawer-body">${drawerBodyHtml}</div>
             </div>
-            <div class="msb-line" data-action="toggle-drawer">
+            <div role="button" tabindex="0" class="msb-line" data-action="toggle-drawer" aria-expanded="${state.isOpen}" title="${state.isOpen ? '접기' : '펼치기'} (Alt+S)">
                 ${emblemHtml}
                 ${barMiddleHtml}
                 <div class="msb-right">
@@ -1307,6 +1449,22 @@ HP:
             nextBody.addEventListener('scroll', hideFactionTooltip, { passive: true });
         }
         state.lastRenderedTab = state.activeTab;
+
+        // 선택한 탭이 화면 밖에 있으면 보이는 곳으로 옮긴다.
+        const tabs = bar.querySelector('.msb-tabs');
+        const selected = tabs?.querySelector('.msb-selected');
+        if (selected && state.isOpen) {
+            tabs.scrollLeft = selected.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - selected.offsetWidth) / 2;
+        }
+        if (focusKey) {
+            Array.from(bar.querySelectorAll('[data-action]'))
+                .find((el) => el.tabIndex >= 0 && getFocusKey(el) === focusKey)
+                ?.focus({ preventScroll: true });
+        }
+    }
+
+    function sendFormParentClosed() {
+        document.getElementById('send_form')?.parentElement?.classList.remove('msb-parent-open');
     }
 
     function renderUserTab(latest, prev, archivedChars, karmaLogs, virtueLogs, personaName, detailMode, isSamgukji, L) {
@@ -1320,27 +1478,27 @@ HP:
 
         if (state.userEditMode) {
             return `
-                <form class="msb-edit-form msb-moral-edit-box" data-action="save-user">
+                <form class="msb-edit-form" data-form="save-user" data-msg-idx="${latest.msgIdx}">
                     <div class="msb-edit-head">
-                        <strong class="msb-brush-title">${escapeHtml(personaName)} 상태 · 평판 보정</strong>
+                        <strong class="msb-brush-title">${escapeHtml(personaName)} 수정</strong>
                         <div class="msb-edit-actions">
                             <button type="submit" class="msb-btn-primary">저장</button>
                             <div role="button" tabindex="0" class="msb-btn-ghost" data-action="cancel-user-edit">취소</div>
                         </div>
                     </div>
                     <div class="msb-edit-grid">
-                        <label>${L.faction} (예: 위/촉/오/한/군웅/재야)<input name="faction" value="${escapeHtml(u.faction)}" /></label>
+                        <label>${L.faction}<input name="faction" placeholder="${isSamgukji ? '위, 촉, 오, 한, 군웅, 재야' : '소속 없으면 비워 두세요'}" value="${escapeHtml(u.faction)}" /></label>
                         <label>${L.role}<input name="role" value="${escapeHtml(u.role)}" /></label>
                         <label>분위기·감정<input name="emotion" value="${escapeHtml(u.emotion)}" /></label>
-                        <label>${L.hp} (0~100)<input name="hp" type="number" min="0" max="100" value="${u.hp ?? 100}" /></label>
+                        <label>${L.hp} (0~100)<input name="hp" type="number" inputmode="numeric" min="0" max="100" value="${u.hp ?? 100}" /></label>
                         <label>${L.condition}<input name="condition" value="${escapeHtml(u.condition)}" /></label>
                         <label>${L.outfit}<input name="outfit" value="${escapeHtml(u.outfit)}" /></label>
                         <label>${L.stats}<input name="stats" value="${escapeHtml(u.stats)}" /></label>
                         <label>${L.items}<input name="items" value="${escapeHtml(u.items)}" /></label>
-                        <label>${L.karma} (0~100)<input name="karmaValue" type="number" min="0" max="100" value="${k.value}" /></label>
-                        <label>${L.virtue} (0~100)<input name="virtueValue" type="number" min="0" max="100" value="${v.value}" /></label>
-                        <label>${L.karma} 사유 (비우면 숫자만)<input name="karmaReason" value="${escapeHtml(k.reason)}" /></label>
-                        <label>${L.virtue} 사유 (비우면 숫자만)<input name="virtueReason" value="${escapeHtml(v.reason)}" /></label>
+                        <label>${L.karma} (0~100)<input name="karmaValue" type="number" inputmode="numeric" min="0" max="100" value="${k.value}" /></label>
+                        <label>${L.virtue} (0~100)<input name="virtueValue" type="number" inputmode="numeric" min="0" max="100" value="${v.value}" /></label>
+                        <label>${L.karma} 사유 (선택)<input name="karmaReason" value="${escapeHtml(k.reason)}" /></label>
+                        <label>${L.virtue} 사유 (선택)<input name="virtueReason" value="${escapeHtml(v.reason)}" /></label>
                     </div>
                 </form>
             `;
@@ -1406,6 +1564,7 @@ HP:
             ? latest.chars
                 .map((c, idx) => {
                     const rel = getRelationStage(c.affinity);
+                    const pc = prev?.chars?.find((x) => x.name === c.name);
                     const kao = getKaomoji(c.name, c.emotion);
                     const emoTags = renderEmotionTags(c.emotion, null);
                     return `
@@ -1418,14 +1577,14 @@ HP:
                             </div>
                             <div class="msb-char-row-right">
                                 <span class="msb-rel ${rel.cls}">${rel.label}</span>
-                                <span class="msb-mini-heart">♥ ${c.affinity}</span>
-                                <span class="msb-mini-hp">✚ ${c.hp}</span>
+                                <span class="msb-mini-heart">♥ ${c.affinity}${renderDelta(c.affinity, pc?.affinity)}</span>
+                                <span class="msb-mini-hp">✚ ${c.hp}${renderDelta(c.hp, pc?.hp)}</span>
                             </div>
                         </div>
                     `;
                 })
                 .join('')
-            : '<div class="msb-empty-card">현재 기록된 인물이 없습니다.</div>';
+            : '<div class="msb-empty-card">지금 장면에 기록된 인물이 없어요.</div>';
 
         const archiveTriggerHtml = archivedChars.length
             ? `
@@ -1442,21 +1601,21 @@ HP:
         return `
             <div class="msb-char-header">
                 <div class="msb-char-title-group">
-                    ${renderFactionSeal(u.faction, isSamgukji, true)}
+                    ${renderFactionSeal(u.faction, isSamgukji, { fallbackYa: true, interactive: true })}
                     <strong class="msb-char-name msb-brush-title">${escapeHtml(personaName)}</strong>
                     ${renderEmotionTags(u.emotion, pu?.emotion)}
                     <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(`__user__:${personaName}`)}" data-emo="${escapeHtml(u.emotion || '여유')}" title="클릭하여 다른 표정 보기">${escapeHtml(userKao)}</div>
                 </div>
                 <div class="msb-char-head-right">
                     ${u.role ? `<span class="msb-role-pill">${escapeHtml(u.role)}</span>` : ''}
-                    <div role="button" tabindex="0" class="msb-icon-edit" data-action="start-user-edit" title="상태·평판 보정">✎</div>
+                    <div role="button" tabindex="0" class="msb-icon-edit" data-action="start-user-edit" title="내 상태 수정">✎ 수정</div>
                 </div>
             </div>
 
             ${latest.user ? `
                 <div class="msb-user-hp-card">
                     <div class="msb-user-hp-top">
-                        <span>${L.hp} <strong class="msb-mini-hp ${hpTone}">✚ ${hpVal}</strong><small class="msb-muted">/100</small></span>
+                        <span>${L.hp} <strong class="msb-mini-hp ${hpTone}">✚ ${hpVal}${latest.user ? renderDelta(hpVal, pu?.hp) : ''}</strong><small class="msb-muted">/100</small></span>
                         ${u.condition ? `<span class="msb-cond-pill ${getConditionTone(u.condition)}"><i></i>${renderDiffText(u.condition, pu?.condition)}</span>` : ''}
                     </div>
                     <div class="msb-gauge msb-hp-bar ${hpTone}"><i style="width:${hpVal}%"></i></div>
@@ -1479,25 +1638,25 @@ HP:
         `;
     }
 
-    function renderCharTab(c, prevChar, idx, isArchived, personaName, detailMode, isSamgukji, L) {
+    function renderCharTab(c, prevChar, idx, isArchived, personaName, detailMode, isSamgukji, L, msgIdx) {
         const rel = getRelationStage(c.affinity);
         const kao = getKaomoji(c.name, c.emotion);
 
         if (!isArchived && state.editMode) {
             return `
-                <form class="msb-edit-form" data-action="save-edit" data-char-idx="${idx}">
+                <form class="msb-edit-form" data-form="save-edit" data-char-idx="${idx}" data-msg-idx="${msgIdx}">
                     <div class="msb-edit-head">
-                        <strong class="msb-brush-title">${escapeHtml(c.name)} 상태 보정</strong>
+                        <strong class="msb-brush-title">${escapeHtml(c.name)} 수정</strong>
                         <div class="msb-edit-actions">
                             <button type="submit" class="msb-btn-primary">저장</button>
                             <div role="button" tabindex="0" class="msb-btn-ghost" data-action="cancel-edit">취소</div>
                         </div>
                     </div>
                     <div class="msb-edit-grid">
-                        <label>${L.faction} (예: 위/촉/오/한/군웅/재야)<input name="faction" value="${escapeHtml(c.faction)}" /></label>
+                        <label>${L.faction}<input name="faction" placeholder="${isSamgukji ? '위, 촉, 오, 한, 군웅, 재야' : '소속 없으면 비워 두세요'}" value="${escapeHtml(c.faction)}" /></label>
                         <label>감정<input name="emotion" value="${escapeHtml(c.emotion)}" /></label>
-                        <label>${L.affinity} (0~100)<input name="affinity" type="number" min="0" max="100" value="${c.affinity}" /></label>
-                        <label>${L.hp} (0~100)<input name="hp" type="number" min="0" max="100" value="${c.hp}" /></label>
+                        <label>${L.affinity} (0~100)<input name="affinity" type="number" inputmode="numeric" min="0" max="100" value="${c.affinity}" /></label>
+                        <label>${L.hp} (0~100)<input name="hp" type="number" inputmode="numeric" min="0" max="100" value="${c.hp}" /></label>
                         <label class="msb-span-2">${L.thought}<input name="thought" value="${escapeHtml(c.thought)}" /></label>
                         <label>${L.appearance}<input name="appearance" value="${escapeHtml(c.appearance)}" /></label>
                         <label>${L.outfit}<input name="outfit" value="${escapeHtml(c.outfit)}" /></label>
@@ -1533,24 +1692,24 @@ HP:
             ${archiveBanner}
             <div class="msb-char-header">
                 <div class="msb-char-title-group">
-                    ${renderFactionSeal(c.faction, isSamgukji)}
+                    ${renderFactionSeal(c.faction, isSamgukji, { interactive: true })}
                     <strong class="msb-char-name msb-brush-title">${escapeHtml(c.name)}</strong>
                     ${renderEmotionTags(c.emotion, prevChar?.emotion)}
                     <div role="button" tabindex="0" class="msb-kao-btn" data-action="cycle-kao" data-name="${escapeHtml(c.name)}" data-emo="${escapeHtml(c.emotion)}" title="클릭하여 다른 표정 보기">${escapeHtml(kao)}</div>
                 </div>
                 <div class="msb-char-head-right">
                     <span class="msb-rel ${rel.cls}">${rel.label}</span>
-                    ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-icon-edit" data-action="start-edit" title="인물 상태 보정">✎</div>`}
+                    ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-icon-edit" data-action="start-edit" title="인물 상태 수정">✎ 수정</div>`}
                 </div>
             </div>
 
             <div class="msb-bars-row">
                 <div class="msb-bar-item">
-                    <div class="msb-bar-label"><span>${L.affinity}</span><strong class="msb-mini-heart">♥ ${c.affinity}</strong></div>
+                    <div class="msb-bar-label"><span>${L.affinity}</span><strong class="msb-mini-heart">♥ ${c.affinity}${renderDelta(c.affinity, prevChar?.affinity)}</strong></div>
                     <div class="msb-gauge msb-heart-bar"><i style="width:${c.affinity}%"></i></div>
                 </div>
                 <div class="msb-bar-item">
-                    <div class="msb-bar-label"><span>${L.hp}</span><strong class="msb-mini-hp">✚ ${c.hp}</strong></div>
+                    <div class="msb-bar-label"><span>${L.hp}</span><strong class="msb-mini-hp">✚ ${c.hp}${renderDelta(c.hp, prevChar?.hp)}</strong></div>
                     <div class="msb-gauge msb-hp-bar"><i style="width:${c.hp}%"></i></div>
                 </div>
             </div>
@@ -1561,7 +1720,7 @@ HP:
         `;
     }
 
-    function renderLogTab(entries, L) {
+    function renderLogItems(entries, L) {
         const q = state.searchQuery.trim().toLowerCase();
         const filtered = entries.slice().reverse().filter((e) => {
             if (!q) return true;
@@ -1570,7 +1729,7 @@ HP:
         });
 
         let lastSceneKey = '';
-        const listHtml = filtered.length
+        return filtered.length
             ? filtered
                 .map((e) => {
                     const sceneKey = `${e.location || ''}`;
@@ -1610,183 +1769,162 @@ HP:
                     `;
                 })
                 .join('')
-            : '<div class="msb-empty-card">표시할 기록이 없습니다.</div>';
+            : `<div class="msb-empty-card">${q ? '찾는 기록이 없어요. 다른 낱말로 검색해 보세요.' : '아직 기록이 없어요.'}</div>`;
+    }
 
+    function renderLogTab(entries, L) {
         return `
             <div class="msb-log-search-wrap">
-                <input type="text" class="msb-log-search" data-action="search-log" placeholder="${escapeHtml(L.logSearch)}" value="${escapeHtml(state.searchQuery)}" />
+                <input type="search" class="msb-log-search" aria-label="기록 검색" placeholder="${escapeHtml(L.logSearch)}" value="${escapeHtml(state.searchQuery)}" />
             </div>
-            <div class="msb-log-list">${listHtml}</div>
+            <div class="msb-log-list">${renderLogItems(entries, L)}</div>
         `;
     }
 
-    async function saveCharacterEdit(form) {
-        const ctx = getCtx();
-        const history = collectHistory();
-        if (!ctx || !history.latest) return;
-
-        const charIdx = Number(form.dataset.charIdx);
-        const updated = JSON.parse(JSON.stringify(history.latest));
-        const target = updated.chars[charIdx];
-        if (!target) return;
-
+    function readForm(form) {
         const fd = new FormData(form);
-        target.faction = String(fd.get('faction') || '').trim();
-        target.emotion = String(fd.get('emotion') || '').trim();
-        target.affinity = Math.max(0, Math.min(100, Number(fd.get('affinity')) || 0));
-        target.hp = Math.max(0, Math.min(100, Number(fd.get('hp')) || 0));
-        target.thought = String(fd.get('thought') || '').trim();
-        target.appearance = String(fd.get('appearance') || '').trim();
-        target.outfit = String(fd.get('outfit') || '').trim();
-        target.pose = String(fd.get('pose') || '').trim();
-        target.stats = String(fd.get('stats') || '').trim();
-        target.items = String(fd.get('items') || '').trim();
+        return {
+            text: (name) => String(fd.get(name) || '').replace(/[<>\r\n]/g, ' ').trim(),
+            score: (name, fallback) => {
+                const raw = String(fd.get(name) ?? '').trim();
+                return raw === '' || Number.isNaN(Number(raw)) ? fallback : clamp100(Math.round(Number(raw)));
+            },
+        };
+    }
 
-        const newXml = buildStatusXml(updated);
-        const msg = ctx.chat[history.latest.msgIdx];
-        if (msg) {
-            replaceStatusInMessage(msg, newXml);
-            if (typeof ctx.saveChat === 'function') await ctx.saveChat();
+    // 수정하는 사이 새 답변이 와도, 수정을 시작한 메시지에 저장한다.
+    function getEditTarget(form) {
+        const { entries } = collectHistory();
+        const i = entries.findIndex((e) => e.msgIdx === Number(form.dataset.msgIdx));
+        const msg = getCtx()?.chat?.[entries[i]?.msgIdx];
+        return msg ? { msg, prev: entries[i - 1] || null, data: JSON.parse(JSON.stringify(entries[i])) } : null;
+    }
+
+    async function commitEdit(target) {
+        try {
+            await saveStatusToMessage(target.msg, buildStatusXml(target.data));
+            notify('success', '수정한 내용을 저장했어요.');
+        } catch (err) {
+            console.error('[스테이터스 레터] save error:', err);
+            notify('error', '저장하지 못했어요. 다시 시도해 주세요.');
+            return;
         }
-        state.editMode = false;
+        stopEditing();
         renderBar();
         scheduleHideAllStatuses();
     }
 
-    async function saveUserEdit(form) {
-        const ctx = getCtx();
-        const history = collectHistory();
-        if (!ctx || !history.latest) return;
-
-        const updated = JSON.parse(JSON.stringify(history.latest));
-        const fd = new FormData(form);
-        const prevK = history.prev?.karma?.value ?? 0;
-        const prevV = history.prev?.virtue?.value ?? 0;
-
-        updated.user = {
-            faction: String(fd.get('faction') || '').trim(),
-            role: String(fd.get('role') || '').trim(),
-            emotion: String(fd.get('emotion') || '').trim(),
-            hp: Math.max(0, Math.min(100, Number(fd.get('hp')) || 0)),
-            condition: String(fd.get('condition') || '').trim(),
-            outfit: String(fd.get('outfit') || '').trim(),
-            stats: String(fd.get('stats') || '').trim(),
-            items: String(fd.get('items') || '').trim(),
-        };
-
-        const kVal = Math.max(0, Math.min(100, Number(fd.get('karmaValue')) || 0));
-        const vVal = Math.max(0, Math.min(100, Number(fd.get('virtueValue')) || 0));
-        const kReason = String(fd.get('karmaReason') || '').trim();
-        const vReason = String(fd.get('virtueReason') || '').trim();
-
-        updated.karma = {
-            value: kVal,
-            delta: kReason ? (kVal - prevK || 1) : null,
-            reason: kReason,
-            triggered: false,
-            raw: '',
-        };
-        updated.virtue = {
-            value: vVal,
-            delta: vReason ? (vVal - prevV || 1) : null,
-            reason: vReason,
-            triggered: false,
-            raw: '',
-        };
-
-        const newXml = buildStatusXml(updated);
-        const msg = ctx.chat[history.latest.msgIdx];
-        if (msg) {
-            replaceStatusInMessage(msg, newXml);
-            if (typeof ctx.saveChat === 'function') await ctx.saveChat();
+    async function saveCharacterEdit(form) {
+        const target = getEditTarget(form);
+        const c = target?.data.chars[Number(form.dataset.charIdx)];
+        if (!c) {
+            notify('error', '수정하던 메시지를 찾지 못했어요.');
+            return;
         }
-        state.userEditMode = false;
-        renderBar();
-        scheduleHideAllStatuses();
+        const f = readForm(form);
+        for (const key of ['faction', 'emotion', 'thought', 'appearance', 'outfit', 'pose', 'stats', 'items']) c[key] = f.text(key);
+        c.affinity = f.score('affinity', c.affinity);
+        c.hp = f.score('hp', c.hp);
+        await commitEdit(target);
+    }
+
+    function editMoral(current, prevValue, value, reason) {
+        // 건드리지 않았으면 사건 발동 기록까지 그대로 보존한다.
+        if (value === current.value && reason === current.reason) return current;
+        return { value, delta: (value - prevValue) || null, reason, triggered: false };
+    }
+
+    async function saveUserEdit(form) {
+        const target = getEditTarget(form);
+        if (!target) {
+            notify('error', '수정하던 메시지를 찾지 못했어요.');
+            return;
+        }
+        const { data, prev } = target;
+        const f = readForm(form);
+        const user = { hp: f.score('hp', data.user?.hp ?? 100) };
+        for (const key of ['faction', 'role', 'emotion', 'condition', 'outfit', 'stats', 'items']) user[key] = f.text(key);
+        data.user = user;
+        data.karma = editMoral(data.karma, prev?.karma.value ?? 0, f.score('karmaValue', data.karma.value), f.text('karmaReason'));
+        data.virtue = editMoral(data.virtue, prev?.virtue.value ?? 0, f.score('virtueValue', data.virtue.value), f.text('virtueReason'));
+        await commitEdit(target);
     }
 
     async function recoverMissingStatus() {
         const ctx = getCtx();
-        const history = collectHistory();
-        if (!ctx || !history.latest || history.lastAiIdx < 0) return;
+        const { latest, lastAiIdx, missingLatest } = collectHistory();
+        const msg = ctx?.chat?.[lastAiIdx];
+        if (!latest || !missingLatest || !msg) return;
 
-        const msg = ctx.chat[history.lastAiIdx];
-        if (!msg || /<(?:status|status_block)\b/i.test(`${msg.mes || ''}${msg.extra?.display_text || ''}`)) return;
-
-        msg.mes = `${(msg.mes || '').trimEnd()}\n\n${history.latest.rawBlock}`;
+        // 직전 상태를 이어 쓰되, 업보·선행 변동은 두 번 기록되지 않게 숫자만 옮긴다.
+        const still = (m) => ({ value: m.value, delta: null, reason: '', triggered: false });
+        const xml = buildStatusXml({ ...latest, karma: still(latest.karma), virtue: still(latest.virtue) });
+        msg.mes = `${(msg.mes || '').trimEnd()}\n\n${xml}`;
         if (typeof msg.extra?.display_text === 'string') {
-            msg.extra.display_text = `${msg.extra.display_text.trimEnd()}\n\n${history.latest.rawBlock}`;
+            msg.extra.display_text = `${msg.extra.display_text.trimEnd()}\n\n${xml}`;
         }
-        if (typeof ctx.saveChat === 'function') await ctx.saveChat();
+        syncCurrentSwipe(msg);
+        await ctx.saveChat?.();
         renderBar();
         scheduleHideAllStatuses();
     }
 
-    function cancelLongPressTimer() {
-        if (longPress.timer) {
-            clearTimeout(longPress.timer);
-            longPress.timer = null;
+    // 사건이 발동한 답변이 도착했을 때 한 번만 알린다.
+    function getEventKeys() {
+        const { latest, missingLatest } = collectHistory();
+        if (!latest || missingLatest) return [];
+        const swipe = getCtx().chat[latest.msgIdx]?.swipe_id ?? 0;
+        return ['karma', 'virtue'].filter((t) => latest[t].triggered)
+            .map((type) => ({ type, reason: latest[type].reason, key: `${getChatKey()}#${latest.msgIdx}#${swipe}#${type}` }));
+    }
+
+    function notifyEvents() {
+        if (!getEffectiveEnabled()) return;
+        const L = getLabels(getEffectiveTheme() === 'samgukji');
+        for (const e of getEventKeys()) {
+            if (state.notified.has(e.key)) continue;
+            state.notified.add(e.key);
+            notify(e.type === 'karma' ? 'warning' : 'success', `${e.type === 'karma' ? L.karmaEvent : L.virtueEvent}${e.reason ? `: ${escapeHtml(e.reason)}` : ''}`);
         }
     }
 
+    function handleButtonKey(e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (!e.target.matches?.('[role="button"]')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.target.click();
+    }
+
+    function isFormDirty(form) {
+        return Array.from(form?.elements || []).some((el) => el.name && el.value !== el.defaultValue);
+    }
+
     function bindBarEvents(bar) {
-        bar.addEventListener('pointerdown', (e) => {
-            const sealEl = e.target.closest('[data-action="faction-seal"]');
-            if (!sealEl) return;
-            if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-            cancelLongPressTimer();
-            longPress.startX = e.clientX;
-            longPress.startY = e.clientY;
-            longPress.timer = setTimeout(() => {
-                longPress.timer = null;
-                longPress.ignoreClickUntil = Date.now() + 550;
-                showFactionTooltip(sealEl);
-            }, 400);
-        });
-
-        bar.addEventListener('pointermove', (e) => {
-            if (!longPress.timer) return;
-            const dx = e.clientX - longPress.startX;
-            const dy = e.clientY - longPress.startY;
-            if (Math.hypot(dx, dy) > 10) {
-                cancelLongPressTimer();
-            }
-        });
-
-        bar.addEventListener('pointerup', cancelLongPressTimer);
-        bar.addEventListener('pointercancel', cancelLongPressTimer);
-        bar.addEventListener('pointerleave', cancelLongPressTimer);
-
-        bar.addEventListener('contextmenu', (e) => {
-            if (e.target.closest('[data-action="faction-seal"]')) {
-                e.preventDefault();
-            }
-        });
+        bar.addEventListener('keydown', handleButtonKey);
 
         bar.addEventListener('click', async (e) => {
-            if (e.target.closest('#msb-faction-tip')) {
-                e.stopPropagation();
-                return;
-            }
-
-            if (Date.now() < longPress.ignoreClickUntil) {
-                e.stopPropagation();
-                return;
-            }
-
-            hideFactionTooltip();
-
             const actionEl = e.target.closest('[data-action]');
+            const action = actionEl?.dataset.action;
+            const tipWasOpen = document.getElementById('msb-faction-tip')?.style.display === 'block';
+            if (!actionEl && e.target.closest('#msb-faction-tip')) return;
+            hideFactionTooltip();
             if (!actionEl) return;
-            const action = actionEl.dataset.action;
 
             e.stopPropagation();
 
+            if (isEditing() && !action.startsWith('cancel') && isFormDirty(bar.querySelector('.msb-edit-form'))) {
+                notify('info', '수정 중인 내용이 있어요. 저장이나 취소를 먼저 눌러 주세요.');
+                return;
+            }
+
             if (action === 'faction-seal') {
+                if (!tipWasOpen) showFactionTooltip(actionEl);
+            } else if (action === 'toggle-script') {
                 const s = getSettings();
                 s.factionScript = s.factionScript === 'hangul' ? 'hanja' : 'hangul';
                 saveSettings();
+                syncSettingsPanelUI();
                 renderBar();
             } else if (action === 'toggle-drawer') {
                 state.isOpen = !state.isOpen;
@@ -1852,33 +1990,19 @@ HP:
             }
         });
 
+        // 입력창은 그대로 두고 목록만 바꿔야 한글 조합이 끊기지 않는다.
         bar.addEventListener('input', (e) => {
-            if (e.target.matches('[data-action="search-log"]')) {
-                state.searchQuery = e.target.value;
-                const pos = e.target.selectionStart;
-                renderBar();
-                const nextInput = bar.querySelector('[data-action="search-log"]');
-                if (nextInput) {
-                    nextInput.focus();
-                    nextInput.setSelectionRange(pos, pos);
-                }
-            }
+            if (!e.target.matches('.msb-log-search')) return;
+            state.searchQuery = e.target.value;
+            updateLogList(bar);
         });
 
         bar.addEventListener('submit', async (e) => {
-            const charForm = e.target.closest('[data-action="save-edit"]');
-            if (charForm) {
-                e.preventDefault();
-                e.stopPropagation();
-                await saveCharacterEdit(charForm);
-                return;
-            }
-            const userForm = e.target.closest('[data-action="save-user"]');
-            if (userForm) {
-                e.preventDefault();
-                e.stopPropagation();
-                await saveUserEdit(userForm);
-            }
+            const form = e.target.closest('.msb-edit-form');
+            if (!form) return;
+            e.preventDefault();
+            e.stopPropagation();
+            await (form.dataset.form === 'save-user' ? saveUserEdit(form) : saveCharacterEdit(form));
         });
     }
 
@@ -1913,9 +2037,9 @@ HP:
 
         const scopeHint = root.querySelector('#msb-set-scope-hint');
         if (scopeHint) {
-            scopeHint.textContent = s.perChatPrefs
-                ? '현재 채팅방에 적용 · 내장 프롬프트 자동 연동'
-                : '전체 채팅방 공통 적용 · 내장 프롬프트 자동 연동';
+            scopeHint.textContent = !s.perChatPrefs
+                ? '모든 채팅방에 적용돼요'
+                : (getChatKey() ? '지금 열린 채팅방에만 적용돼요' : '새 채팅방의 기본값이 돼요');
         }
 
         const subEl = root.querySelector('#msb-sub-options');
@@ -1929,6 +2053,13 @@ HP:
         });
         root.querySelectorAll('[data-set-detail]').forEach((btn) => {
             btn.classList.toggle('is-active', btn.dataset.setDetail === s.detailMode);
+        });
+
+        root.querySelectorAll('[data-set-script]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.setScript === s.factionScript);
+        });
+        root.querySelectorAll('[data-set-theme], [data-set-barlayout], [data-set-detail], [data-set-script]').forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.classList.contains('is-active')));
         });
 
         const perChatEl = root.querySelector('#msb-opt-perchat');
@@ -1981,7 +2112,7 @@ HP:
                         <label class="msb-set-master">
                             <div class="msb-set-master-text">
                                 <strong>상태창 활성화</strong>
-                                <span id="msb-set-scope-hint">현재 채팅방에 적용 · 내장 프롬프트 자동 연동</span>
+                                <span id="msb-set-scope-hint"></span>
                             </div>
                             <span class="msb-switch">
                                 <input id="msb-opt-enabled" type="checkbox" />
@@ -2025,7 +2156,7 @@ HP:
                             </div>
 
                             <div class="msb-set-block">
-                                <div class="msb-set-label">하단 바 표시</div>
+                                <div class="msb-set-label">한 줄 바에 보일 내용</div>
                                 <div class="msb-seg-group msb-seg-2">
                                     <div role="button" tabindex="0" class="msb-seg-btn" data-set-barlayout="compact">시간 · 장소만</div>
                                     <div role="button" tabindex="0" class="msb-seg-btn" data-set-barlayout="summary">요약 포함</div>
@@ -2033,19 +2164,27 @@ HP:
                             </div>
 
                             <div class="msb-set-block">
-                                <div class="msb-set-label">인물 상세 밀도</div>
+                                <div class="msb-set-label">인물 정보 양</div>
                                 <div class="msb-seg-group msb-seg-3">
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="slim">슬림</div>
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="outfit">복장 추가</div>
-                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="full">전체</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="slim">간단히</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="outfit">복장까지</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="full">전부</div>
+                                </div>
+                            </div>
+
+                            <div class="msb-set-block">
+                                <div class="msb-set-label">세력 표시 글자</div>
+                                <div class="msb-seg-group msb-seg-2">
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-script="hanja">한자 (魏)</div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-script="hangul">한글 (위)</div>
                                 </div>
                             </div>
 
                             <div class="msb-set-toggle-list">
                                 <label class="msb-toggle-row">
                                     <div class="msb-toggle-copy">
-                                        <strong>채팅방별 설정 기억</strong>
-                                        <span>방마다 테마와 ON/OFF 상태를 따로 저장</span>
+                                        <strong>채팅방마다 따로 설정</strong>
+                                        <span>테마와 켜기·끄기를 방마다 기억해요</span>
                                     </div>
                                     <span class="msb-switch">
                                         <input id="msb-opt-perchat" type="checkbox" />
@@ -2054,8 +2193,8 @@ HP:
                                 </label>
                                 <label class="msb-toggle-row">
                                     <div class="msb-toggle-copy">
-                                        <strong>본문 상태 태그 숨김</strong>
-                                        <span>채팅창에서 &lt;status&gt; 원문을 자동으로 가림</span>
+                                        <strong>채팅 본문에서 상태 기록 숨기기</strong>
+                                        <span>메시지 끝에 붙는 원문을 가려요</span>
                                     </div>
                                     <span class="msb-switch">
                                         <input id="msb-opt-hide" type="checkbox" />
@@ -2065,7 +2204,7 @@ HP:
                                 <label class="msb-toggle-row">
                                     <div class="msb-toggle-copy">
                                         <strong>누락 복구 버튼</strong>
-                                        <span>AI가 상태를 빠뜨렸을 때 하단 바에 복구 표시</span>
+                                        <span>AI가 상태를 빠뜨리면 직전 상태를 이어 붙일 수 있어요</span>
                                     </div>
                                     <span class="msb-switch">
                                         <input id="msb-opt-recover" type="checkbox" />
@@ -2076,14 +2215,14 @@ HP:
 
                             <details class="msb-adv-box">
                                 <summary class="msb-adv-summary">
-                                    <span>내장 프롬프트 · 고급 설정</span>
+                                    <span>고급 설정</span>
                                     <span id="msb-set-prompt-badge" class="msb-adv-badge is-on">자동 주입 중</span>
                                 </summary>
                                 <div class="msb-adv-body">
                                     <label class="msb-toggle-row msb-toggle-compact">
                                         <div class="msb-toggle-copy">
                                             <strong>내장 프롬프트 자동 주입</strong>
-                                            <span>꺼두면 프리셋에 직접 넣은 규칙만 사용</span>
+                                            <span>끄면 프리셋에 직접 넣은 규칙만 써요</span>
                                         </div>
                                         <span class="msb-switch">
                                             <input id="msb-opt-inject" type="checkbox" />
@@ -2113,7 +2252,7 @@ HP:
                                 </div>
                             </details>
 
-                            <div class="msb-set-foot">단축키 <code>Alt + S</code> · 세력 낙관 탭(한자↔한글) / 길게 누르기(설명)</div>
+                            <div class="msb-set-foot"><code>Alt + S</code> 열고 닫기 · <code>Esc</code> 닫기</div>
                         </div>
 
                     </div>
@@ -2122,6 +2261,16 @@ HP:
         `;
 
         container.appendChild(root);
+        root.addEventListener('keydown', handleButtonKey);
+
+        root.querySelectorAll('[data-set-script]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                getSettings().factionScript = btn.dataset.setScript;
+                saveSettings();
+                syncSettingsPanelUI();
+                renderBar();
+            });
+        });
 
         root.querySelector('#msb-opt-enabled').addEventListener('change', (e) => {
             const on = e.target.checked;
@@ -2221,27 +2370,20 @@ HP:
         state.lastChatKey = getChatKey();
         state.lastPersonaName = getPersonaName();
         resetTransientState();
+        state.notified = new Set(getEventKeys().map((e) => e.key)); // 예전 사건은 다시 알리지 않음
         syncSettingsPanelUI();
         applyBodyFlags();
         syncExtensionPrompt();
         renderBar();
         scheduleHideAllStatuses();
 
+        // 채팅이 늦게 그려지는 경우를 대비해 잠시 뒤 한 번 더 맞춘다.
         setTimeout(() => {
             try {
-                syncSettingsPanelUI();
-                applyBodyFlags();
-                syncExtensionPrompt();
-                renderBar();
+                refreshBar();
                 scheduleHideAllStatuses();
             } catch (_) {}
-        }, 200);
-        setTimeout(() => {
-            try {
-                renderBar();
-                scheduleHideAllStatuses();
-            } catch (_) {}
-        }, 650);
+        }, 400);
     }
 
     function bindGlobalEvents(ctx) {
@@ -2256,7 +2398,7 @@ HP:
                 }
                 syncSettingsPanelUI();
                 applyBodyFlags();
-                renderBar();
+                refreshBar();
                 scheduleHideAllStatuses();
             } catch (err) {
                 console.error('[스테이터스 레터] update error:', err);
@@ -2284,6 +2426,12 @@ HP:
                 .filter(Boolean)
                 .forEach((ev) => eventSource.on(ev, onUpdate));
 
+            if (event_types.GENERATION_ENDED) {
+                eventSource.on(event_types.GENERATION_ENDED, () => {
+                    try { notifyEvents(); } catch (err) { console.error('[스테이터스 레터] notify error:', err); }
+                });
+            }
+
             if (event_types.STREAM_TOKEN_RECEIVED) {
                 eventSource.on(event_types.STREAM_TOKEN_RECEIVED, scheduleHideAllStatuses);
             }
@@ -2299,7 +2447,7 @@ HP:
                 const curPersona = getPersonaName();
                 if (curPersona && curPersona !== state.lastPersonaName) {
                     state.lastPersonaName = curPersona;
-                    renderBar();
+                    refreshBar();
                 }
             } catch (_) {}
         }, 800);
@@ -2311,38 +2459,34 @@ HP:
         }
 
         document.addEventListener('click', (e) => {
-            if (Date.now() < longPress.ignoreClickUntil) return;
-
-            const tip = document.getElementById('msb-faction-tip');
-            if (tip && tip.style.display !== 'none' && !tip.contains(e.target)) {
-                hideFactionTooltip();
-            }
-
-            if (!state.isOpen) return;
             const bar = document.getElementById(BAR_ID);
-            if (!bar) return;
+            if (!state.isOpen || !bar) return;
             const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
-            if (!path.includes(bar) && !bar.contains(e.target)) {
-                state.isOpen = false;
-                state.archiveTrayOpen = false;
-                state.editMode = false;
-                state.userEditMode = false;
-                hideFactionTooltip();
-                renderBar();
-            }
+            if (path.includes(bar) || bar.contains(e.target)) return;
+            hideFactionTooltip();
+            if (isEditing()) return; // 바깥을 잘못 눌러 수정 내용이 사라지지 않게 함
+            closeDrawer();
+            renderBar();
         });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                hideFactionTooltip();
-            }
             if (!getEffectiveEnabled()) return;
-            if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 's') {
+            if (e.key === 'Escape' && state.isOpen && !e.isComposing) {
+                const tip = document.getElementById('msb-faction-tip');
+                if (tip && tip.style.display !== 'none') {
+                    hideFactionTooltip();
+                } else if (!isEditing()) {
+                    closeDrawer();
+                    renderBar();
+                }
+                return;
+            }
+            // 한글 입력 상태에서는 e.key가 'ㄴ'이 되므로 자판 위치(e.code)로 확인한다.
+            if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyS') {
                 e.preventDefault();
-                state.isOpen = !state.isOpen;
-                if (!state.isOpen) state.archiveTrayOpen = false;
-                state.editMode = false;
-                state.userEditMode = false;
+                if (isEditing()) return;
+                if (state.isOpen) closeDrawer();
+                else state.isOpen = true;
                 hideFactionTooltip();
                 renderBar();
             }
@@ -2358,6 +2502,7 @@ HP:
             state.initialized = true;
             state.lastChatKey = getChatKey();
             state.lastPersonaName = getPersonaName();
+            state.notified = new Set(getEventKeys().map((e) => e.key));
             try { mountSettingsPanel(); } catch (err) { console.error('[스테이터스 레터] settings mount error:', err); }
             try { applyBodyFlags(); } catch (err) { console.error('[스테이터스 레터] body flag error:', err); }
             try { syncExtensionPrompt(); } catch (err) { console.error('[스테이터스 레터] prompt sync error:', err); }
