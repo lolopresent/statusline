@@ -2067,6 +2067,26 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         document.getElementById('msb-proclaim')?.remove();
     }
 
+    // 글이 칸을 꽉 채우도록 글자 크기를 고르고, 남는 폭만큼 두루마리를 좁힌다.
+    function fitProclaim(box, maxWidth, height) {
+        const title = box.querySelector('.msb-p-title');
+        const body = box.querySelector('.msb-p-body');
+        const small = body.querySelector('small');
+        title.style.fontSize = `${Math.round(Math.min(82, height * 0.2))}px`;
+        box.style.setProperty('--w', `${maxWidth}px`);
+        let size = 44;
+        for (; size > 16; size -= 1) {
+            body.style.fontSize = `${size}px`;
+            if (small) small.style.fontSize = `${Math.max(13, Math.round(size * 0.58))}px`;
+            if (body.scrollWidth <= body.clientWidth + 1) break;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(body);
+        const used = range.getBoundingClientRect().width;
+        const spare = body.clientWidth - used;
+        if (spare > 0) box.style.setProperty('--w', `${Math.round(Math.max(250, maxWidth - spare + 6))}px`);
+    }
+
     function openProclaim(e) {
         const isKarma = e.type === 'karma';
         const full = Array.from(e.reason || (isKarma ? '악행의 대가가 돌아왔다' : '덕행이 보답을 받았다'));
@@ -2091,7 +2111,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 <div class="msb-p-paper">
                     <div class="msb-p-text">
                         <div class="msb-p-title" aria-label="${isKarma ? '격문' : '교지'}">${isKarma ? '<b>격</b><b>문</b>' : '<b>교</b><b>지</b>'}</div>
-                        <div class="msb-p-body ${Array.from(reason).length > 22 ? 'is-long' : ''}">${escapeHtml(reason)}${e.time && full.length <= 34 ? `<small>${escapeHtml(e.time)}</small>` : ''}</div>
+                        <div class="msb-p-body">${escapeHtml(reason)}${e.time && full.length <= 34 ? `<small>${escapeHtml(e.time)}</small>` : ''}</div>
                     </div>
                 </div>
                 <div class="msb-p-rod is-l"></div>
@@ -2110,6 +2130,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             closeProclaim();
         });
         document.body.append(box);
+        fitProclaim(box, width, height);
+        if (document.fonts && !document.fonts.check('27px YiSunShinRegular', reason)) {
+            document.fonts.load('27px YiSunShinRegular', reason).then(() => box.isConnected && fitProclaim(box, width, height)).catch(() => {});
+        }
         proclaimTimer = setTimeout(closeProclaim, 7500);
     }
 

@@ -2536,7 +2536,7 @@ body.msb-hide-active .msb-hidden-status {
 .msb-p-text {
     display: flex;
     flex-direction: row-reverse;
-    gap: 20px;
+    gap: 18px;
     width: 100%;
     height: 100%;
     padding: 6px 4px;
@@ -2562,16 +2562,15 @@ body.msb-hide-active .msb-hidden-status {
 .msb-p-body {
     flex: 1;
     min-width: 0;
-    height: 100%;
+    height: calc(100% - 64px); /* 낙관 자리를 비움 */
     writing-mode: vertical-rl;
     text-orientation: upright;
     word-break: keep-all;
-    font: 400 27px/1.55 'YiSunShinRegular', 'Chosunilbo_myungjo', serif;
+    font: 400 27px/1.5 'YiSunShinRegular', 'Chosunilbo_myungjo', serif;
     word-spacing: -0.5em; /* 세로쓰기에서는 띄어쓰기가 한 글자만큼 벌어진다 */
     animation: msbPWrite 1s 1.75s linear both;
 }
 
-.msb-p-body.is-long { height: calc(100% - 76px); font-size: 21px; line-height: 1.5; } /* 낙관 자리를 비움 */
 .msb-p-body small { display: block; margin-right: 8px; font-size: 16px; opacity: 0.82; }
 
 /* 낙관 */
