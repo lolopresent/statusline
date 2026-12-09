@@ -2062,6 +2062,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         setTimeout(() => {
             box.remove();
             if (proclaimQueue.length) openProclaim(proclaimQueue.shift());
+            else closeProclaimLayer();
         }, 400);
     }
 
@@ -2069,6 +2070,42 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         clearTimeout(proclaimTimer);
         proclaimQueue = [];
         document.getElementById('msb-proclaim')?.remove();
+        closeProclaimLayer();
+    }
+
+    // 연출은 <dialog>로 브라우저 최상단 층에 띄운다. 테마나 다른 확장이 아무리 높은 층을 써도 가리지 못한다.
+    function getProclaimLayer() {
+        let layer = document.getElementById('msb-proclaim-layer');
+        if (!layer) {
+            layer = document.createElement('dialog');
+            layer.id = 'msb-proclaim-layer';
+            layer.setAttribute('aria-label', '사건 연출');
+            layer.addEventListener('cancel', (ev) => {
+                ev.preventDefault();
+                closeProclaim();
+            });
+            document.body.append(layer);
+        }
+        return layer;
+    }
+
+    function openProclaimLayer(layer) {
+        if (layer.open) return;
+        try {
+            layer.showModal();
+        } catch (_) {
+            layer.setAttribute('open', '');
+        }
+    }
+
+    function closeProclaimLayer() {
+        const layer = document.getElementById('msb-proclaim-layer');
+        if (!layer || layer.querySelector('#msb-proclaim')) return;
+        try {
+            layer.close();
+        } catch (_) {
+            layer.removeAttribute('open');
+        }
     }
 
     // 글이 칸을 꽉 채우도록 글자 크기를 고르고, 남는 폭만큼 두루마리를 좁힌다.
@@ -2133,7 +2170,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             ev.stopPropagation();
             closeProclaim();
         });
-        document.body.append(box);
+        const layer = getProclaimLayer();
+        layer.replaceChildren(box);
+        openProclaimLayer(layer);
         fitProclaim(box, width, height);
         if (document.fonts && !document.fonts.check('27px YiSunShinRegular', reason)) {
             document.fonts.load('27px YiSunShinRegular', reason).then(() => box.isConnected && fitProclaim(box, width, height)).catch(() => {});
@@ -2143,10 +2182,16 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
     // 삼국지 테마: 사건이 발동하면 격문(응보)·교지(보답) 두루마리를 펼친다. 둘 다 터지면 차례로 보여준다.
     function showProclaim(events) {
-        hideProclaim();
-        const list = events.map((e) => ({ ...e, title: TITLES.find((t) => t.test(e.type === 'karma' ? { kFired: true } : { vFired: true })).name }));
-        proclaimQueue = list.slice(1);
-        openProclaim(list[0]);
+        try {
+            hideProclaim();
+            const list = events.map((e) => ({ ...e, title: TITLES.find((t) => t.test(e.type === 'karma' ? { kFired: true } : { vFired: true })).name }));
+            proclaimQueue = list.slice(1);
+            openProclaim(list[0]);
+        } catch (err) {
+            // 어떤 환경에서 안 뜨는지 알 수 있게 오류를 화면에 보여준다.
+            console.error('[스테이터스 레터] proclaim error:', err);
+            notify('error', `격문·교지를 띄우지 못했어요: ${escapeHtml(err?.message || err)}`);
+        }
     }
 
     function notifyEvents() {

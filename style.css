@@ -2406,6 +2406,25 @@ body.msb-hide-active .msb-hidden-status {
     color: var(--msb-accent);
 }
 
+/* 연출을 담는 최상단 층: 브라우저 기본 대화상자 모양을 모두 지운다 */
+#msb-proclaim-layer {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: hidden;
+    outline: none;
+}
+#msb-proclaim-layer:not([open]) { display: none; }
+#msb-proclaim-layer::backdrop { background: transparent; }
+
 /* 격문·교지: 화면 가운데에서 좌우로 펼쳐지는 두루마리 */
 #msb-proclaim {
     --w: 340px;
