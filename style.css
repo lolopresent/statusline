@@ -2962,3 +2962,8 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar.msb-viewing-archive .msb-drawer-body { background-color: rgba(120, 118, 112, 0.10); }
 #st-minimal-status-bar.msb-viewing-archive .msb-drawer-body > :not(.msb-archive-banner) { filter: grayscale(1); opacity: 0.8; }
 #st-minimal-status-bar .msb-archive-banner { background: #6f6d68 !important; color: #f4f2ee !important; }
+
+/* 외지 안내 상자는 윗줄 탭 바로 아래, 외지 이름 줄 위에 */
+#st-minimal-status-bar .msb-archive-tray { flex-wrap: wrap !important; }
+#st-minimal-status-bar .msb-archive-tray .msb-archive-banner { flex: 0 0 calc(100% + 16px); margin: 0 -8px; border-radius: 0 !important; padding: 8px 14px !important; }
+#st-minimal-status-bar .msb-archive-tray .msb-archive-stamp { width: 28px; height: 28px; font-size: 16px; }

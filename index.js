@@ -1529,6 +1529,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && archivedChars.length)
             ? `
+                ${activeArchivedChar ? renderArchiveBanner(activeArchivedChar, isSamgukji, L) : ''}
                 <div class="msb-archive-tray" role="tablist" aria-label="외지 인물">
                     ${archivedChars.map((c) => {
                         const isCur = state.activeTab === `archive:${c.name}`;
@@ -1794,6 +1795,18 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         `;
     }
 
+    function renderArchiveBanner(c, isSamgukji, L) {
+        const where = [c.lastTime, c.lastLocation].filter(Boolean).join(' · ');
+        return `
+                <div class="msb-archive-banner">
+                    <span class="msb-archive-stamp" aria-hidden="true">${isSamgukji ? '外' : '✉'}</span>
+                    <span class="msb-archive-copy">
+                        <b>${L.archiveBanner}</b>
+                        <small>${where ? `마지막으로 본 곳 · ${escapeHtml(where)}` : '마지막 기록이에요'}</small>
+                    </span>
+                </div>`;
+    }
+
     function renderCharTab(c, prevChar, idx, isArchived, personaName, detailMode, isSamgukji, L, msgIdx) {
         const rel = getRelationStage(c.affinity, isSamgukji);
         const kao = getKaomoji(c.name, c.emotion);
@@ -1824,18 +1837,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             `;
         }
 
-        const archiveBanner = isArchived
-            ? `
-                <div class="msb-archive-banner">
-                    <span class="msb-archive-stamp" aria-hidden="true">${isSamgukji ? '外' : '✉'}</span>
-                    <span class="msb-archive-copy">
-                        <b>${L.archiveBanner}</b>
-                        <small>${(c.lastTime || c.lastLocation) ? `마지막으로 본 곳 · ${escapeHtml([c.lastTime, c.lastLocation].filter(Boolean).join(' · '))}` : '마지막 기록이에요'}</small>
-                    </span>
-                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tab" data-tab="user">돌아가기</div>
-                </div>
-            `
-            : '';
 
         const detailRows = [];
         if (detailMode === 'full') {
@@ -1849,7 +1850,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         detailRows.push(`<div class="msb-detail-row"><span class="msb-dk">${L.items}</span><span class="msb-dv">${renderDiffText(c.items, prevChar?.items)}</span></div>`);
 
         return `
-            ${archiveBanner}
             <div class="msb-char-header">
                 <div class="msb-char-title-group">
                     ${renderFactionSeal(c.faction, isSamgukji, { interactive: true })}
