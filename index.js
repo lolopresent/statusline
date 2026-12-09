@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.4.2'; // manifest.json 과 같이 올린다
+    const VERSION = '1.4.3'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2353,7 +2353,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const headPill = root.querySelector('#msb-set-status-pill');
         if (headPill) {
-            headPill.innerHTML = `<span class="msb-t">${enabled ? '켜짐' : '꺼짐'}</span>`;
+            headPill.innerHTML = `<span class="msb-t">${enabled ? 'ON' : 'OFF'}</span>`;
             headPill.classList.toggle('is-on', enabled);
         }
 
