@@ -1583,48 +1583,6 @@ body.msb-hide-active .msb-hidden-status {
 /* =========================================================
    확장 목록 설정 화면 (#msb-settings-root)
    ========================================================= */
-#msb-settings-root.msb-settings-drawer {
-    margin: 6px 0;
-    color: var(--msb-text);
-}
-
-#msb-settings-root .msb-set-header {
-    display: flex !important;
-    align-items: center;
-    justify-content: space-between;
-    padding: 7px 10px;
-    border-radius: var(--msb-radius);
-    background: var(--msb-bg);
-    border: 1px solid var(--msb-border);
-    transition: border-color 0.16s ease, background-color 0.16s ease;
-}
-
-#msb-settings-root .msb-set-header:hover {
-    border-color: var(--msb-border-strong);
-}
-
-.msb-set-head-left {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-width: 0;
-}
-
-.msb-set-emblem {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    line-height: 1;
-}
-
-.msb-set-title {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--msb-text);
-    letter-spacing: -0.01em;
-}
-
 .msb-set-pill {
     display: inline-flex;
     align-items: center;
@@ -1937,35 +1895,6 @@ body.msb-hide-active .msb-hidden-status {
 
 .msb-switch input:checked + .msb-switch-track i {
     transform: translateX(15px);
-}
-
-.msb-adv-box {
-    border-radius: var(--msb-radius-sm);
-    border: 1px dashed var(--msb-border);
-    background: var(--msb-card);
-    overflow: hidden;
-}
-
-.msb-adv-summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 11px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--msb-muted);
-    cursor: pointer;
-    list-style: none;
-    user-select: none;
-}
-
-.msb-adv-summary::-webkit-details-marker {
-    display: none;
-}
-
-.msb-adv-summary:hover {
-    color: var(--msb-text);
 }
 
 .msb-adv-badge {
@@ -2707,23 +2636,11 @@ body.msb-hide-active .msb-hidden-status {
 /* =========================================================
    확장 목록의 설정 화면 꾸밈
    ========================================================= */
-#msb-settings-root .msb-set-header {
-    gap: 10px;
-    min-height: 44px;
-    padding: 6px 10px;
-}
-
-#msb-settings-root .msb-set-head-left { flex: 1 1 auto; gap: 11px; }
-.msb-set-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-#msb-settings-root .msb-set-title { font-size: 15px; line-height: 1.25; font-weight: 700; color: var(--msb-text); }
-.msb-set-subtitle { font-size: 11px; line-height: 1.3; color: var(--msb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #msb-settings-root .msb-set-pill { min-height: 22px; padding: 1px 9px 0; font-size: 11px; letter-spacing: 0; flex-shrink: 0; }
 #msb-settings-root .msb-set-pill.is-on { background: var(--msb-accent); border-color: var(--msb-accent); color: var(--msb-panel-solid); }
 #msb-settings-root .msb-set-inner { padding: 12px; gap: 10px; }
 #msb-settings-root .msb-set-sub { gap: 10px; }
 
-.msb-set-group { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--msb-accent); }
-.msb-set-group::before, .msb-set-group::after { content: ''; flex: 1; height: 1px; background: var(--msb-border); }
 #msb-settings-root .msb-set-label { font-size: 12px; color: var(--msb-text); }
 #msb-settings-root .msb-set-label small { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--msb-muted); }
 #msb-settings-root.msb-theme-letter .msb-only-samgukji { display: none; }
@@ -2743,7 +2660,6 @@ body.msb-hide-active .msb-hidden-status {
 .msb-tc-seal:nth-child(3) { background: #a32e24; }
 
 /* 레터: 봉투처럼 둥글고 부드럽게 */
-#msb-settings-root.msb-theme-letter .msb-set-header { border-radius: 14px; border-bottom: 3px solid var(--msb-accent); }
 #msb-settings-root.msb-theme-letter .msb-set-shell { border-radius: 14px; }
 #msb-settings-root.msb-theme-letter .msb-set-ribbon { height: 5px; }
 
@@ -2752,18 +2668,10 @@ body.msb-hide-active .msb-hidden-status {
     --msb-rod: linear-gradient(#7d5233, #4a2c1a 45%, #4a2c1a);
     --msb-gold: #b5892b;
 }
-#msb-settings-root.msb-theme-samgukji .msb-set-header {
-    border: 1px solid var(--msb-border);
-    border-radius: 2px;
-    padding: 11px 10px;
-    background: var(--msb-rod) 0 0 / 100% 7px no-repeat, var(--msb-rod) 0 100% / 100% 7px no-repeat, var(--msb-panel-solid);
-}
-
 #msb-settings-root.msb-theme-samgukji .msb-set-pill { border-radius: 2px; }
 #msb-settings-root.msb-theme-samgukji .msb-set-shell { outline: none; border-radius: 2px; background: var(--msb-rod) 0 100% / 100% 7px no-repeat, var(--msb-panel-solid); padding-bottom: 7px; }
 #msb-settings-root.msb-theme-samgukji .msb-set-ribbon { height: 7px; background: var(--msb-rod); }
 
-#msb-settings-root.msb-theme-samgukji .msb-set-group::before, #msb-settings-root.msb-theme-samgukji .msb-set-group::after { background: var(--msb-gold); }
 #msb-settings-root.msb-theme-samgukji .msb-seg-btn.is-active { background-color: #9e2a1f !important; border-color: #9e2a1f !important; color: #fdf3df !important; }
 #msb-settings-root.msb-theme-samgukji .msb-switch-track, #msb-settings-root.msb-theme-samgukji .msb-switch-track i { border-radius: 2px; }
 
@@ -2901,31 +2809,6 @@ body.msb-hide-active .msb-hidden-status {
     }
 }
 
-/* 확장 목록의 접기 화살표: 아이콘 글꼴 대신 선으로 그린다 */
-#msb-settings-root .msb-set-header .inline-drawer-icon {
-    position: relative;
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    font-size: 0 !important;
-    border: 1px solid var(--msb-border-strong);
-    border-radius: 50%;
-    color: var(--msb-muted);
-}
-#msb-settings-root .msb-set-header .inline-drawer-icon::before {
-    content: '' !important;
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 7px;
-    height: 7px;
-    margin: -5px 0 0 -3.5px;
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform: rotate(45deg);
-}
-#msb-settings-root .msb-set-header .inline-drawer-icon.up::before { margin-top: -1px; transform: rotate(-135deg); }
-
 /* =========================================================
    칸 글자 정렬 (마지막에 두어 앞의 값을 덮는다)
    상태창 칸은 어느 기기에서나 같은 글꼴(Pretendard)이라, 그 글꼴이 글자를 0.1em 높게 그리는 만큼만 내린다.
@@ -2952,3 +2835,39 @@ body.msb-hide-active .msb-hidden-status {
 #msb-settings-root :is(.msb-set-pill, .msb-adv-badge, .msb-seg-btn, .msb-copy-btn, .msb-preview-btn) { padding-top: 0 !important; padding-bottom: 0 !important; line-height: 1.2; }
 #msb-settings-root :is(.msb-set-pill, .msb-adv-badge) { min-height: 22px !important; padding-left: 9px !important; padding-right: 9px !important; }
 #msb-settings-root .msb-copy-btn { min-height: 26px !important; }
+
+/* =========================================================
+   확장 목록 제목줄: 다른 확장처럼 한 줄 (모양은 SillyTavern·테마를 따른다)
+   ========================================================= */
+#msb-settings-root .msb-set-head-left { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+#msb-settings-root .msb-set-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#msb-settings-root .msb-set-ver {
+    flex-shrink: 0;
+    padding: 1px 8px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.8em;
+    line-height: 1.4;
+    opacity: 0.6;
+}
+#msb-settings-root .msb-set-head-left .msb-set-pill { flex-shrink: 0; }
+
+/* 설정 탭 */
+.msb-set-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--msb-radius-sm); background: var(--msb-card); border: 1px solid var(--msb-border); }
+#msb-settings-root .msb-set-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px !important;
+    padding: 0 4px !important;
+    border-radius: calc(var(--msb-radius-sm) - 1px) !important;
+    color: var(--msb-muted) !important;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#msb-settings-root .msb-set-tab.is-active { background-color: var(--msb-accent) !important; color: var(--msb-panel-solid) !important; }
+#msb-settings-root .msb-set-panel { display: flex; flex-direction: column; gap: 10px; }
+#msb-settings-root .msb-set-panel[hidden] { display: none; }
+#msb-settings-root .msb-adv-body { padding: 0; border-top: 0; }

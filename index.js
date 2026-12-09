@@ -1,4 +1,5 @@
 (function () {
+    const VERSION = '1.4.2'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -197,6 +198,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         karmaOpen: false,
         virtueOpen: false,
         titlesOpen: false,
+        settingsTab: 'look',
         relOpen: false,
         editMode: false,
         userEditMode: false,
@@ -2348,8 +2350,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.classList.toggle('msb-theme-samgukji', isSamgukji);
         root.classList.toggle('msb-theme-letter', !isSamgukji);
 
-        const headSub = root.querySelector('#msb-set-sub');
-        if (headSub) headSub.textContent = `${isSamgukji ? '삼국지' : '레터'} 테마 · ${s.perChatPrefs && getChatKey() ? '이 채팅방' : '모든 채팅방'}`;
 
         const headPill = root.querySelector('#msb-set-status-pill');
         if (headPill) {
@@ -2379,6 +2379,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.querySelectorAll('[data-set-detail]').forEach((btn) => {
             btn.classList.toggle('is-active', btn.dataset.setDetail === s.detailMode);
         });
+
+        const tab = state.settingsTab === 'story' || state.settingsTab === 'act' || state.settingsTab === 'adv' ? state.settingsTab : 'look';
+        root.querySelectorAll('[data-set-tab]').forEach((btn) => {
+            const on = btn.dataset.setTab === tab;
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-selected', String(on));
+        });
+        root.querySelectorAll('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== tab; });
 
         root.querySelectorAll('[data-set-script]').forEach((btn) => {
             btn.classList.toggle('is-active', btn.dataset.setScript === s.factionScript);
@@ -2437,12 +2445,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.innerHTML = `
             <div class="inline-drawer-toggle inline-drawer-header msb-set-header">
                 <div class="msb-set-head-left">
-                    <span class="msb-set-titles">
-                        <b class="msb-set-title">💌 ˢᵗᵃᵗᵘˢ ˡᵉᵗᵗᵉʳ</b>
-                        <small id="msb-set-sub" class="msb-set-subtitle"></small>
-                    </span>
+                    <b class="msb-set-title">💌 ˢᵗᵃᵗᵘˢ ˡᵉᵗᵗᵉʳ</b>
+                    <span class="msb-set-ver">v${VERSION}</span>
+                    <span id="msb-set-status-pill" class="msb-set-pill">ON</span>
                 </div>
-                <span id="msb-set-status-pill" class="msb-set-pill">ON</span>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content msb-set-content">
@@ -2462,7 +2468,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         </label>
 
                         <div id="msb-sub-options" class="msb-set-sub">
-                            <div class="msb-set-group"><span>꾸미기</span></div>
+                            <div class="msb-set-tabs" role="tablist">
+                                <div role="tab" tabindex="0" class="msb-set-tab" data-set-tab="look">꾸미기</div><div role="tab" tabindex="0" class="msb-set-tab" data-set-tab="story">이야기</div><div role="tab" tabindex="0" class="msb-set-tab" data-set-tab="act">동작</div><div role="tab" tabindex="0" class="msb-set-tab" data-set-tab="adv">고급</div>
+                            </div>
+                            <div class="msb-set-panel" data-panel="look">
                             <div class="msb-set-block">
                                 <div class="msb-theme-grid">
                                     <div role="button" tabindex="0" class="msb-theme-card msb-tc-letter" data-set-theme="letter">
@@ -2503,7 +2512,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 </div>
                             </div>
 
-                            <div class="msb-set-group"><span>이야기</span></div>
+                            </div>
+                            <div class="msb-set-panel" data-panel="story">
                             <div class="msb-set-block">
                                 <div class="msb-set-label"><span id="msb-set-moral-name">업보·선행</span> 발동 기준 <small>낮을수록 자주 일어나요</small></div>
                                 <div class="msb-seg-group msb-seg-3">
@@ -2519,7 +2529,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 </div>
                             </div>
 
-                            <div class="msb-set-group"><span>동작</span></div>
+                            </div>
+                            <div class="msb-set-panel" data-panel="act">
                             <div class="msb-set-toggle-list">
                                 <label class="msb-toggle-row">
                                     <div class="msb-toggle-copy">
@@ -2573,12 +2584,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 </label>
                             </div>
 
-                            <details class="msb-adv-box">
-                                <summary class="msb-adv-summary">
-                                    <span>고급 설정</span>
-                                    <span id="msb-set-prompt-badge" class="msb-adv-badge is-on">자동 주입 중</span>
-                                </summary>
+                            <div class="msb-set-foot"><code>Alt + S</code> 열고 닫기 · <code>Esc</code> 닫기</div>
+                            </div>
+                            <div class="msb-set-panel" data-panel="adv">
                                 <div class="msb-adv-body">
+                                    <div class="msb-set-label">프롬프트 <span id="msb-set-prompt-badge" class="msb-adv-badge is-on">자동 주입 중</span></div>
                                     <label class="msb-toggle-row msb-toggle-compact">
                                         <div class="msb-toggle-copy">
                                             <strong>내장 프롬프트 자동 주입</strong>
@@ -2610,9 +2620,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                         <pre class="msb-prompt-preview"></pre>
                                     </div>
                                 </div>
-                            </details>
-
-                            <div class="msb-set-foot"><code>Alt + S</code> 열고 닫기 · <code>Esc</code> 닫기</div>
+                            </div>
                         </div>
 
                     </div>
@@ -2684,6 +2692,13 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             saveSettings();
             applyBodyFlags();
             if (e.target.checked) scheduleHideAllStatuses();
+        });
+
+        root.querySelectorAll('[data-set-tab]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.settingsTab = btn.dataset.setTab;
+                syncSettingsPanelUI();
+            });
         });
 
         root.querySelectorAll('[data-set-limit]').forEach((btn) => {
