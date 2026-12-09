@@ -1456,6 +1456,11 @@ HP:
         if (selected && state.isOpen) {
             tabs.scrollLeft = selected.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - selected.offsetWidth) / 2;
         }
+        if (tabs) {
+            const markMore = () => tabs.classList.toggle('msb-tabs-more', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 2);
+            tabs.addEventListener('scroll', markMore, { passive: true });
+            markMore();
+        }
         if (focusKey) {
             Array.from(bar.querySelectorAll('[data-action]'))
                 .find((el) => el.tabIndex >= 0 && getFocusKey(el) === focusKey)

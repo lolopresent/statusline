@@ -645,10 +645,12 @@ body.msb-hide-active .msb-hidden-status {
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
-    /* 오른쪽에 더 있다는 걸 알 수 있게 끝을 흐리게 */
-    padding-right: 16px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+
+/* 탭이 넘칠 때만 오른쪽 끝을 흐리게 해서 더 있다는 걸 알린다 */
+.msb-tabs.msb-tabs-more {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 
 .msb-tabs::-webkit-scrollbar {
@@ -687,10 +689,6 @@ body.msb-hide-active .msb-hidden-status {
     font-weight: 700 !important;
     background-color: var(--msb-accent-soft) !important;
     border-bottom-color: var(--msb-accent) !important;
-}
-
-#st-minimal-status-bar .msb-tab-log {
-    box-shadow: -1px 0 0 var(--msb-border) !important;
 }
 
 .msb-tab-cnt {
@@ -2173,8 +2171,16 @@ body.msb-hide-active .msb-hidden-status {
         padding: 8px 9px !important;
         font-size: 13px;
     }
+    /* 좁은 화면에서는 탭 자리를 넓힌다 (문양은 아래 바에도 있음) */
+    .msb-drawer-head {
+        gap: 4px;
+    }
+    .msb-drawer-head > .msb-stamp,
+    .msb-drawer-head > .msb-emblem {
+        display: none;
+    }
     #st-minimal-status-bar .msb-close-btn {
-        width: 42px;
+        width: 36px;
         height: 42px;
     }
     #st-minimal-status-bar .msb-icon-edit,
