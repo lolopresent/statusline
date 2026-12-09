@@ -2973,3 +2973,17 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar.msb-viewing-archive .msb-drawer-body { background-color: rgba(120, 118, 112, 0.16) !important; }
 #st-minimal-status-bar .msb-archive-tray .msb-archive-pill,
 #st-minimal-status-bar .msb-archive-tray .msb-archive-pill:hover { border: none !important; background-color: transparent !important; }
+
+/* 격문이 실제 화면에서 너무 어두워서 밝게: 바탕막을 옅게, 종이를 한 톤 밝게, 날짜 글씨는 테마 색에 덮이지 않게 */
+#msb-proclaim.is-karma { background: radial-gradient(circle at 50% 46%, rgba(110, 18, 10, 0.66), rgba(20, 5, 4, 0.86) 72%) !important; }
+#msb-proclaim.is-virtue { background: radial-gradient(circle at 50% 46%, rgba(110, 70, 12, 0.62), rgba(26, 14, 4, 0.86) 72%) !important; }
+#msb-proclaim.is-karma .msb-p-paper {
+    background:
+        var(--key) 0 8px / 18px 12px repeat-x, var(--key) 0 calc(100% - 8px) / 18px 12px repeat-x,
+        linear-gradient(90deg, #2a0b08 0 14px, #c99a35 14px 16px, transparent 16px calc(100% - 16px), #c99a35 calc(100% - 16px) calc(100% - 14px), #2a0b08 calc(100% - 14px)),
+        var(--flame) 50% 100% / 120px 96px repeat-x,
+        radial-gradient(ellipse at 50% 42%, #c13a26, #962419 58%, #5e140e) !important;
+}
+#msb-proclaim .msb-p-body small { color: inherit !important; opacity: 1 !important; font-size: 17px; }
+#msb-proclaim.is-karma .msb-p-body small { color: #f3c98a !important; }
+#msb-proclaim.is-virtue .msb-p-body small { color: #6b3f10 !important; }
