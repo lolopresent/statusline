@@ -3293,7 +3293,7 @@ body.msb-hide-active .msb-hidden-status {
     max-width: none;
     max-height: none;
 }
-.msb-omen-deck { position: relative; height: 74px; }
+.msb-omen-deck { position: relative; height: 84px; }
 .msb-omen-card {
     position: absolute;
     inset: 0;
@@ -3306,7 +3306,7 @@ body.msb-hide-active .msb-hidden-status {
 }
 .msb-omen-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .msb-omen-copy strong { font-size: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.msb-omen-copy small { font-size: 12px; line-height: 1.3; opacity: 0.85; }
+.msb-omen-copy small { font-size: 12px; line-height: 1.3; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .msb-omen-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .msb-omen-where { min-width: 0; font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.8; }
 .msb-omen-tag { flex: 0 0 auto; align-self: flex-start; padding: 0 6px; border-radius: 2px; font-size: 10px; font-weight: 700; line-height: 16px; letter-spacing: 0.04em; }
@@ -3392,3 +3392,80 @@ body.msb-hide-active .msb-hidden-status {
 #msb-settings-root.msb-theme-letter .msb-preview-btn.is-omen-bad { background-color: #45435a; color: #eceaf6; }
 #st-minimal-status-bar.msb-theme-letter .msb-omen-chip.is-good { background-color: #fde0ea !important; color: #b94d6e !important; border-color: #f0a9c0 !important; }
 #st-minimal-status-bar.msb-theme-letter.msb-dark .msb-omen-chip.is-good { background-color: rgba(217, 112, 143, 0.18) !important; color: #f4a9c0 !important; }
+
+/* v1.7: 이름 줄과 징조 줄 사이 여백 */
+#st-minimal-status-bar .msb-omen-row { margin-top: 10px; }
+
+/* 점괘 치기 버튼 */
+#st-minimal-status-bar .msb-omen-draw {
+    flex: 0 0 auto;
+    padding: 3px 10px !important;
+    border-radius: 999px !important;
+    border: 1px solid var(--msb-border-strong) !important;
+    background: var(--msb-accent) !important;
+    color: #fdf3df !important;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+}
+#st-minimal-status-bar .msb-omen-draw:hover { filter: brightness(1.08); }
+#st-minimal-status-bar.msb-theme-samgukji .msb-omen-draw { font-family: var(--msb-font-brush); font-size: 13px; font-weight: 400; letter-spacing: 0.05em; }
+#st-minimal-status-bar .msb-omen-text em { display: block; font-style: normal; font-size: 10px; font-family: var(--msb-font-ui); font-weight: 700; color: var(--msb-accent); }
+
+/* 대길 · 대흉 */
+#st-minimal-status-bar .msb-omen-rare {
+    display: inline-block;
+    margin-right: 5px;
+    padding: 0 5px;
+    border-radius: 2px;
+    font-family: 'MsbSeal', serif;
+    font-size: 11px;
+    line-height: 16px;
+    vertical-align: 1px;
+}
+#st-minimal-status-bar .msb-omen-row.is-good .msb-omen-rare { background: #7a1c16; color: #ffe9a8; }
+#st-minimal-status-bar .msb-omen-row.is-bad .msb-omen-rare { background: #1b0d0a; color: #ff7b66; }
+#st-minimal-status-bar .msb-omen-row.is-rare.is-good { box-shadow: 0 0 0 1px #d9a441, 0 0 12px rgba(255, 200, 80, 0.55); animation: msbRareGlow 2.4s ease-in-out infinite; }
+#st-minimal-status-bar .msb-omen-row.is-rare.is-bad { box-shadow: 0 0 0 1px #7a1c16, 0 0 12px rgba(160, 20, 10, 0.45); animation: msbRareGlowBad 2.4s ease-in-out infinite; }
+#st-minimal-status-bar .msb-omen-chip.is-rare b { font-size: 10px; letter-spacing: -1px; }
+#st-minimal-status-bar .msb-omen-chip.is-rare.is-good { box-shadow: 0 0 8px rgba(255, 200, 80, 0.7); }
+#st-minimal-status-bar .msb-omen-chip.is-rare.is-bad { box-shadow: 0 0 8px rgba(180, 30, 20, 0.6); }
+
+.msb-omen-card.is-rare.is-good {
+    background: linear-gradient(120deg, #fff4c9 0%, #f6cd5c 30%, #fff1b8 50%, #e2a92f 70%, #fbe39a 100%) !important;
+    background-size: 220% 100% !important;
+    border: 2px solid #b8860b !important;
+    box-shadow: 0 10px 30px rgba(120, 80, 10, 0.45), 0 0 34px rgba(255, 210, 90, 0.9), inset 0 0 0 3px rgba(255, 250, 225, 0.7) !important;
+    animation: msbOmenSettle 0.4s 0.85s cubic-bezier(.2,.9,.3,1.2) forwards, msbRareSheen 2.2s 1.2s linear infinite !important;
+}
+.msb-omen-card.is-rare.is-good .msb-omen-tag { background: linear-gradient(90deg, #7a1c16, #b0281d) !important; color: #ffe9a8 !important; }
+.msb-omen-card.is-rare.is-bad {
+    background: radial-gradient(circle at 20% 50%, #4a0f0a, #120706 70%) !important;
+    border: 2px solid #8e1b12 !important;
+    color: #ffd9cf !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 30px rgba(200, 30, 15, 0.75), inset 0 0 0 3px rgba(255, 90, 60, 0.25) !important;
+}
+.msb-omen-card.is-rare.is-bad .msb-omen-tag { background: #000 !important; color: #ff6e57 !important; box-shadow: inset 0 0 0 1px #ff6e57; }
+.msb-omen-card.is-rare .msb-omen-seal { --sz: 54px; }
+
+@keyframes msbRareSheen { from { background-position: 0% 0; } to { background-position: 220% 0; } }
+@keyframes msbRareGlow { 0%, 100% { box-shadow: 0 0 0 1px #d9a441, 0 0 8px rgba(255, 200, 80, 0.4); } 50% { box-shadow: 0 0 0 1px #d9a441, 0 0 16px rgba(255, 200, 80, 0.8); } }
+@keyframes msbRareGlowBad { 0%, 100% { box-shadow: 0 0 0 1px #7a1c16, 0 0 8px rgba(160, 20, 10, 0.3); } 50% { box-shadow: 0 0 0 1px #7a1c16, 0 0 16px rgba(160, 20, 10, 0.7); } }
+
+/* 레터 테마 대박 행운은 분홍빛으로 */
+.msb-omen-pop.is-letter .msb-omen-card.is-rare.is-good {
+    background: linear-gradient(120deg, #ffe3ee 0%, #f7a8c2 30%, #fff0f6 50%, #e7799c 70%, #ffd3e2 100%) !important;
+    background-size: 220% 100% !important;
+    border-color: #d9708f !important;
+    color: #4a1424 !important;
+    box-shadow: 0 10px 30px rgba(185, 77, 110, 0.4), 0 0 30px rgba(247, 168, 194, 0.95), inset 0 0 0 3px rgba(255, 255, 255, 0.6) !important;
+}
+.msb-omen-pop.is-letter .msb-omen-card.is-rare.is-good .msb-omen-tag { background: #b94d6e !important; color: #fff !important; }
+.msb-omen-pop.is-letter .msb-omen-card.is-rare.is-bad { background: radial-gradient(circle at 20% 50%, #3b3950, #15141d 70%) !important; border-color: #6b6890 !important; color: #e8e6f4 !important; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 26px rgba(120, 110, 190, 0.6) !important; }
+.msb-omen-pop.is-letter .msb-omen-card.is-rare.is-bad .msb-omen-tag { background: #000 !important; color: #b9b4f0 !important; box-shadow: inset 0 0 0 1px #b9b4f0; }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-row.is-rare.is-good { box-shadow: 0 0 0 1px #d9708f, 0 0 12px rgba(247, 168, 194, 0.7); animation: none; }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-row.is-good .msb-omen-rare { background: #b94d6e; color: #fff; font-family: var(--msb-font-ui); }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-row.is-bad .msb-omen-rare { background: #2b2a3a; color: #c9c5f2; font-family: var(--msb-font-ui); }

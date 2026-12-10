@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.6.3'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.0'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -97,6 +97,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     // 맨 위쪽은 그 턴에만 일어나는 일(징조·발동·이정표), 아래로 갈수록 오래 유지되는 상태다.
     // 격문·교지는 { kFired: true } 같은 일부 값만으로도 칭호를 찾으므로, 없는 값은 거짓이 되게 쓴다.
     const TITLES = [
+        { name: '천운을 타고난 자', how: '대길을 받음', test: (c) => c.omen === 'good' && c.rare },
+        { name: '하늘의 버림을 받은 자', how: '대흉을 겪음', test: (c) => c.omen === 'bad' && c.rare },
         { name: '천명을 받은 자', how: '길조를 일곱 번 받음', test: (c) => c.omen === 'good' && c.og >= 7 },
         { name: '천벌을 거스르는 자', how: '흉조를 일곱 번 겪음', test: (c) => c.omen === 'bad' && c.ob >= 7 },
         { name: '길흉을 다스리는 자', how: '길조·흉조를 각각 다섯 번 이상', test: (c) => Boolean(c.omen) && c.og >= 5 && c.ob >= 5 },
@@ -196,6 +198,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 foes: (e.chars || []).filter((x) => x.affinity != null && x.affinity < 20).length,
                 hp: e.user?.hp ?? null,
                 omen: e.omen?.kind || null,
+                rare: Boolean(e.omen?.rare),
                 og, ob, kTrig, vTrig, kZero, fullHp,
                 turns: i + 1,
                 kDelta: e.karma.triggered ? 0 : (e.karma.delta || 0),
@@ -342,6 +345,38 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 ['✾', '꽃이 시들었어요', '마음이 식을 징조', '받았던 꽃이 하루 만에 시들었다'],
                 ['⧗', '버스를 눈앞에서 놓쳤어요', '때를 놓칠 징조', '타려던 버스가 눈앞에서 떠났다'],
                 ['✄', '머리를 망쳤어요', '자신감이 꺾일 징조', '머리 손질이 엉망이 되었다'],
+            ],
+        },
+    };
+
+    // 드물게 나오는 대길·대흉. 징조가 뜰 때 이 확률로 이쪽에서 뽑고, 점수는 두 배다.
+    const OMEN_RARE_CHANCE = 0.07;
+    const OMEN_RARE_POINTS = 10;
+    const OMEN_RARE = {
+        samgukji: {
+            good: [
+                ['天命', '하늘이 천명을 내렸어요', '천하를 얻을 징조', '하늘에서 서광이 쏟아지며 천명을 알리는 듯한 기이한 빛이 내렸다'],
+                ['五星', '다섯 별이 한 줄로 섰어요', '새 시대가 열릴 징조', '다섯 행성이 한 줄로 늘어서는 천문이 나타났다'],
+                ['傳國', '옥새가 빛을 내요', '제왕의 그릇이 드러날 징조', '우물 속에서 오색 빛이 솟고 옥새가 나왔다는 소문이 돌았다'],
+                ['龍馬', '용마가 강에서 나왔어요', '천하를 내달릴 징조', '비늘 돋은 용마가 강물 위로 걸어 나왔다'],
+            ],
+            bad: [
+                ['天狗', '천구가 해를 삼켰어요', '나라가 기울 징조', '천구성이 떨어지며 대낮에 하늘이 캄캄해졌다'],
+                ['熒惑', '형혹성이 심성을 범했어요', '군주가 위태로울 징조', '붉은 형혹성이 심성 자리를 침범했다'],
+                ['大旱', '천 리가 말라붙었어요', '천하가 굶주릴 징조', '천 리 땅이 갈라지고 강바닥이 드러났다'],
+                ['屍山', '시산혈해의 꿈', '큰 살육이 벌어질 징조', '여러 사람이 같은 밤에 시체가 산을 이루는 꿈을 꾸었다'],
+            ],
+        },
+        letter: {
+            good: [
+                ['♥', '운명의 상대와 눈이 마주쳤어요', '인생이 바뀔 징조', '붐비는 거리에서 누군가와 눈이 마주쳐 시간이 멈춘 듯했다'],
+                ['★', '꿈에 복권 번호가 나왔어요', '큰 행운이 찾아올 징조', '꿈에서 또렷한 숫자 여섯 개를 보았다'],
+                ['✺', '쌍무지개 바로 아래 섰어요', '모든 일이 이어질 징조', '두 겹 무지개가 머리 바로 위에 걸렸다'],
+            ],
+            bad: [
+                ['☠', '모든 일이 한꺼번에 꼬였어요', '최악의 하루가 될 징조', '알람이 안 울리고, 비가 쏟아지고, 휴대폰까지 떨어뜨렸다'],
+                ['ϟ', '온 동네가 정전됐어요', '숨겨 둔 것이 드러날 징조', '갑자기 온 동네가 정전되어 칠흑같이 어두워졌다'],
+                ['✖', '소중한 물건을 잃어버렸어요', '큰 이별이 올 징조', '아끼던 물건이 어디에서도 보이지 않았다'],
             ],
         },
     };
@@ -755,13 +790,16 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (omen) {
             const isGood = omen.kind === 'good';
             const field = isGood ? '선행' : '업보';
-            const label = isGood ? '길조' : '흉조';
-            const seen = omen.moment
+            const label = omen.rare ? (isGood ? '대길' : '대흉') : (isGood ? '길조' : '흉조');
+            const pts = omenPoints(omen);
+            const seen = omen.drawn
+                ? `{{user}}가 ${omen.place ? `${omen.place}에서 ` : ''}직접 점을 치자 이런 괘가 나왔고, 그 괘대로 일이 벌어진다: `
+                : omen.moment
                 ? `{{user}}가 ${omen.moment} 겪는다: `
                 : omen.witness
                     ? `${omen.place ? `${omen.place}에서 ` : ''}${subjectParticle(omen.witness)} 목격하고 그 소문이 {{user}}에게 전해진다: `
                     : (omen.place ? `${omen.place}에서 ` : '');
-            lines.push(`- [이번 응답 징조] ${seen}${omen.scene}. (${isGood ? '길조' : '흉조'}: ${omen.desc}) 이번 응답 본문에 이 징조를 장면 속 사건이나 풍경으로 자연스럽게 한 번 묘사하고(목격자가 있으면 그 사람의 보고나 저잣거리 소문으로, 레터 테마처럼 일상이면 {{user}}가 직접 겪는 작은 일로), 인물들이 알아차리고 반응하게 한다. ${field}는 {{user}}의 행동 판정과 별개로 ${OMEN_POINTS}를 더 올린다. 행동 변동이 없으면 '누적점수 (+${OMEN_POINTS}, ${label})'로, 행동 변동도 있으면 두 증감을 더하고 사유는 행동 사유를 적는다.`);
+            lines.push(`- [이번 응답 징조] ${seen}${omen.scene}. (${label}${omen.drawn ? ', {{user}}가 직접 친 점괘' : ''}: ${omen.desc}) 이번 응답 본문에 이 징조를 장면 속 사건이나 풍경으로 자연스럽게 한 번 묘사하고(목격자가 있으면 그 사람의 보고나 저잣거리 소문으로, 레터 테마처럼 일상이면 {{user}}가 직접 겪는 작은 일로), 인물들이 알아차리고 반응하게 한다. ${field}는 {{user}}의 행동 판정과 별개로 ${pts}를 더 올린다. 행동 변동이 없으면 '누적점수 (+${pts}, ${label})'로, 행동 변동도 있으면 두 증감을 더하고 사유는 행동 사유를 적는다.`);
         }
         if (s.trimHistory && archivedChars.length) {
             const list = archivedChars.slice(0, 15).map((c) => `${c.name.replace(/[<>{}]/g, '')} 호감도 ${c.affinity}·HP ${c.hp}`).join(', ');
@@ -862,11 +900,21 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return /\s/.test(town) ? town : `${town} ${pick(OMEN_SPOTS)}`;
     }
 
-    function makeOmen(kind, themeKey = getOmenThemeKey(), avoidId = '', location = '', faction = '') {
-        const list = OMEN_POOL[themeKey][kind];
+    function omenPoints(o) {
+        return o?.rare ? OMEN_RARE_POINTS : OMEN_POINTS;
+    }
+
+    function omenTag(o) {
+        const sam = o.theme === 'samgukji';
+        if (o.kind === 'good') return o.rare ? (sam ? '大吉 · 대길' : '대박 행운') : (sam ? '吉兆 · 길조' : '행운');
+        return o.rare ? (sam ? '大凶 · 대흉' : '최악의 불운') : (sam ? '凶兆 · 흉조' : '불운');
+    }
+
+    function makeOmen(kind, themeKey = getOmenThemeKey(), avoidId = '', location = '', faction = '', rare = Math.random() < OMEN_RARE_CHANCE) {
+        const list = (rare ? OMEN_RARE : OMEN_POOL)[themeKey][kind];
         let row = pick(list);
         for (let i = 0; i < 4 && `${themeKey}:${kind}:${row[0]}` === avoidId; i++) row = pick(list);
-        const base = { id: `${themeKey}:${kind}:${row[0]}`, kind, theme: themeKey, seal: row[0], name: row[1], desc: row[2], scene: row[3] };
+        const base = { id: `${themeKey}:${kind}:${row[0]}`, kind, theme: themeKey, seal: row[0], name: row[1], desc: row[2], scene: row[3], rare: Boolean(rare) };
         if (themeKey === 'samgukji') {
             const self = OMEN_SELF.has(row[0]);
             return { ...base, place: self ? shortPlace(location) : pickOmenPlace(location, faction), witness: self ? '' : pick(OMEN_WITNESSES.samgukji) };
@@ -881,6 +929,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     // 삼국지: '허창 성문 밖의 농부가 전해 왔어요' / 레터: '퇴근길에'
     function omenWhere(o) {
         if (!o) return '';
+        if (o.drawn) return o.theme === 'samgukji' ? `${o.place ? `${o.place}에서 ` : ''}친 점괘` : `${o.place ? `${o.place}에서 ` : ''}본 운세`;
         if (o.moment) return o.moment;
         if (o.witness) return `${o.place ? `${o.place}의 ` : ''}${subjectParticle(o.witness)} 전해 왔어요`;
         return o.place ? `${o.place}에서` : '';
@@ -908,8 +957,44 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             const kept = findAnyOmen(last);
             return kept ? { omen: kept, idx: saved.length - 1 } : null;
         }
+        const drawn = getDrawnOmen();
+        if (drawn) {
+            setDrawnOmen(null);
+            return { omen: drawn, idx: saved.length };
+        }
         const omen = rollOmen(base);
         return omen ? { omen, idx: saved.length } : null;
+    }
+
+    // 점괘: {{user}}가 직접 친 점. 다음 답변의 징조가 되고, 답변 하나에 한 번만 칠 수 있다.
+    function getDrawnOmen() {
+        return getCtx()?.chatMetadata?.msbDrawnOmen || null;
+    }
+
+    function setDrawnOmen(omen) {
+        const ctx = getCtx();
+        if (!ctx?.chatMetadata) return;
+        if (omen) ctx.chatMetadata.msbDrawnOmen = omen;
+        else delete ctx.chatMetadata.msbDrawnOmen;
+        try { ctx.saveMetadata?.(); } catch (_) {}
+    }
+
+    function canDrawOmen(latest) {
+        if (!latest || !getCtx()?.chatMetadata || getDrawnOmen() || !OMEN_RATES[getSettings().omenRate]) return false;
+        return getCtx()?.chatMetadata?.msbDrawnAt !== `${latest.msgIdx}#${getCtx()?.chat?.[latest.msgIdx]?.swipe_id ?? 0}`;
+    }
+
+    function drawOmen() {
+        const { latest } = collectHistory();
+        if (!canDrawOmen(latest)) return;
+        const kind = Math.random() < getOmenGoodChance(latest) ? 'good' : 'bad';
+        // 직접 친 점이라 목격자나 겪은 때 대신 '어디서 친 점괘'로 남긴다.
+        const omen = { ...makeOmen(kind, getOmenThemeKey(), '', latest.location, latest.user?.faction), drawn: true, witness: '', moment: '', place: shortPlace(latest.location) };
+        const ctx = getCtx();
+        ctx.chatMetadata.msbDrawnAt = `${latest.msgIdx}#${ctx.chat?.[latest.msgIdx]?.swipe_id ?? 0}`;
+        setDrawnOmen(omen);
+        showOmenReveal(omen);
+        renderBar();
     }
 
     // 생성이 끝나면 뽑아 둔 징조를 새 답변에 붙여 저장한다.
@@ -952,17 +1037,17 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const faces = [];
         let prevSeal = omen.seal;
         for (let i = 0; i < 7; i++) {
-            const f = makeOmen(omen.kind, theme, `${theme}:${omen.kind}:${prevSeal}`);
+            const f = makeOmen(omen.kind, theme, `${theme}:${omen.kind}:${prevSeal}`, '', '', false);
             faces.push(f);
             prevSeal = f.seal;
         }
         const card = (o, cls) => `
-            <div class="msb-omen-card is-${o.kind} ${cls}">
+            <div class="msb-omen-card is-${o.kind} ${o.rare ? 'is-rare' : ''} ${cls}">
                 ${renderOmenSeal(o)}
                 <div class="msb-omen-copy">
-                    <span class="msb-omen-head"><span class="msb-omen-tag">${o.kind === 'good' ? (theme === 'samgukji' ? '吉兆 · 길조' : '행운') : (theme === 'samgukji' ? '凶兆 · 흉조' : '불운')}</span>${cls === 'is-final' && omenWhere(o) ? `<span class="msb-omen-where">${escapeHtml(omenWhere(o))}</span>` : ''}</span>
+                    <span class="msb-omen-head"><span class="msb-omen-tag">${omenTag(o)}</span>${cls === 'is-final' && omenWhere(o) ? `<span class="msb-omen-where">${escapeHtml(omenWhere(o))}</span>` : ''}</span>
                     <strong>${escapeHtml(o.name)}</strong>
-                    <small>${escapeHtml(o.desc)}${cls === 'is-final' ? ` · ${o.kind === 'good' ? (theme === 'samgukji' ? '덕망' : '선행') : (theme === 'samgukji' ? '악명' : '업보')} +${OMEN_POINTS}` : ''}</small>
+                    <small>${escapeHtml(o.desc)}${cls === 'is-final' ? ` · ${o.kind === 'good' ? (theme === 'samgukji' ? '덕망' : '선행') : (theme === 'samgukji' ? '악명' : '업보')} +${omenPoints(o)}${o.drawn ? ' · 다음 답변에' : ''}` : ''}</small>
                 </div>
             </div>`;
         pop.innerHTML = `<div class="msb-omen-deck">${faces.map((o, i) => card(o, `is-face f${i}`)).join('')}${card(omen, 'is-final')}</div>`;
@@ -1933,7 +2018,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const omenNow = latest.omen && !missingLatest ? latest.omen : null;
         const omenChip = omenNow
-            ? `<div role="button" tabindex="0" class="msb-chip msb-omen-chip is-${omenNow.kind}" data-action="open-user" title="${escapeHtml(`${omenNow.name} · ${omenNow.desc}`)}"><b>${omenNow.theme === 'samgukji' ? (omenNow.kind === 'good' ? '吉' : '凶') : escapeHtml(omenNow.seal)}</b>${omenNow.theme === 'samgukji' ? escapeHtml(omenNow.seal) : (omenNow.kind === 'good' ? '행운' : '불운')}</div>`
+            ? `<div role="button" tabindex="0" class="msb-chip msb-omen-chip is-${omenNow.kind} ${omenNow.rare ? 'is-rare' : ''}" data-action="open-user" title="${escapeHtml(`${omenNow.name} · ${omenNow.desc}`)}"><b>${omenNow.theme === 'samgukji' ? (omenNow.rare ? (omenNow.kind === 'good' ? '大吉' : '大凶') : (omenNow.kind === 'good' ? '吉' : '凶')) : escapeHtml(omenNow.seal)}</b>${omenNow.theme === 'samgukji' ? escapeHtml(omenNow.seal) : (omenNow.kind === 'good' ? '행운' : '불운')}</div>`
             : '';
 
         const missingChip = (s.showRecoverBtn && missingLatest)
@@ -2266,14 +2351,22 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const odds = getSettings().omenTilt
             ? `<span class="msb-omen-odds" title="다음 징조가 길조일 확률">${isSamgukji ? '吉' : '행운'} ${good}<i></i>${100 - good} ${isSamgukji ? '凶' : '불운'}</span>`
             : '';
-        if (!o) return `<div class="msb-omen-row is-empty"><span class="msb-omen-label">${isSamgukji ? '징조' : '오늘의 운'}</span><span class="msb-omen-none">이번 답변엔 없어요</span>${odds}</div>`;
-        const word = o.kind === 'good' ? L.virtue : L.karma;
-        return `
-            <div class="msb-omen-row is-${o.kind}" title="${escapeHtml(o.desc)}">
-                ${renderOmenSeal(o, 'is-sm')}
-                <span class="msb-omen-text"><strong>${escapeHtml(o.name)}</strong><small>${omenWhere(o) ? `${escapeHtml(omenWhere(o))} · ` : ''}${escapeHtml(o.desc)} · ${word} +${OMEN_POINTS}</small></span>
-                ${odds}
+        const drawn = getDrawnOmen();
+        const drawBtn = canDrawOmen(latest)
+            ? `<div role="button" tabindex="0" class="msb-omen-draw" data-action="draw-omen" title="직접 점을 쳐요. 결과는 다음 답변의 징조가 돼요 (답변마다 한 번)">${isSamgukji ? '점괘 치기' : '운세 보기'}</div>`
+            : '';
+        const row = (om, note) => {
+            const word = om.kind === 'good' ? L.virtue : L.karma;
+            return `
+            <div class="msb-omen-row is-${om.kind} ${om.rare ? 'is-rare' : ''}" title="${escapeHtml(om.desc)}">
+                ${renderOmenSeal(om, 'is-sm')}
+                <span class="msb-omen-text"><strong>${note ? `<em>${note}</em>` : ''}${om.rare ? `<b class="msb-omen-rare">${om.kind === 'good' ? (isSamgukji ? '大吉' : '대박') : (isSamgukji ? '大凶' : '최악')}</b>` : ''}${escapeHtml(om.name)}</strong><small>${omenWhere(om) ? `${escapeHtml(omenWhere(om))} · ` : ''}${escapeHtml(om.desc)} · ${word} +${omenPoints(om)}</small></span>
+                ${note ? '' : drawBtn || odds}
             </div>`;
+        };
+        if (drawn) return row(drawn, isSamgukji ? '점괘 · 다음 답변에' : '운세 · 다음 답변에');
+        if (!o) return `<div class="msb-omen-row is-empty"><span class="msb-omen-label">${isSamgukji ? '징조' : '오늘의 운'}</span><span class="msb-omen-none">이번 답변엔 없어요</span>${drawBtn || odds}</div>`;
+        return row(o, '');
     }
 
     function renderArchiveBanner(c, isSamgukji, L) {
@@ -2847,6 +2940,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 if (mType === 'karma') state.karmaOpen = !state.karmaOpen;
                 if (mType === 'virtue') state.virtueOpen = !state.virtueOpen;
                 renderBar();
+            } else if (action === 'draw-omen') {
+                drawOmen();
             } else if (action === 'toggle-titles') {
                 state.titlesOpen = !state.titlesOpen;
                 renderBar();
