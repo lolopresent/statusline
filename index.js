@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.6.0'; // manifest.json 과 같이 올린다
+    const VERSION = '1.6.1'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -340,11 +340,38 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 ['↯', '전등이 깜빡여요', '숨긴 일이 들킬 징조', '방 전등이 이유 없이 깜빡였다'],
                 ['☏', '낯선 번호의 부재중 전화', '불청객이 올 징조', '모르는 번호로 부재중 전화가 여러 통 와 있었다'],
                 ['✾', '꽃이 시들었어요', '마음이 식을 징조', '받았던 꽃이 하루 만에 시들었다'],
-                ['⌛', '버스를 눈앞에서 놓쳤어요', '때를 놓칠 징조', '타려던 버스가 눈앞에서 떠났다'],
+                ['⧗', '버스를 눈앞에서 놓쳤어요', '때를 놓칠 징조', '타려던 버스가 눈앞에서 떠났다'],
                 ['✄', '머리를 망쳤어요', '자신감이 꺾일 징조', '머리 손질이 엉망이 되었다'],
             ],
         },
     };
+
+    // 징조를 보고 소문을 전한 사람 (삼국지). 꿈처럼 본인이 겪는 징조에는 붙이지 않는다.
+    const OMEN_WITNESSES = {
+        samgukji: ['농부', '나무꾼', '어부', '늙은 점술가', '태사령', '파수꾼', '행상', '도사', '목동', '사냥꾼',
+            '척후병', '뱃사공', '주막 주인', '마을 아이들', '늙은 사관', '나루터 노인', '약초꾼', '역참 관리', '대장장이', '떠돌이 악사',
+            '성문 수문장', '우물가 아낙', '탁발승', '소금 장수', '비단 장수', '마부', '방물장수', '서당 훈장', '관아 아전', '향리',
+            '봉화대 병사', '군량 수송병', '나루 사공', '포졸', '늙은 유생', '도공', '술도가 주인', '양치기 소년', '산적 출신 투항병', '이웃 고을 촌장'],
+    };
+    // 레터 테마는 목격자 대신 겪은 때를 붙인다. {place}가 있으면 지금 장소로 바꾼다.
+    const OMEN_MOMENTS = [
+        '출근길에', '퇴근길에', '등굣길에', '집에 오는 길에', '산책하다가', '창밖을 보다가', '잠들기 전에', '아침에 눈뜨자마자',
+        '버스를 기다리다가', '지하철 안에서', '편의점 가는 길에', '점심 먹고 돌아오다가', '비 그친 오후에', '노을 질 무렵', '새벽에 깨어',
+        '빨래를 개다가', '커피를 사러 가다가', '횡단보도 앞에서', '엘리베이터 안에서', '휴대폰을 보다가', '친구를 기다리다가', '약속 장소로 가다가',
+        '{place}에서 문득', '{place}에 도착하자마자', '{place}을(를) 나서다가', '{place} 근처에서',
+    ];
+    const OMEN_SELF = new Set(['吉夢', '凶夢']);
+
+    // 삼국지: {{user}}가 속한 세력의 고을 이름을 섞어 쓴다. 소문은 멀리서도 들려오니까.
+    const OMEN_PLACES = {
+        wei: ['허창', '업성', '낙양', '진류', '완성', '여남', '수춘', '장안', '합비', '하비', '복양', '초현', '관도', '허도 외곽', '번성'],
+        shu: ['성도', '한중', '신야', '강릉', '자동', '면죽', '낙성', '백제성', '검각', '가맹관', '파군', '광한', '양평관', '공안', '융중'],
+        wu: ['건업', '오군', '회계', '시상', '무창', '강하', '여강', '단양', '육구', '파양', '말릉', '곡아', '유수구', '여몽 진영', '장강 나루'],
+        han: ['낙양', '장안', '허도', '홍농', '하내', '함곡관', '호로관', '사수관'],
+        qun: ['남피', '업성', '하비', '완성', '서량', '북해', '평원', '수춘', '양주 땅', '요동', '계교', '역경루'],
+        ya: ['형주 산골', '융중', '수경 장원', '양양 외곽', '여남 들판', '서주 들판', '강동 어촌', '익주 산길', '한수 나루', '청주 고을'],
+    };
+    const OMEN_SPOTS = ['저잣거리', '성문 밖', '나루터', '외곽 마을', '관아 앞', '들판', '산자락', '강가', '역참', '군영', '고갯마루', '우물가', '사당 앞', '성벽 위'];
 
     const KAOMOJI_DB = [
         { k: ['설렘', '두근', '심쿵', '호감', '사랑', '애정', '좋아', '반함', '연심'], v: ['(♡˙︶˙♡)', '(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '(｡♥‿♥｡)', '(˶˃ ᵕ ˂˶)', '(♡ˊ͈ ꒳ ˋ͈)', '(///∇///)', '( ˶ˆ꒳ˆ˵ )', '(*ﾉωﾉ)', '( ˘ ³˘)♥', '(♡˙³˙)', '(っ˘з(˘⌣˘ )', '(˘͈ᵕ˘͈♡)', '(๑♡⌓♡๑)', '( ˶ˊᵕˋ)੭♡', '(◍•ᴗ•◍)♡'] },
@@ -729,7 +756,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             const isGood = omen.kind === 'good';
             const field = isGood ? '선행' : '업보';
             const label = isGood ? '길조' : '흉조';
-            lines.push(`- [이번 응답 징조] ${omen.scene}. (${isGood ? '길조' : '흉조'}: ${omen.desc}) 이번 응답 본문에 이 징조를 장면 속 사건이나 풍경으로 자연스럽게 한 번 묘사하고, 인물들이 알아차리고 반응하게 한다. ${field}는 {{user}}의 행동 판정과 별개로 ${OMEN_POINTS}를 더 올린다. 행동 변동이 없으면 '누적점수 (+${OMEN_POINTS}, ${label})'로, 행동 변동도 있으면 두 증감을 더하고 사유는 행동 사유를 적는다.`);
+            const seen = omen.moment
+                ? `{{user}}가 ${omen.moment} 겪는다: `
+                : omen.witness
+                    ? `${omen.place ? `${omen.place}에서 ` : ''}${subjectParticle(omen.witness)} 목격하고 그 소문이 {{user}}에게 전해진다: `
+                    : (omen.place ? `${omen.place}에서 ` : '');
+            lines.push(`- [이번 응답 징조] ${seen}${omen.scene}. (${isGood ? '길조' : '흉조'}: ${omen.desc}) 이번 응답 본문에 이 징조를 장면 속 사건이나 풍경으로 자연스럽게 한 번 묘사하고(목격자가 있으면 그 사람의 보고나 저잣거리 소문으로, 레터 테마처럼 일상이면 {{user}}가 직접 겪는 작은 일로), 인물들이 알아차리고 반응하게 한다. ${field}는 {{user}}의 행동 판정과 별개로 ${OMEN_POINTS}를 더 올린다. 행동 변동이 없으면 '누적점수 (+${OMEN_POINTS}, ${label})'로, 행동 변동도 있으면 두 증감을 더하고 사유는 행동 사유를 적는다.`);
         }
         if (s.trimHistory && archivedChars.length) {
             const list = archivedChars.slice(0, 15).map((c) => `${c.name.replace(/[<>{}]/g, '')} 호감도 ${c.affinity}·HP ${c.hp}`).join(', ');
@@ -798,11 +830,60 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return getEffectiveTheme() === 'samgukji' ? 'samgukji' : 'letter';
     }
 
-    function makeOmen(kind, themeKey = getOmenThemeKey(), avoidId = '') {
+    function subjectParticle(word) {
+        const code = String(word || '').trim().slice(-1).charCodeAt(0) - 0xac00;
+        if (code < 0 || code > 11171) return `${word}이(가)`;
+        return `${word}${code % 28 ? '이' : '가'}`;
+    }
+
+    // 지금 장소 이름을 짧게 다듬는다 (예: '관도 북쪽 조조군 본진' → '관도 북쪽')
+    function shortPlace(location) {
+        const words = String(location || '').replace(/[()\[\]]/g, ' ').split(/[,·]/)[0].trim().split(/\s+/).filter(Boolean);
+        return words.slice(0, 2).join(' ').slice(0, 14);
+    }
+
+    function pick(list) {
+        return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function objectParticle(word) {
+        const code = String(word || '').trim().slice(-1).charCodeAt(0) - 0xac00;
+        if (code < 0 || code > 11171) return `${word}을(를)`;
+        return `${word}${code % 28 ? '을' : '를'}`;
+    }
+
+    // 삼국지 징조가 일어난 곳: 지금 장소(40%) 또는 내 세력의 다른 고을(60%)
+    function pickOmenPlace(location, faction) {
+        const here = shortPlace(location);
+        const key = detectFactionKey(String(faction || ''), true);
+        const towns = OMEN_PLACES[key] || OMEN_PLACES.ya;
+        if (here && Math.random() < 0.4) return here;
+        const town = pick(towns);
+        return /\s/.test(town) ? town : `${town} ${pick(OMEN_SPOTS)}`;
+    }
+
+    function makeOmen(kind, themeKey = getOmenThemeKey(), avoidId = '', location = '', faction = '') {
         const list = OMEN_POOL[themeKey][kind];
-        let row = list[Math.floor(Math.random() * list.length)];
-        for (let i = 0; i < 4 && `${themeKey}:${kind}:${row[0]}` === avoidId; i++) row = list[Math.floor(Math.random() * list.length)];
-        return { id: `${themeKey}:${kind}:${row[0]}`, kind, theme: themeKey, seal: row[0], name: row[1], desc: row[2], scene: row[3] };
+        let row = pick(list);
+        for (let i = 0; i < 4 && `${themeKey}:${kind}:${row[0]}` === avoidId; i++) row = pick(list);
+        const base = { id: `${themeKey}:${kind}:${row[0]}`, kind, theme: themeKey, seal: row[0], name: row[1], desc: row[2], scene: row[3] };
+        if (themeKey === 'samgukji') {
+            const self = OMEN_SELF.has(row[0]);
+            return { ...base, place: self ? shortPlace(location) : pickOmenPlace(location, faction), witness: self ? '' : pick(OMEN_WITNESSES.samgukji) };
+        }
+        const place = shortPlace(location);
+        const moments = place ? OMEN_MOMENTS : OMEN_MOMENTS.filter((m) => !m.includes('{place}'));
+        let moment = pick(moments);
+        if (moment.includes('{place}을(를)')) moment = moment.replace('{place}을(를)', objectParticle(place));
+        return { ...base, place, moment: moment.replace('{place}', place) };
+    }
+
+    // 삼국지: '허창 성문 밖의 농부가 전해 왔어요' / 레터: '퇴근길에'
+    function omenWhere(o) {
+        if (!o) return '';
+        if (o.moment) return o.moment;
+        if (o.witness) return `${o.place ? `${o.place}의 ` : ''}${subjectParticle(o.witness)} 전해 왔어요`;
+        return o.place ? `${o.place}에서` : '';
     }
 
     function rollOmen(chat) {
@@ -816,7 +897,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const kind = Math.random() < getOmenGoodChance(latest) ? 'good' : 'bad';
         let lastId = '';
         for (let i = chat.length - 1; i >= 0 && !lastId; i--) lastId = getMsgOmen(chat[i])?.id || '';
-        return makeOmen(kind, getOmenThemeKey(), lastId);
+        return makeOmen(kind, getOmenThemeKey(), lastId, latest.location, latest.user?.faction);
     }
 
     function pickOmenForGeneration(saved, base, type) {
@@ -872,7 +953,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             <div class="msb-omen-card is-${o.kind} ${cls}">
                 ${renderOmenSeal(o)}
                 <div class="msb-omen-copy">
-                    <span class="msb-omen-tag">${o.kind === 'good' ? (theme === 'samgukji' ? '吉兆 · 길조' : '행운') : (theme === 'samgukji' ? '凶兆 · 흉조' : '불운')}</span>
+                    <span class="msb-omen-head"><span class="msb-omen-tag">${o.kind === 'good' ? (theme === 'samgukji' ? '吉兆 · 길조' : '행운') : (theme === 'samgukji' ? '凶兆 · 흉조' : '불운')}</span>${cls === 'is-final' && omenWhere(o) ? `<span class="msb-omen-where">${escapeHtml(omenWhere(o))}</span>` : ''}</span>
                     <strong>${escapeHtml(o.name)}</strong>
                     <small>${escapeHtml(o.desc)}${cls === 'is-final' ? ` · ${o.kind === 'good' ? (theme === 'samgukji' ? '덕망' : '선행') : (theme === 'samgukji' ? '악명' : '업보')} +${OMEN_POINTS}` : ''}</small>
                 </div>
@@ -884,7 +965,13 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             setTimeout(() => pop.remove(), 350);
         };
         pop.addEventListener('click', (ev) => { ev.stopPropagation(); close(); });
+        // 실리태번의 설정 창·패널보다 위에 뜨도록 맨 위 레이어(popover)에 올린다. 화면은 막지 않는다.
+        const canPop = typeof pop.showPopover === 'function';
+        if (canPop) pop.setAttribute('popover', 'manual');
         document.body.appendChild(pop);
+        if (canPop) {
+            try { pop.showPopover(); } catch (_) { pop.removeAttribute('popover'); }
+        }
         setTimeout(close, 4200);
     }
 
@@ -2177,7 +2264,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return `
             <div class="msb-omen-row is-${o.kind}" title="${escapeHtml(o.desc)}">
                 ${renderOmenSeal(o, 'is-sm')}
-                <span class="msb-omen-text"><strong>${escapeHtml(o.name)}</strong><small>${escapeHtml(o.desc)} · ${word} +${OMEN_POINTS}</small></span>
+                <span class="msb-omen-text"><strong>${escapeHtml(o.name)}</strong><small>${omenWhere(o) ? `${escapeHtml(omenWhere(o))} · ` : ''}${escapeHtml(o.desc)} · ${word} +${OMEN_POINTS}</small></span>
                 ${odds}
             </div>`;
     }
@@ -3228,7 +3315,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         });
 
         root.querySelectorAll('[data-preview-omen]').forEach((btn) => {
-            btn.addEventListener('click', () => showOmenReveal(makeOmen(btn.dataset.previewOmen)));
+            btn.addEventListener('click', () => {
+                const { latest } = collectHistory();
+                showOmenReveal(makeOmen(btn.dataset.previewOmen, getOmenThemeKey(), '', latest?.location || (getOmenThemeKey() === 'samgukji' ? '허창' : '동네 골목'), latest?.user?.faction || ''));
+            });
         });
 
         root.querySelectorAll('[data-preview]').forEach((btn) => {
