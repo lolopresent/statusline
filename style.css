@@ -3562,3 +3562,38 @@ body.msb-hide-active .msb-hidden-status {
 /* 징조 빈도 버튼: 이름 아래 줄에 확률 */
 #msb-settings-root .msb-seg-btn.msb-seg-two .msb-t { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
 #msb-settings-root .msb-seg-btn.msb-seg-two small { font-size: 10px; font-weight: 500; opacity: 0.75; }
+
+/* =========================================================
+   확장 목록 제목줄 화살표: 아이콘 글꼴이 깨져 네모로 보이는 경우가 있어
+   글꼴 없이 직접 그린다 (다른 확장처럼 진한 원 안의 화살표)
+   ========================================================= */
+#msb-settings-root .msb-set-header .inline-drawer-icon {
+    position: relative;
+    flex: 0 0 auto;
+    width: 22px !important;
+    height: 22px !important;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--SmartThemeBodyColor, #222);
+    font-size: 0 !important;
+    line-height: 0 !important;
+    opacity: 0.9;
+}
+#msb-settings-root .msb-set-header .inline-drawer-icon::before {
+    content: '' !important;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -5px 0 0 -3px;
+    border-right: 2px solid var(--SmartThemeBlurTintColor, #fff);
+    border-bottom: 2px solid var(--SmartThemeBlurTintColor, #fff);
+    font-family: inherit !important;
+    transform: rotate(45deg);
+    transition: transform 0.2s ease, margin 0.2s ease;
+}
+#msb-settings-root .msb-set-header .inline-drawer-icon:is(.up, .fa-circle-chevron-up)::before {
+    margin-top: -2px;
+    transform: rotate(-135deg);
+}
