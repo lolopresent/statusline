@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.0'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.1'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -352,6 +352,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     // 드물게 나오는 대길·대흉. 징조가 뜰 때 이 확률로 이쪽에서 뽑고, 점수는 두 배다.
     const OMEN_RARE_CHANCE = 0.07;
     const OMEN_RARE_POINTS = 10;
+    const OMEN_REROLL_COST = 2; // 점괘를 다시 칠 때마다 하늘을 거스른 값으로 악명(업보)이 오른다
     const OMEN_RARE = {
         samgukji: {
             good: [
@@ -799,6 +800,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 : omen.witness
                     ? `${omen.place ? `${omen.place}에서 ` : ''}${subjectParticle(omen.witness)} 목격하고 그 소문이 {{user}}에게 전해진다: `
                     : (omen.place ? `${omen.place}에서 ` : '');
+            if (omen.rerolls) {
+                const cost = omen.rerolls * OMEN_REROLL_COST;
+                lines.push(`- [점괘를 거스른 값] {{user}}가 마음에 들지 않는 점괘를 ${omen.rerolls}번이나 다시 쳐 하늘의 뜻을 거슬렀다. 업보를 징조·행동과 별개로 ${cost} 더 올리고(사유는 '하늘을 거스름'), 본문에서 이를 꺼림칙하게 여기는 기색이나 불길한 낌새를 한 번 드러낸다.`);
+            }
             lines.push(`- [이번 응답 징조] ${seen}${omen.scene}. (${label}${omen.drawn ? ', {{user}}가 직접 친 점괘' : ''}: ${omen.desc}) 이번 응답 본문에 이 징조를 장면 속 사건이나 풍경으로 자연스럽게 한 번 묘사하고(목격자가 있으면 그 사람의 보고나 저잣거리 소문으로, 레터 테마처럼 일상이면 {{user}}가 직접 겪는 작은 일로), 인물들이 알아차리고 반응하게 한다. ${field}는 {{user}}의 행동 판정과 별개로 ${pts}를 더 올린다. 행동 변동이 없으면 '누적점수 (+${pts}, ${label})'로, 행동 변동도 있으면 두 증감을 더하고 사유는 행동 사유를 적는다.`);
         }
         if (s.trimHistory && archivedChars.length) {
@@ -984,12 +989,18 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return getCtx()?.chatMetadata?.msbDrawnAt !== `${latest.msgIdx}#${getCtx()?.chat?.[latest.msgIdx]?.swipe_id ?? 0}`;
     }
 
-    function drawOmen() {
+    function drawOmen(reroll = false) {
         const { latest } = collectHistory();
-        if (!canDrawOmen(latest)) return;
+        const prevDrawn = getDrawnOmen();
+        if (reroll ? !prevDrawn || !latest : !canDrawOmen(latest)) return;
         const kind = Math.random() < getOmenGoodChance(latest) ? 'good' : 'bad';
         // 직접 친 점이라 목격자나 겪은 때 대신 '어디서 친 점괘'로 남긴다.
-        const omen = { ...makeOmen(kind, getOmenThemeKey(), '', latest.location, latest.user?.faction), drawn: true, witness: '', moment: '', place: shortPlace(latest.location) };
+        const avoid = reroll ? prevDrawn.id : '';
+        const omen = {
+            ...makeOmen(kind, getOmenThemeKey(), avoid, latest.location, latest.user?.faction),
+            drawn: true, witness: '', moment: '', place: shortPlace(latest.location),
+            rerolls: reroll ? (prevDrawn.rerolls || 0) + 1 : 0,
+        };
         const ctx = getCtx();
         ctx.chatMetadata.msbDrawnAt = `${latest.msgIdx}#${ctx.chat?.[latest.msgIdx]?.swipe_id ?? 0}`;
         setDrawnOmen(omen);
@@ -2355,16 +2366,21 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const drawBtn = canDrawOmen(latest)
             ? `<div role="button" tabindex="0" class="msb-omen-draw" data-action="draw-omen" title="직접 점을 쳐요. 결과는 다음 답변의 징조가 돼요 (답변마다 한 번)">${isSamgukji ? '점괘 치기' : '운세 보기'}</div>`
             : '';
-        const row = (om, note) => {
+        const row = (om, note, extra = '') => {
             const word = om.kind === 'good' ? L.virtue : L.karma;
             return `
             <div class="msb-omen-row is-${om.kind} ${om.rare ? 'is-rare' : ''}" title="${escapeHtml(om.desc)}">
                 ${renderOmenSeal(om, 'is-sm')}
                 <span class="msb-omen-text"><strong>${note ? `<em>${note}</em>` : ''}${om.rare ? `<b class="msb-omen-rare">${om.kind === 'good' ? (isSamgukji ? '大吉' : '대박') : (isSamgukji ? '大凶' : '최악')}</b>` : ''}${escapeHtml(om.name)}</strong><small>${omenWhere(om) ? `${escapeHtml(omenWhere(om))} · ` : ''}${escapeHtml(om.desc)} · ${word} +${omenPoints(om)}</small></span>
-                ${note ? '' : drawBtn || odds}
+                ${note ? extra : drawBtn || odds}
             </div>`;
         };
-        if (drawn) return row(drawn, isSamgukji ? '점괘 · 다음 답변에' : '운세 · 다음 답변에');
+        if (drawn) {
+            const paid = (drawn.rerolls || 0) * OMEN_REROLL_COST;
+            const note = `${isSamgukji ? '점괘' : '운세'} · 다음 답변에${paid ? ` · 다시 친 값 ${L.karma} +${paid}` : ''}`;
+            const rerollBtn = `<div role="button" tabindex="0" class="msb-omen-draw is-reroll" data-action="reroll-omen" title="하늘을 거스르면 ${L.karma}가 ${OMEN_REROLL_COST}씩 쌓여요 (지금까지 +${paid})">${isSamgukji ? '다시 치기' : '다시 보기'}<small>${L.karma} +${OMEN_REROLL_COST}</small></div>`;
+            return row(drawn, note, rerollBtn);
+        }
         if (!o) return `<div class="msb-omen-row is-empty"><span class="msb-omen-label">${isSamgukji ? '징조' : '오늘의 운'}</span><span class="msb-omen-none">이번 답변엔 없어요</span>${drawBtn || odds}</div>`;
         return row(o, '');
     }
@@ -2942,6 +2958,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 renderBar();
             } else if (action === 'draw-omen') {
                 drawOmen();
+            } else if (action === 'reroll-omen') {
+                drawOmen(true);
             } else if (action === 'toggle-titles') {
                 state.titlesOpen = !state.titlesOpen;
                 renderBar();
