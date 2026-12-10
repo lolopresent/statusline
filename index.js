@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.2'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.3'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -435,13 +435,30 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             '성문 수문장', '우물가 아낙', '탁발승', '소금 장수', '비단 장수', '마부', '방물장수', '서당 훈장', '관아 아전', '향리',
             '봉화대 병사', '군량 수송병', '나루 사공', '포졸', '늙은 유생', '도공', '술도가 주인', '양치기 소년', '산적 출신 투항병', '이웃 고을 촌장'],
     };
-    // 레터 테마는 목격자 대신 겪은 때를 붙인다. {place}가 있으면 지금 장소로 바꾼다.
-    const OMEN_MOMENTS = [
-        '출근길에', '퇴근길에', '등굣길에', '집에 오는 길에', '산책하다가', '창밖을 보다가', '잠들기 전에', '아침에 눈뜨자마자',
-        '버스를 기다리다가', '지하철 안에서', '편의점 가는 길에', '점심 먹고 돌아오다가', '비 그친 오후에', '노을 질 무렵', '새벽에 깨어',
-        '빨래를 개다가', '커피를 사러 가다가', '횡단보도 앞에서', '엘리베이터 안에서', '휴대폰을 보다가', '친구를 기다리다가', '약속 장소로 가다가',
-        '{place}에서 문득', '{place}에 도착하자마자', '{place}을(를) 나서다가', '{place} 근처에서',
-    ];
+    // 레터 테마는 목격자 대신 겪은 때를 붙인다. 패마다 어울리는 때만 고른다 ({place}는 지금 장소).
+    const MOMENT_OUT = ['출근길에', '퇴근길에', '등굣길에', '집에 오는 길에', '산책하다가', '편의점 가는 길에', '점심 먹고 돌아오다가', '약속 장소로 가다가', '{place} 근처에서', '{place}을(를) 나서다가'];
+    const MOMENT_SKY = ['창밖을 보다가', '노을 질 무렵', '비 그친 오후에', '산책하다가', '퇴근길에', '{place}에서 문득'];
+    const MOMENT_NIGHT = ['잠들기 전에 창밖을 보다가', '새벽에 깨어', '밤 산책을 하다가', '늦은 귀갓길에'];
+    const MOMENT_HOME = ['아침에 눈뜨자마자', '방을 정리하다가', '외출 준비를 하다가', '집에 돌아와 보니'];
+    const MOMENT_PHONE = ['휴대폰을 보다가', '잠들기 전에', '점심시간에', '버스를 기다리다가'];
+    const MOMENT_CAFE = ['카페에서', '커피를 사러 갔다가', '점심 먹고 돌아오다가', '{place}에 도착하자마자'];
+    const OMEN_MOMENTS = {
+        '☘': MOMENT_OUT, '☆': MOMENT_NIGHT, '❀': ['아침에 커튼을 걷다가', '창가에 물을 주다가', '집에 돌아와 보니'], '⌒': MOMENT_SKY, '❄': MOMENT_SKY,
+        '♪': [...MOMENT_CAFE, '편의점 가는 길에', '버스 안에서'], '✉': ['집에 돌아와 보니', '우편함을 열다가', '현관을 나서다가'], '☀': MOMENT_SKY, '♡': MOMENT_SKY,
+        '✿': MOMENT_OUT, '☽': MOMENT_NIGHT, '✧': ['방을 정리하다가', '가방을 뒤지다가', '외투 주머니에서'], 'ฅ': MOMENT_OUT,
+        '✓': ['출근길에', '약속 장소로 가다가', '집에 오는 길에', '등굣길에'], '❦': MOMENT_CAFE, '✶': MOMENT_PHONE,
+        '❁': ['산책하다가', '등굣길에', '점심 먹고 돌아오다가', '{place} 근처에서'], '☼': ['오늘 아침'],
+        '♥': [...MOMENT_OUT, '카페에서'], '★': ['간밤 꿈에'], '✺': MOMENT_SKY,
+        '◐': MOMENT_OUT, '✕': ['외출 준비를 하다가', '세수를 하다가', '방을 정리하다가'], '∿': ['출근길에', '등굣길에', '약속 장소로 가다가', '산책하다가', '횡단보도를 건너다가'],
+        '◷': ['아침에 눈뜨자마자', '집에 돌아와 보니', '잠들기 전에'], '☂': ['퇴근길에', '집에 오는 길에', '약속 장소로 가다가', '{place}을(를) 나서다가'],
+        '▯': ['약속 장소로 가다가', '퇴근길에', '길을 찾다가', '연락을 기다리다가'], '◌': ['외출 준비를 하다가', '출근길에', '중요한 약속 직전에'],
+        '◑': MOMENT_NIGHT, '⋯': ['잠들기 전에', '휴대폰을 보다가', '점심시간에', '하루 종일'], '⌀': ['퇴근길에', '집에 오는 길에', '약속 장소에서 나오다가'],
+        '✗': ['설거지를 하다가', '카페에서', '아침을 먹다가'], '♨': ['출근길에', '카페에서', '커피를 사러 갔다가'], '☁': MOMENT_SKY,
+        '↯': ['잠들기 전에', '새벽에 깨어', '방을 정리하다가'], '☏': ['휴대폰을 보다가', '샤워하고 나와 보니', '회의가 끝나고 보니'],
+        '✾': ['집에 돌아와 보니', '아침에 눈뜨자마자', '창가를 보다가'], '⧗': ['출근길에', '등굣길에', '약속 장소로 가다가'],
+        '✄': ['미용실에서', '외출 준비를 하다가'], '☠': ['오늘 아침부터'], 'ϟ': ['저녁을 먹다가', '잠들기 전에', '새벽에 깨어'],
+        '✖': ['집에 돌아와 보니', '퇴근길에', '가방을 정리하다가'],
+    };
     const OMEN_SELF = new Set(['吉夢', '凶夢']);
 
     // 삼국지: {{user}}가 속한 세력의 고을 이름을 섞어 쓴다. 소문은 멀리서도 들려오니까.
@@ -976,7 +993,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             return { ...base, place: self ? shortPlace(location) : pickOmenPlace(location, faction), witness: self ? '' : pick(OMEN_WITNESSES.samgukji) };
         }
         const place = shortPlace(location);
-        const moments = place ? OMEN_MOMENTS : OMEN_MOMENTS.filter((m) => !m.includes('{place}'));
+        const fit = OMEN_MOMENTS[row[0]] || MOMENT_OUT;
+        const moments = place ? fit : fit.filter((m) => !m.includes('{place}'));
         let moment = pick(moments);
         if (moment.includes('{place}을(를)')) moment = moment.replace('{place}을(를)', objectParticle(place));
         return { ...base, place, moment: moment.replace('{place}', place) };
@@ -3283,7 +3301,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             <div class="msb-set-block">
                                 <div class="msb-set-label">징조 <small>답변마다 길조·흉조가 얼마나 자주 나올지 골라요</small></div>
                                 <div class="msb-seg-group msb-seg-4">
-                                    ${OMEN_RATE_LABELS.map(([key, label]) => `<div role="button" tabindex="0" class="msb-seg-btn" data-set-omen="${key}"><span class="msb-t">${label}</span></div>`).join('')}
+                                    ${OMEN_RATE_LABELS.map(([key, label]) => `<div role="button" tabindex="0" class="msb-seg-btn msb-seg-two" data-set-omen="${key}"><span class="msb-t">${label}<small>${OMEN_RATES[key] ? `${Math.round(OMEN_RATES[key] * 100)}%` : '안 나와요'}</small></span></div>`).join('')}
                                 </div>
                             </div>
 

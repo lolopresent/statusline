@@ -3558,3 +3558,7 @@ body.msb-hide-active .msb-hidden-status {
 #msb-settings-root .msb-dd-row.is-off .msb-dd-v { color: var(--msb-muted); text-decoration: line-through; opacity: 0.6; }
 @keyframes msbDdIn { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 .msb-omen-seal.is-letter.is-sm .msb-omen-ico { width: 64%; height: 64%; stroke-width: 2; }
+
+/* 징조 빈도 버튼: 이름 아래 줄에 확률 */
+#msb-settings-root .msb-seg-btn.msb-seg-two .msb-t { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+#msb-settings-root .msb-seg-btn.msb-seg-two small { font-size: 10px; font-weight: 500; opacity: 0.75; }
