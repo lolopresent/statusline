@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.1'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.2'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -347,6 +347,52 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 ['✄', '머리를 망쳤어요', '자신감이 꺾일 징조', '머리 손질이 엉망이 되었다'],
             ],
         },
+    };
+
+    // 레터 테마 징조 아이콘 (lucide, ISC 라이선스). 글자 기호 대신 선 아이콘을 우표에 찍는다.
+    const OMEN_ICONS = {
+        '☘': '<path d="M16.17 7.83 2 22"/><path d="M4.02 12a2.827 2.827 0 1 1 3.81-4.17A2.827 2.827 0 1 1 12 4.02a2.827 2.827 0 1 1 4.17 3.81A2.827 2.827 0 1 1 19.98 12a2.827 2.827 0 1 1-3.81 4.17A2.827 2.827 0 1 1 12 19.98a2.827 2.827 0 1 1-4.17-3.81A1 1 0 1 1 4 12"/><path d="m7.83 7.83 8.34 8.34"/>',
+        '☆': '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+        '❀': '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/><path d="M12 7.5V9"/><path d="M7.5 12H9"/><path d="M16.5 12H15"/><path d="M12 16.5V15"/><path d="m8 8 1.88 1.88"/><path d="M14.12 9.88 16 8"/><path d="m8 16 1.88-1.88"/><path d="M14.12 14.12 16 16"/>',
+        '⌒': '<path d="M22 17a10 10 0 0 0-20 0"/><path d="M6 17a6 6 0 0 1 12 0"/><path d="M10 17a2 2 0 0 1 4 0"/>',
+        '❄': '<path d="m10 20-1.25-2.5L6 18"/><path d="M10 4 8.75 6.5 6 6"/><path d="m14 20 1.25-2.5L18 18"/><path d="m14 4 1.25 2.5L18 6"/><path d="m17 21-3-6h-4"/><path d="m17 3-3 6 1.5 3"/><path d="M2 12h6.5L10 9"/><path d="m20 10-1.5 2 1.5 2"/><path d="M22 12h-6.5L14 15"/><path d="m4 10 1.5 2L4 14"/><path d="m7 21 3-6-1.5-3"/><path d="m7 3 3 6h4"/>',
+        '♪': '<path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/>',
+        '✉': '<path d="M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0z"/><path d="m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10"/>',
+        '☀': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+        '♡': '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+        '✿': '<path d="M14.086 18.412A2 2 0 0 1 12.67 19H5v-7.672a2 2 0 0 1 .586-1.414L11.75 3.75a6 6 0 1 1 8.49 8.49z"/><path d="M16 8 2 22"/><path d="M17.488 15H9"/>',
+        '☽': '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+        '✧': '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+        'ฅ': '<path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17z"/>',
+        '✓': '<path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="5" r="3"/>',
+        '❦': '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+        '✶': '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>',
+        '❁': '<path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12"/><path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5"/><path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5"/>',
+        '☼': '<path d="M12 3v6"/><path d="M16 17a4 4 0 0 0-8 0"/><path d="m19.07 9.93-1.41 1.41"/><path d="M2 17h2"/><path d="M20 17h2"/><path d="M22 21H2"/><path d="m4.93 9.93 1.41 1.41"/><path d="m9 6 3-3 3 3"/>',
+        '♥': '<path d="M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762"/>',
+        '★': '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+        '✺': '<path d="M22 17a10 10 0 0 0-20 0"/><path d="M6 17a6 6 0 0 1 12 0"/><path d="M10 17a2 2 0 0 1 4 0"/>',
+        '◐': '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z"/>',
+        '✕': '<path d="M10 6.6 8.6 8"/><path d="M12 18v4"/><path d="M15 7.5 9.5 13"/><path d="M7 22h10"/><circle cx="12" cy="10" r="8"/>',
+        '∿': '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+        '◷': '<path d="M12 6v6l4 2"/><path d="M20 12v5"/><path d="M20 21h.01"/><path d="M21.25 8.2A10 10 0 1 0 16 21.16"/>',
+        '☂': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/>',
+        '▯': '<path d="M22 14v-4"/><path d="M6 14v-4"/><rect x="2" y="6" width="16" height="12" rx="2"/>',
+        '◌': '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"/>',
+        '◑': '<path d="M18 5h4"/><path d="M20 3v4"/><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+        '⋯': '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+        '⌀': '<path d="M12 13v7a2 2 0 0 0 4 0"/><path d="M12 2v2"/><path d="M18.656 13h2.336a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-12.07-7.51"/><path d="m2 2 20 20"/><path d="M5.961 5.957a10.28 10.28 0 0 0-3.922 5.769A1 1 0 0 0 3 13h10"/>',
+        '✗': '<path d="M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79z"/><path d="M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0"/>',
+        '♨': '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+        '☁': '<path d="M17.5 12a1 1 0 1 1 0 9H9.006a7 7 0 1 1 6.702-9z"/><path d="M21.832 9A3 3 0 0 0 19 7h-2.207a5.5 5.5 0 0 0-10.72.61"/>',
+        '↯': '<path d="M16.8 11.2c.8-.9 1.2-2 1.2-3.2a6 6 0 0 0-9.3-5"/><path d="m2 2 20 20"/><path d="M6.3 6.3a4.67 4.67 0 0 0 1.2 5.2c.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+        '☏': '<path d="m16 2 6 6"/><path d="m22 2-6 6"/><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>',
+        '✾': '<path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/>',
+        '⧗': '<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+        '✄': '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
+        '☠': '<path d="m12.5 17-.5-1-.5 1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/>',
+        'ϟ': '<path d="M10.768 5.111 13.44 2.44a1.5 1.5 0 0 1 2.474 1.561l-1.633 4.625"/><path d="m18.889 13.232.672-.672A1.5 1.5 0 0 0 18.5 10h-2.844"/><path d="m2 2 20 20"/><path d="m7.94 7.94-3.5 3.499A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l5.5-5.5"/>',
+        '✖': '<path d="M12.409 5.824c-.702.792-1.15 1.496-1.415 2.166l2.153 2.156a.5.5 0 0 1 0 .707l-2.293 2.293a.5.5 0 0 0 0 .707L12 15"/><path d="M13.508 20.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5a5.5 5.5 0 0 1 9.591-3.677.6.6 0 0 0 .818.001A5.5 5.5 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5z"/>',
     };
 
     // 드물게 나오는 대길·대흉. 징조가 뜰 때 이 확률로 이쪽에서 뽑고, 점수는 두 배다.
@@ -840,6 +886,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     };
 
     // ---------- 징조 ----------
+    // 징조를 끄면 새로 뽑지도, 예전 징조를 다시 쓰거나 보여 주지도 않는다.
+    function omenOn() {
+        return Boolean(OMEN_RATES[getSettings().omenRate]);
+    }
+
     function getMsgOmen(msg) {
         if (!msg || msg.is_user) return null;
         const sw = msg.swipe_id ?? 0;
@@ -955,7 +1006,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     }
 
     function pickOmenForGeneration(saved, base, type) {
-        if (type === 'quiet' || type === 'impersonate' || type === 'continue') return null;
+        if (!omenOn() || type === 'quiet' || type === 'impersonate' || type === 'continue') return null;
         const last = saved[saved.length - 1];
         // 다시 생성할 때는 그 답변에 이미 붙은 징조를 그대로 쓴다 (원하는 징조가 나올 때까지 돌리는 것 방지).
         if ((type === 'swipe' || type === 'regenerate') && last && !last.is_user) {
@@ -1027,9 +1078,18 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return `${getChatKey()}#${e.msgIdx}#${swipe}#${e.omen.id}`;
     }
 
+    // 레터 테마는 선 아이콘, 삼국지는 한자. 칩처럼 작은 자리에 쓴다.
+    function omenGlyph(o) {
+        if (o.theme === 'samgukji') return escapeHtml(o.rare ? (o.kind === 'good' ? '大吉' : '大凶') : (o.kind === 'good' ? '吉' : '凶'));
+        const icon = OMEN_ICONS[o.seal];
+        return icon ? `<svg class="msb-omen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>` : escapeHtml(o.seal);
+    }
+
     function renderOmenSeal(omen, size = '') {
+        const cls = `msb-omen-seal is-${omen.kind} is-${omen.theme} ${omen.rare ? 'is-rare' : ''} ${size}`;
+        if (omen.theme !== 'samgukji') return `<span class="${cls}" aria-hidden="true">${omenGlyph(omen)}</span>`;
         const chars = Array.from(omen.seal);
-        return `<span class="msb-omen-seal is-${omen.kind} is-${omen.theme} ${size}" aria-hidden="true">${chars.map((c) => `<i>${escapeHtml(c)}</i>`).join('')}</span>`;
+        return `<span class="${cls}" aria-hidden="true">${chars.map((c) => `<i>${escapeHtml(c)}</i>`).join('')}</span>`;
     }
 
     // 답변이 오면 한 줄 바 위로 패가 몇 장 돌다가 낙관이 찍히듯 멈춘다.
@@ -1084,6 +1144,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     }
 
     function notifyOmen(hasProclaim) {
+        if (!omenOn()) return;
         const { latest, missingLatest } = collectHistory();
         if (!latest?.omen || missingLatest) return;
         const key = omenKey(latest);
@@ -2027,9 +2088,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue" data-action="open-user">${L.virtue} +${vData.delta}</div>`);
         }
 
-        const omenNow = latest.omen && !missingLatest ? latest.omen : null;
+        const omenNow = omenOn() && latest.omen && !missingLatest ? latest.omen : null;
         const omenChip = omenNow
-            ? `<div role="button" tabindex="0" class="msb-chip msb-omen-chip is-${omenNow.kind} ${omenNow.rare ? 'is-rare' : ''}" data-action="open-user" title="${escapeHtml(`${omenNow.name} · ${omenNow.desc}`)}"><b>${omenNow.theme === 'samgukji' ? (omenNow.rare ? (omenNow.kind === 'good' ? '大吉' : '大凶') : (omenNow.kind === 'good' ? '吉' : '凶')) : escapeHtml(omenNow.seal)}</b>${omenNow.theme === 'samgukji' ? escapeHtml(omenNow.seal) : (omenNow.kind === 'good' ? '행운' : '불운')}</div>`
+            ? `<div role="button" tabindex="0" class="msb-chip msb-omen-chip is-${omenNow.kind} ${omenNow.rare ? 'is-rare' : ''}" data-action="open-user" title="${escapeHtml(`${omenNow.name} · ${omenNow.desc}`)}"><b>${omenGlyph(omenNow)}</b>${omenNow.theme === 'samgukji' ? escapeHtml(omenNow.seal) : (omenNow.kind === 'good' ? '행운' : '불운')}</div>`
             : '';
 
         const missingChip = (s.showRecoverBtn && missingLatest)
@@ -2512,8 +2573,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         chips.push(`<span class="msb-log-chip msb-virtue-chip">${L.virtue} +${e.virtue.delta} · ${escapeHtml(e.virtue.reason)}</span>`);
                     }
 
-                    if (e.omen) {
-                        chips.unshift(`<span class="msb-log-chip msb-omen-chip is-${e.omen.kind}"><b>${e.omen.theme === 'samgukji' ? (e.omen.kind === 'good' ? '吉' : '凶') : escapeHtml(e.omen.seal)}</b>${escapeHtml(e.omen.name)}</span>`);
+                    if (e.omen && omenOn()) {
+                        chips.unshift(`<span class="msb-log-chip msb-omen-chip is-${e.omen.kind}"><b>${omenGlyph(e.omen)}</b>${escapeHtml(e.omen.name)}</span>`);
                     }
 
                     const metaText = e.time; // 장소는 위 구분선에 있음
@@ -3048,6 +3109,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         root.querySelectorAll('[data-set-detail]').forEach((btn) => {
             btn.classList.toggle('is-active', btn.dataset.setDetail === s.detailMode);
         });
+        const demo = root.querySelector('#msb-detail-demo');
+        if (demo) demo.innerHTML = renderDetailDemo(s.detailMode, theme === 'samgukji');
 
         const tab = state.settingsTab === 'story' || state.settingsTab === 'act' || state.settingsTab === 'adv' ? state.settingsTab : 'look';
         root.querySelectorAll('[data-set-tab]').forEach((btn) => {
@@ -3108,6 +3171,21 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             injectBadge.innerHTML = `<span class="msb-t">${s.injectPrompt ? '자동 주입 중' : '주입 꺼짐'}</span>`;
             injectBadge.classList.toggle('is-on', Boolean(s.injectPrompt));
         }
+    }
+
+    // 설정: 인물 정보 표시를 고르면 인물 탭에 어떤 줄이 보이는지 예시로 보여 준다.
+    function renderDetailDemo(mode, isSamgukji) {
+        const sample = isSamgukji
+            ? { 외형: '팔 척 장신, 대춧빛 얼굴', 복장: '녹색 전포에 청룡언월도', 자세: '수염을 쓸며 서 있음', 능력치: '통솔 90 · 무력 97 · 지력 75', 소지품: '청룡언월도, 적토마' }
+            : { 외형: '큰 키, 살짝 젖은 앞머리', 복장: '회색 후드티에 청바지', 자세: '난간에 기대 휴대폰을 봄', 능력치: '체력 70 · 눈치 85 · 말솜씨 60', 소지품: '우산, 식은 커피' };
+        const keys = { slim: ['능력치', '소지품'], outfit: ['복장', '능력치', '소지품'], full: ['외형', '복장', '자세', '능력치', '소지품'] }[mode] || ['능력치', '소지품'];
+        const all = ['외형', '복장', '자세', '능력치', '소지품'];
+        const rows = all.map((k) => {
+            const on = keys.includes(k);
+            return `<div class="msb-dd-row ${on ? '' : 'is-off'}"><span class="msb-dd-k">${k}</span><span class="msb-dd-v">${on ? escapeHtml(sample[k]) : '안 보여요'}</span></div>`;
+        }).join('');
+        const note = { slim: '감정·호감도·속마음과 능력치·소지품만', outfit: '간단히에 복장을 더해서', full: '외형·복장·자세까지 모두' }[mode] || '';
+        return `<div class="msb-dd-note">인물 탭 예시 · ${note}</div>${rows}`;
     }
 
     function mountSettingsPanel() {
@@ -3182,6 +3260,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                     <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="outfit"><span class="msb-t">복장까지</span></div>
                                     <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="full"><span class="msb-t">전부</span></div>
                                 </div>
+                                <div class="msb-detail-demo" id="msb-detail-demo" aria-live="polite"></div>
                             </div>
 
                             <div class="msb-set-block msb-only-samgukji">
@@ -3202,9 +3281,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             </div>
 
                             <div class="msb-set-block">
-                                <div class="msb-set-label">징조 <small>답변마다 길조·흉조가 나올 확률이에요</small></div>
+                                <div class="msb-set-label">징조 <small>답변마다 길조·흉조가 얼마나 자주 나올지 골라요</small></div>
                                 <div class="msb-seg-group msb-seg-4">
-                                    ${OMEN_RATE_LABELS.map(([key, label]) => `<div role="button" tabindex="0" class="msb-seg-btn" data-set-omen="${key}"><span class="msb-t">${label}${OMEN_RATES[key] ? ` <small>${Math.round(OMEN_RATES[key] * 100)}%</small>` : ''}</span></div>`).join('')}
+                                    ${OMEN_RATE_LABELS.map(([key, label]) => `<div role="button" tabindex="0" class="msb-seg-btn" data-set-omen="${key}"><span class="msb-t">${label}</span></div>`).join('')}
                                 </div>
                             </div>
 
