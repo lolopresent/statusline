@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.6.1'; // manifest.json 과 같이 올린다
+    const VERSION = '1.6.2'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
