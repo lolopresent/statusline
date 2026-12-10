@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.5.1'; // manifest.json 과 같이 올린다
+    const VERSION = '1.6.0'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -75,6 +75,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         eventEffect: true,      // 삼국지 테마의 격문·교지 연출
         trimHistory: true,      // 지난 상태 기록은 최근 것만 AI에게 보냄
         moralLimit: 100,        // 업보·선행 발동 기준: 50 | 70 | 100
+        omenRate: 'some',       // 징조 빈도: off | rare | some | often
+        omenTilt: true,         // 덕망·악명에 따라 길조·흉조 비율을 기울인다
         perChatPrefs: true,
         chatPrefs: {},
         theme: 'letter',        // 'letter' | 'samgukji'
@@ -92,9 +94,32 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     const REPUTE_KEYS = [['wei', '위'], ['shu', '촉'], ['wu', '오']];
 
     // 칭호: 위에서부터 먼저 맞는 것을 얻는다. k·v는 악명·덕망이 발동 기준의 몇 %인지, r은 세력 평판.
+    // 맨 위쪽은 그 턴에만 일어나는 일(징조·발동·이정표), 아래로 갈수록 오래 유지되는 상태다.
+    // 격문·교지는 { kFired: true } 같은 일부 값만으로도 칭호를 찾으므로, 없는 값은 거짓이 되게 쓴다.
     const TITLES = [
+        { name: '천명을 받은 자', how: '길조를 일곱 번 받음', test: (c) => c.omen === 'good' && c.og >= 7 },
+        { name: '천벌을 거스르는 자', how: '흉조를 일곱 번 겪음', test: (c) => c.omen === 'bad' && c.ob >= 7 },
+        { name: '길흉을 다스리는 자', how: '길조·흉조를 각각 다섯 번 이상', test: (c) => Boolean(c.omen) && c.og >= 5 && c.ob >= 5 },
+        { name: '하늘과 땅의 심판을 받은 자', how: '보답과 응보를 모두 한 번 이상 겪음', test: (c) => (c.kFired || c.vFired) && c.kTrig >= 1 && c.vTrig >= 1 },
+        { name: '보답이 겹친 자', how: '덕망 보답이 두 번 이상 발동', test: (c) => c.vFired && c.vTrig >= 2 },
+        { name: '업보를 거듭 치른 자', how: '악명 응보가 두 번 이상 발동', test: (c) => c.kFired && c.kTrig >= 2 },
         { name: '하늘이 돕는 자', how: '덕망 보답이 발동', test: (c) => c.vFired },
         { name: '업화를 넘은 자', how: '악명 응보가 발동', test: (c) => c.kFired },
+        { name: '천하를 주유한 자', how: '이야기가 200회에 닿음', test: (c) => c.turns === 200 },
+        { name: '백 일의 여정', how: '이야기가 100회에 닿음', test: (c) => c.turns === 100 },
+        { name: '오십 고개를 넘은 자', how: '이야기가 50회에 닿음', test: (c) => c.turns === 50 },
+        { name: '첫걸음을 뗀 자', how: '이야기가 10회에 닿음', test: (c) => c.turns === 10 },
+        { name: '불사신', how: '기력이 5 이하로 떨어졌다가 버팀', test: (c) => c.hp != null && c.hp > 0 && c.hp <= 5 },
+        { name: '하늘의 총애를 받은 자', how: '길조를 세 번 받음', test: (c) => c.omen === 'good' && c.og >= 3 },
+        { name: '흉성을 짊어진 자', how: '흉조를 세 번 겪음', test: (c) => c.omen === 'bad' && c.ob >= 3 },
+        { name: '길조를 만난 자', how: '처음으로 길조를 받음', test: (c) => c.omen === 'good' && c.og === 1 },
+        { name: '흉조를 본 자', how: '처음으로 흉조를 겪음', test: (c) => c.omen === 'bad' && c.ob === 1 },
+        { name: '피로 쓴 이름', how: '악명이 한 번에 10 이상 오름', test: (c) => c.kDelta >= 10 },
+        { name: '은혜를 베푼 자', how: '덕망이 한 번에 10 이상 오름', test: (c) => c.vDelta >= 10 },
+        { name: '배신의 낙인', how: '한 나라 평판이 한 번에 15 이상 떨어짐', test: (c) => c.rDrop >= 15 },
+        { name: '떠오르는 이름', how: '한 나라 평판이 한 번에 10 이상 오름', test: (c) => c.rUp >= 10 },
+        { name: '천하를 떠도는 자', how: '열다섯 번째 새 고장에 발을 들임', test: (c) => c.newLoc && c.locs === 15 },
+        { name: '발 넓은 나그네', how: '일곱 번째 새 고장에 발을 들임', test: (c) => c.newLoc && c.locs === 7 },
         { name: '천하의 영웅', how: '악명과 덕망 모두 70% 이상', test: (c) => c.k >= 70 && c.v >= 70 },
         { name: '천하의 역적', how: '악명 90% 이상', test: (c) => c.k >= 90 },
         { name: '만인의 은인', how: '덕망 90% 이상', test: (c) => c.v >= 90 },
@@ -102,25 +127,38 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         { name: '인덕의 군자', how: '덕망 70% 이상', test: (c) => c.v >= 70 },
         { name: '천하의 공적', how: '세 나라 평판이 모두 20 이하', test: (c) => c.r && Math.max(...c.r) <= 20 },
         { name: '천하의 명사', how: '세 나라 평판이 모두 70 이상', test: (c) => c.r && Math.min(...c.r) >= 70 },
+        { name: '난세의 이단아', how: '한 나라 평판 80 이상, 다른 나라 10 이하', test: (c) => c.r && Math.max(...c.r) >= 80 && Math.min(...c.r) <= 10 },
         { name: '의리의 맹주', how: '세 명 이상과 도원결의', test: (c) => c.bond >= 3 },
         { name: '도원의 삼형제', how: '두 명과 도원결의', test: (c) => c.bond === 2 },
+        { name: '적과 벗 사이', how: '도원결의한 이와 원수가 함께 곁에 있음', test: (c) => c.bond >= 1 && c.foes >= 1 },
         { name: '도원의 의형제', how: '한 명과 도원결의 (신임 90 이상)', test: (c) => c.bond === 1 },
         { name: '사선을 넘은 자', how: '기력이 10 이하로 떨어졌다가 버팀', test: (c) => c.hp != null && c.hp > 0 && c.hp <= 10 },
         { name: '위의 상빈', how: '위나라 평판 80 이상', test: (c) => c.r && c.r[0] >= 80 && c.r[0] === Math.max(...c.r) },
         { name: '촉의 지기', how: '촉나라 평판 80 이상', test: (c) => c.r && c.r[1] >= 80 && c.r[1] === Math.max(...c.r) },
         { name: '오의 귀빈', how: '오나라 평판 80 이상', test: (c) => c.r && c.r[2] >= 80 && c.r[2] === Math.max(...c.r) },
         { name: '양국의 빈객', how: '두 나라 평판이 70 이상', test: (c) => c.r && c.r.filter((x) => x >= 70).length >= 2 },
+        { name: '천하삼분의 열쇠', how: '세 나라 평판이 모두 60 이상', test: (c) => c.r && Math.min(...c.r) >= 60 },
+        { name: '삼국의 중재자', how: '세 나라 평판이 모두 55 이상, 차이 10 이하', test: (c) => c.r && Math.min(...c.r) >= 55 && Math.max(...c.r) - Math.min(...c.r) <= 10 },
         { name: '조조의 눈엣가시', how: '위나라 평판 10 이하', test: (c) => c.r && c.r[0] <= 10 && c.r[0] === Math.min(...c.r) },
         { name: '한실의 역도', how: '촉나라 평판 10 이하', test: (c) => c.r && c.r[1] <= 10 && c.r[1] === Math.min(...c.r) },
         { name: '강동의 불청객', how: '오나라 평판 10 이하', test: (c) => c.r && c.r[2] <= 10 && c.r[2] === Math.min(...c.r) },
+        { name: '천하의 인재를 품은 자', how: '심복 이상 인물이 5명 이상', test: (c) => c.loyal >= 5 },
         { name: '인재를 모으는 자', how: '심복 이상 인물이 3명 이상', test: (c) => c.loyal >= 3 },
+        { name: '만인의 원수', how: '원수(신임 20 미만) 인물이 4명 이상', test: (c) => c.foes >= 4 },
         { name: '원한을 산 자', how: '원수(신임 20 미만) 인물이 2명 이상', test: (c) => c.foes >= 2 },
+        { name: '고립무원', how: '곁의 인물 3명 이상이 모두 신임 40 미만', test: (c) => c.cast >= 3 && c.minAff < 40 && c.maxAff < 40 },
+        { name: '사랑받는 자', how: '곁의 인물 4명 이상이 모두 신임 60 이상', test: (c) => c.cast >= 4 && c.minAff >= 60 },
         { name: '두 얼굴의 책략가', how: '악명과 덕망 모두 50% 이상', test: (c) => c.k >= 50 && c.v >= 50 },
         { name: '야심의 효웅', how: '악명 50% 이상', test: (c) => c.k >= 50 && c.k >= c.v },
         { name: '어진 선비', how: '덕망 50% 이상', test: (c) => c.v >= 50 },
         { name: '속 모를 나그네', how: '악명과 덕망 모두 30% 이상', test: (c) => c.k >= 30 && c.v >= 30 },
+        { name: '선악을 저울질하는 자', how: '악명·덕망 모두 10% 이상, 차이 5% 이내', test: (c) => c.k >= 10 && c.v >= 10 && Math.abs(c.k - c.v) <= 5 },
         { name: '저잣거리 모사꾼', how: '악명 30% 이상', test: (c) => c.k >= 30 },
         { name: '의로운 협객', how: '덕망 30% 이상', test: (c) => c.v >= 30 },
+        { name: '맑은 물 같은 자', how: '악명 0을 스무 턴 동안 지킴', test: (c) => c.kZero >= 20 },
+        { name: '그림자 속 인물', how: '덕망 0, 악명 10% 이상', test: (c) => c.v === 0 && c.k >= 10 },
+        { name: '때 묻지 않은 자', how: '악명 0, 덕망 10% 이상', test: (c) => c.k === 0 && c.v >= 10 },
+        { name: '무쇠 같은 자', how: '기력 100을 열 턴 동안 지킴', test: (c) => c.fullHp >= 10 },
         { name: '이름 없는 나그네', how: '처음 시작할 때', test: () => false },
     ];
     const FIRST_TITLE = TITLES[TITLES.length - 1].name;
@@ -130,23 +168,52 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const limit = getMoralLimit();
         const earned = new Set([FIRST_TITLE]);
         let current = FIRST_TITLE;
-        for (const e of entries) {
+        let og = 0, ob = 0, kTrig = 0, vTrig = 0, kZero = 0, fullHp = 0;
+        const places = new Set();
+        let prevE = null;
+        entries.forEach((e, i) => {
+            if (e.omen?.kind === 'good') og++;
+            if (e.omen?.kind === 'bad') ob++;
+            if (e.karma.triggered) kTrig++;
+            if (e.virtue.triggered) vTrig++;
+            kZero = e.karma.value === 0 ? kZero + 1 : 0;
+            fullHp = (e.user?.hp ?? null) >= 100 ? fullHp + 1 : 0;
+            const place = String(e.location || '').split(/[·,\s]/)[0];
+            const newLoc = Boolean(place) && !places.has(place);
+            if (newLoc) places.add(place);
+            const r = e.repute ? REPUTE_KEYS.map(([key]) => e.repute[key]) : null;
+            const pr = prevE?.repute ? REPUTE_KEYS.map(([key]) => prevE.repute[key]) : null;
+            const rDiffs = r && pr ? r.map((x, j) => x - pr[j]) : [];
+            const affs = (e.chars || []).map((x) => x.affinity).filter((x) => x != null);
             const c = {
                 k: (e.karma.value / limit) * 100,
                 v: (e.virtue.value / limit) * 100,
                 kFired: e.karma.triggered,
                 vFired: e.virtue.triggered,
-                r: e.repute ? REPUTE_KEYS.map(([key]) => e.repute[key]) : null,
+                r,
                 bond: (e.chars || []).filter((x) => x.affinity >= 90).length,
                 loyal: (e.chars || []).filter((x) => x.affinity >= 75).length,
                 foes: (e.chars || []).filter((x) => x.affinity != null && x.affinity < 20).length,
                 hp: e.user?.hp ?? null,
+                omen: e.omen?.kind || null,
+                og, ob, kTrig, vTrig, kZero, fullHp,
+                turns: i + 1,
+                kDelta: e.karma.triggered ? 0 : (e.karma.delta || 0),
+                vDelta: e.virtue.triggered ? 0 : (e.virtue.delta || 0),
+                rUp: rDiffs.length ? Math.max(...rDiffs) : 0,
+                rDrop: rDiffs.length ? -Math.min(...rDiffs) : 0,
+                locs: places.size,
+                newLoc: newLoc && i > 0,
+                cast: affs.length,
+                minAff: affs.length ? Math.min(...affs) : 0,
+                maxAff: affs.length ? Math.max(...affs) : 0,
             };
+            prevE = e;
             const hit = TITLES.find((t) => t.test(c));
-            if (!hit) continue;
+            if (!hit) return;
             current = hit.name;
             earned.add(hit.name);
-        }
+        });
         return { current, earned };
     }
 
@@ -167,16 +234,128 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         ya:  { hanja: '野', hangul: '야', title: '재야 (野)', desc: '어느 진영에도 속하지 않은 무소속·야인·민간 인물' },
     };
 
+    // 징조: 답변마다 정한 확률로 길조·흉조를 하나 뽑아 AI에게 알리고, 그 답변 메시지에 저장한다.
+    // [낙관 글자, 제목, 뜻, AI에게 알릴 장면]
+    const OMEN_RATES = { off: 0, rare: 0.1, some: 0.2, often: 0.35 };
+    const OMEN_RATE_LABELS = [['off', '끔'], ['rare', '드물게'], ['some', '가끔'], ['often', '자주']];
+    const OMEN_POINTS = 5;
+    const OMEN_POOL = {
+        samgukji: {
+            good: [
+                ['麒麟', '기린이 나타났어요', '어진 이가 일어설 징조', '상서로운 신수 기린이 들판에 모습을 드러냈다'],
+                ['鳳凰', '봉황이 날아올랐어요', '귀인을 만날 징조', '봉황이 오색 깃을 펼치고 하늘을 가로질렀다'],
+                ['黃龍', '황룡이 솟았어요', '큰 뜻이 이루어질 징조', '강물을 가르고 황룡이 솟아 하늘로 올랐다'],
+                ['瑞雲', '오색구름이 걸렸어요', '하늘이 돕는 징조', '하늘에 오색구름이 길게 드리웠다'],
+                ['甘露', '감로가 내렸어요', '막힌 일이 풀릴 징조', '풀잎마다 달콤한 이슬이 맺혔다'],
+                ['白鹿', '흰 사슴이 나타났어요', '덕이 널리 알려질 징조', '눈처럼 흰 사슴이 길을 가로질러 갔다'],
+                ['瑞雪', '서설이 내렸어요', '풍년이 들 징조', '때맞춰 상서로운 눈이 소복이 내렸다'],
+                ['嘉禾', '한 줄기에 이삭이 여럿', '곳간이 가득 찰 징조', '한 줄기에 이삭이 여럿 달린 벼가 발견되었다'],
+                ['靈芝', '영지가 돋았어요', '기력이 돌아올 징조', '오래된 나무 밑동에 붉은 영지가 돋았다'],
+                ['景星', '경성이 빛나요', '현자가 찾아올 징조', '밤하늘에 상서로운 별 경성이 밝게 빛났다'],
+                ['彩虹', '쌍무지개가 떴어요', '화해가 찾아올 징조', '비 갠 하늘에 쌍무지개가 걸렸다'],
+                ['白虎', '백호가 길을 지켜요', '적이 물러갈 징조', '흰 범이 진영 서쪽 언덕에 앉아 길을 지켰다'],
+                ['玄龜', '검은 거북이 떠올랐어요', '오래 살아남을 징조', '등에 무늬가 새겨진 검은 거북이 물 위로 떠올랐다'],
+                ['醴泉', '단샘이 솟았어요', '백성이 따를 징조', '마른 땅에서 단맛 나는 샘이 솟았다'],
+                ['祥鶴', '학이 무리 지어 날아요', '좋은 벗이 생길 징조', '학 떼가 머리 위를 맴돌며 길게 울었다'],
+                ['朱雀', '주작이 남쪽을 날아요', '남쪽 길이 열릴 징조', '붉은 새 주작이 남쪽 하늘을 날아갔다'],
+                ['河圖', '그림 새긴 돌이 나왔어요', '계책이 떠오를 징조', '강가에서 신비한 그림이 새겨진 돌이 나왔다'],
+                ['連理', '두 나뭇가지가 이어졌어요', '인연이 맺어질 징조', '서로 다른 두 나무의 가지가 하나로 이어졌다'],
+                ['金光', '동쪽에 금빛이 서려요', '출진이 순조로울 징조', '새벽 동쪽 하늘에 금빛 서기가 서렸다'],
+                ['喜鵲', '까치가 울어요', '반가운 소식이 올 징조', '까치가 문 앞 나무에 앉아 연신 울었다'],
+                ['東風', '동남풍이 불어요', '화공이 통할 징조', '철 아닌 동남풍이 거세게 불기 시작했다'],
+                ['春雷', '봄 우레가 울려요', '새 일이 움틀 징조', '맑은 하늘에 봄 우레가 낮게 울렸다'],
+                ['吉夢', '길몽을 꿨어요', '바라던 일이 이뤄질 징조', '해를 품에 안는 길몽을 꾸었다'],
+                ['明月', '보름달이 밝아요', '진심이 통할 징조', '구름 한 점 없이 보름달이 환하게 떴다'],
+                ['麥秀', '보리가 두 번 팼어요', '군량이 넉넉할 징조', '한 해에 보리가 두 번 영글었다'],
+                ['老人', '노인성이 보여요', '목숨을 건질 징조', '남쪽 하늘 낮게 노인성이 또렷이 보였다'],
+                ['神龜', '거북 등에 글자가', '하늘의 뜻을 얻을 징조', '거북 등딱지에 글자 같은 무늬가 드러났다'],
+                ['騶虞', '추우가 나타났어요', '어진 정치가 펼쳐질 징조', '살생하지 않는 신수 추우가 숲에서 나왔다'],
+            ],
+            bad: [
+                ['彗星', '혜성이 떨어졌어요', '큰 별이 질 징조', '꼬리 긴 혜성이 하늘을 가르며 떨어졌다'],
+                ['赤月', '달이 붉게 물들었어요', '피를 볼 징조', '달이 핏빛으로 붉게 물들었다'],
+                ['群烏', '까마귀 떼가 울어요', '배신이 다가올 징조', '까마귀 떼가 진영 위를 돌며 시끄럽게 울었다'],
+                ['旗折', '깃대가 부러졌어요', '출진을 미룰 징조', '바람도 없는데 대장기 깃대가 뚝 부러졌다'],
+                ['日蝕', '해가 먹혔어요', '주군이 위태로울 징조', '한낮에 해가 검게 먹혀 들어갔다'],
+                ['馬嘶', '말이 밤새 울어요', '전장에서 다칠 징조', '군마들이 밤새 불안하게 울부짖었다'],
+                ['血雨', '핏빛 비가 내려요', '큰 싸움이 벌어질 징조', '붉은 빛이 도는 비가 쏟아졌다'],
+                ['城崩', '성벽이 무너졌어요', '지키던 것을 잃을 징조', '멀쩡하던 성벽 한쪽이 소리 없이 무너졌다'],
+                ['將星', '장성이 흔들려요', '장수가 쓰러질 징조', '장수의 운을 뜻하는 별이 희미하게 흔들렸다'],
+                ['白虹', '흰 무지개가 해를 꿰었어요', '자객이 노릴 징조', '흰 무지개가 해를 꿰뚫듯 걸렸다'],
+                ['地動', '땅이 흔들려요', '기반이 무너질 징조', '발밑의 땅이 크게 흔들렸다'],
+                ['枯井', '우물이 말랐어요', '군량이 끊길 징조', '진영의 우물이 하룻밤 새 바닥을 드러냈다'],
+                ['梟鳴', '올빼미가 지붕에서 울어요', '집안에 화가 미칠 징조', '올빼미가 지붕 위에서 음산하게 울었다'],
+                ['狂風', '광풍에 장막이 찢어졌어요', '계책이 새어 나갈 징조', '광풍이 불어 장막이 찢어졌다'],
+                ['雙日', '해가 둘 떴어요', '두 주인이 다툴 징조', '하늘에 해가 둘 뜬 듯한 기이한 빛이 보였다'],
+                ['鏡裂', '거울이 갈라졌어요', '인연이 끊어질 징조', '아끼던 청동 거울에 금이 갔다'],
+                ['夜哭', '밤에 곡소리가 들려요', '상복을 입을 징조', '아무도 없는 밤에 곡소리가 들려왔다'],
+                ['蝗災', '메뚜기 떼가 덮쳤어요', '민심이 흉흉해질 징조', '메뚜기 떼가 하늘을 덮고 들판을 쓸었다'],
+                ['凶夢', '흉몽을 꿨어요', '가까운 이가 해칠 징조', '이가 빠지는 흉몽을 꾸었다'],
+                ['黑氣', '검은 기운이 서려요', '복병이 숨은 징조', '진영 위에 검은 기운이 낮게 서렸다'],
+                ['弓絶', '활시위가 끊어졌어요', '싸움에서 밀릴 징조', '당기지도 않은 활시위가 툭 끊어졌다'],
+                ['雷霆', '마른하늘에 벼락', '윗사람의 노여움을 살 징조', '마른하늘에 벼락이 내리쳤다'],
+                ['赤星', '붉은 별이 서쪽에 떠요', '서쪽에서 화가 올 징조', '서쪽 하늘에 붉은 별이 떠올랐다'],
+                ['犬吠', '개들이 허공에 짖어요', '원혼이 따라붙은 징조', '개들이 아무것도 없는 허공을 보고 짖었다'],
+                ['鼎沸', '솥이 저절로 끓어요', '내분이 일어날 징조', '불도 때지 않은 솥이 저절로 끓어올랐다'],
+                ['木鳴', '나무가 울어요', '오랜 터를 떠날 징조', '오래된 나무가 밤새 신음하듯 울었다'],
+                ['墨雲', '먹구름이 진영을 덮어요', '길이 막힐 징조', '먹구름이 진영 위로 낮게 내려앉았다'],
+                ['妖狐', '여우가 사람처럼 울어요', '간신이 끼어들 징조', '여우가 사람 목소리처럼 울었다'],
+            ],
+        },
+        letter: {
+            good: [
+                ['☘', '네잎클로버를 찾았어요', '뜻밖의 행운이 올 징조', '길가에서 네잎클로버를 발견했다'],
+                ['☆', '별똥별을 봤어요', '소원이 닿을 징조', '밤하늘에 별똥별이 길게 떨어졌다'],
+                ['❀', '창가에 꽃이 피었어요', '새 시작이 순조로울 징조', '창가 화분에 첫 꽃이 피었다'],
+                ['⌒', '무지개가 떴어요', '다툼이 풀릴 징조', '비 갠 하늘에 무지개가 떴다'],
+                ['❄', '첫눈이 내려요', '설레는 일이 생길 징조', '올해 첫눈이 소복이 내리기 시작했다'],
+                ['♪', '좋아하는 노래가 흘러요', '마음이 통할 징조', '어디선가 좋아하는 노래가 흘러나왔다'],
+                ['✉', '반가운 편지가 왔어요', '기다리던 소식이 올 징조', '오래 연락이 없던 이에게서 반가운 편지가 왔다'],
+                ['☀', '구름 사이로 햇살이', '일이 술술 풀릴 징조', '흐린 하늘 사이로 햇살이 쏟아졌다'],
+                ['♡', '하트 모양 구름', '고백이 이루어질 징조', '하늘에 하트 모양 구름이 떠 있었다'],
+                ['✿', '나비가 어깨에 앉았어요', '귀한 손님이 올 징조', '하얀 나비가 날아와 어깨에 앉았다'],
+                ['☽', '보름달이 떴어요', '숨은 마음이 드러날 징조', '보름달이 유난히 크고 밝게 떴다'],
+                ['✧', '잃어버린 물건을 찾았어요', '놓친 인연이 돌아올 징조', '한참 찾던 물건이 뜻밖의 곳에서 나왔다'],
+                ['ฅ', '길고양이가 따라와요', '좋은 인연이 붙을 징조', '길고양이가 졸졸 따라오며 몸을 비볐다'],
+                ['✓', '신호등이 연달아 초록불', '막힘없이 나아갈 징조', '가는 길마다 신호등이 연달아 초록불이었다'],
+                ['❦', '커피에 하트 거품', '오늘 하루가 다정할 징조', '받아 든 커피 거품이 하트 모양이었다'],
+                ['✶', '오늘의 운세 1등', '바라던 일이 이뤄질 징조', '오늘의 운세에서 1등을 했다'],
+                ['❁', '벚꽃잎이 손에 내려앉았어요', '사랑이 시작될 징조', '떨어지는 벚꽃잎이 손바닥에 내려앉았다'],
+                ['☼', '아침 일찍 눈이 떠졌어요', '기운이 넘칠 징조', '알람보다 먼저 개운하게 눈이 떠졌다'],
+            ],
+            bad: [
+                ['◐', '검은 고양이가 지나가요', '조심해야 할 징조', '검은 고양이가 앞길을 가로질러 갔다'],
+                ['✕', '거울이 깨졌어요', '오해가 생길 징조', '손거울이 떨어져 금이 갔다'],
+                ['∿', '신발끈이 끊어졌어요', '계획이 어긋날 징조', '걷던 중에 신발끈이 툭 끊어졌다'],
+                ['◷', '시계가 멈췄어요', '기다림이 길어질 징조', '벽시계가 어느새 멈춰 있었다'],
+                ['☂', '갑자기 비가 쏟아져요', '약속이 틀어질 징조', '맑던 하늘에서 갑자기 비가 쏟아졌다'],
+                ['▯', '배터리가 1%', '연락이 끊길 징조', '휴대폰 배터리가 1%만 남았다'],
+                ['◌', '단추가 떨어졌어요', '체면이 상할 징조', '중요한 날 옷 단추가 떨어졌다'],
+                ['◑', '그믐달이 떠요', '마음이 어두워질 징조', '가느다란 그믐달이 떠 있었다'],
+                ['⋯', '답장이 오지 않아요', '엇갈림이 생길 징조', '보낸 메시지에 답장이 오지 않았다'],
+                ['⌀', '우산을 두고 왔어요', '곤란을 겪을 징조', '하필 우산을 두고 나왔다'],
+                ['✗', '컵이 깨졌어요', '다툼이 날 징조', '손에서 컵이 미끄러져 깨졌다'],
+                ['♨', '커피를 쏟았어요', '하루가 꼬일 징조', '아끼는 옷에 커피를 쏟았다'],
+                ['☁', '먹구름이 몰려와요', '불안이 짙어질 징조', '먹구름이 빠르게 몰려왔다'],
+                ['↯', '전등이 깜빡여요', '숨긴 일이 들킬 징조', '방 전등이 이유 없이 깜빡였다'],
+                ['☏', '낯선 번호의 부재중 전화', '불청객이 올 징조', '모르는 번호로 부재중 전화가 여러 통 와 있었다'],
+                ['✾', '꽃이 시들었어요', '마음이 식을 징조', '받았던 꽃이 하루 만에 시들었다'],
+                ['⌛', '버스를 눈앞에서 놓쳤어요', '때를 놓칠 징조', '타려던 버스가 눈앞에서 떠났다'],
+                ['✄', '머리를 망쳤어요', '자신감이 꺾일 징조', '머리 손질이 엉망이 되었다'],
+            ],
+        },
+    };
+
     const KAOMOJI_DB = [
-        { k: ['설렘', '두근', '심쿵', '호감', '사랑', '애정', '좋아', '반함', '연심'], v: ['(♡˙︶˙♡)', '(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '(｡♥‿♥｡)', '(˶˃ ᵕ ˂˶)', '(♡ˊ͈ ꒳ ˋ͈)', '(///∇///)', '( ˶ˆ꒳ˆ˵ )', '(*ﾉωﾉ)', '( ˘ ³˘)♥', '(♡˙³˙)'] },
-        { k: ['기쁨', '행복', '즐거', '신남', '환희', '미소', '웃음', '유쾌', '기분좋'], v: ['(≧▽≦)', '( ˙꒳​˙ )', '(*^▽^*)', '(๑˃̵ᴗ˂̵)و', '(✿◠‿◠)', '(´▽`ʃ♡ƪ)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', '٩(ˊᗜˋ*)و', '(❁´◡`❁)', '(•̀ᴗ•́)و'] },
+        { k: ['설렘', '두근', '심쿵', '호감', '사랑', '애정', '좋아', '반함', '연심'], v: ['(♡˙︶˙♡)', '(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '(｡♥‿♥｡)', '(˶˃ ᵕ ˂˶)', '(♡ˊ͈ ꒳ ˋ͈)', '(///∇///)', '( ˶ˆ꒳ˆ˵ )', '(*ﾉωﾉ)', '( ˘ ³˘)♥', '(♡˙³˙)', '(っ˘з(˘⌣˘ )', '(˘͈ᵕ˘͈♡)', '(๑♡⌓♡๑)', '( ˶ˊᵕˋ)੭♡', '(◍•ᴗ•◍)♡'] },
+        { k: ['기쁨', '행복', '즐거', '신남', '환희', '미소', '웃음', '유쾌', '기분좋'], v: ['(≧▽≦)', '( ˙꒳​˙ )', '(*^▽^*)', '(๑˃̵ᴗ˂̵)و', '(✿◠‿◠)', '(´▽`ʃ♡ƪ)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', '٩(ˊᗜˋ*)و', '(❁´◡`❁)', '(•̀ᴗ•́)و', '(ﾉ´∀｀*)', '(ノ^∇^)', '(๑ᵔ⤙ᵔ๑)', 'ヾ(＾∇＾)', '(*•̀ᴗ•́*)و ̑̑'] },
         { k: ['온화', '평온', '안도', '편안', '차분', '느긋', '여유', '다정', '부드러'], v: ['( ˘ ᵕ ˘ )', '(´ー｀)', '( ᴗ ̫ ᴗ )', '( ⁎ᵕᴗᵕ⁎ )', '(˘︶˘).｡.:*♡', '(´-ω-`)', '( ˘ω˘ )', '(ˊᵕˋ)', '( ᵕ́ૢ‧̮ᵕ̀ૢ)‧̊·*', '(´◡`)'] },
-        { k: ['경계', '의심', '불신', '견제', '예민', '긴장', '조심', '살핌', '경직'], v: ['(¬_¬ )', '(눈_눈)', '(・_・;)', '( ⚆ _ ⚆ )', '(ー_ー;)', '(-_-メ)', '(・へ・)', '(ಠ_ಠ)', '( ･ั﹏･ั)', '( ･᷄ὢ･᷅ )'] },
+        { k: ['경계', '의심', '불신', '견제', '예민', '긴장', '조심', '살핌', '경직'], v: ['(¬_¬ )', '(눈_눈)', '(・_・;)', '( ⚆ _ ⚆ )', '(ー_ー;)', '(-_-メ)', '(・へ・)', '(ಠ_ಠ)', '( ･ั﹏･ั)', '( ･᷄ὢ･᷅ )', '(￢_￢)', '(•ˋ _ ˊ•)', '(ーー;)', '( ˘･з･)', '(・ัω・ั)'] },
         { k: ['당황', '곤란', '난처', '허둥', '어쩔', '당혹', '쩔쩔', '당황스'], v: ['(°ロ°;)', '(;° ロ°)', '(・・;)', '(ﾟДﾟ;)', '(;´д｀)', '(⊙_⊙;)', '(°□°;)', '(;・∀・)', '(;;;*_*)', '(°▽°;)'] },
         { k: ['놀람', '충격', '경악', '깜짝', '헉', '멘붕', '경이'], v: ['(⊙_⊙)', '(ﾟoﾟ;;', '(°Д°)', 'Σ(°△°|||)', '(ΩДΩ)', 'Σ(ﾟДﾟ)', '(ﾟдﾟ)！', '((((；ﾟДﾟ))))', '(O_O;)', '( ﾟДﾟ)'] },
-        { k: ['분노', '화남', '격노', '열받', '짜증', '성남', '울컥', '분개', '적의'], v: ['(╬ಠ益ಠ)', '( ` ω ´ )', '(ಠ_ಠ)', '(ง •̀_•́)ง', '(╯°□°)╯︵ ┻━┻', '(メ｀ロ´)', '(-"-;)', '(｀Д´*)', '(ノಠ益ಠ)ノ', '(╬ Ò﹏Ó)'] },
+        { k: ['분노', '화남', '격노', '열받', '짜증', '성남', '울컥', '분개', '적의'], v: ['(╬ಠ益ಠ)', '( ` ω ´ )', '(ಠ_ಠ)', '(ง •̀_•́)ง', '(╯°□°)╯︵ ┻━┻', '(メ｀ロ´)', '(-"-;)', '(｀Д´*)', '(ノಠ益ಠ)ノ', '(╬ Ò﹏Ó)', '(# ﾟДﾟ)', '(‡▼益▼)', '(ಠ益ಠ)', '(`皿´＃)', '(╬⓪益⓪)'] },
         { k: ['냉정', '무표정', '무심', '냉담', '차가', '건조', '담담', '침착', '냉철'], v: ['(・_・)', '(ー_ー)', '( -_- )', '(￣ー￣)', '(・-・)', '( ˙-˙ )', '(￣_￣)', '(._. )', '(ㅡ_ㅡ)', '( ﾟ_ﾟ )'] },
-        { k: ['슬픔', '우울', '눈물', '비통', '서러', '울음', '상심', '절망', '침울'], v: ['(っ˘̩╭╮˘̩)っ', '(;_;)', '(´；ω；`)', '(T_T)', '(ಥ﹏ಥ)', '(｡•́︿•̀｡)', '(ノД`)・゜・。', '(つ﹏<)･ﾟ｡', '( ; ω ; )', '(இ﹏இ`｡)'] },
+        { k: ['슬픔', '우울', '눈물', '비통', '서러', '울음', '상심', '절망', '침울'], v: ['(っ˘̩╭╮˘̩)っ', '(;_;)', '(´；ω；`)', '(T_T)', '(ಥ﹏ಥ)', '(｡•́︿•̀｡)', '(ノД`)・゜・。', '(つ﹏<)･ﾟ｡', '( ; ω ; )', '(இ﹏இ`｡)', '(╥﹏╥)', '(っ- ‸ – ς)', '(ノ﹏ヽ)', '( ˃̣̣̥⌓˂̣̣̥)', '(｡ノω＼｡)'] },
         { k: ['불안', '초조', '걱정', '두려', '공포', '겁', '떨림', '위축', '긴박', '우려'], v: ['(；´д｀)ゞ', '(´･_･`)', '( ;´ - `;)', '((+_+))', '(´·ω·`)', '(;°;ω;°;)', '(⊙﹏⊙)', '(´Д｀;)', '((´д｀))', '(°﹏°;)'] },
         { k: ['능글', '계략', '음흉', '여유만만', '장난', '놀림', '짖궂', '도발', '기싸움', '흥미진진'], v: ['(¬‿¬ )', '(￣ー￣)ﾆﾔﾘ', '( ͡° ͜ʖ ͡°)', '( ‾́ ◡ ‾́ )', '(¯﹃¯)', '(✧ω✧)', '( ･ิω･ิ)', '(￣ω￣;)', '( ՞ਊ ՞)', '(¬_¬)ﾉ'] },
         { k: ['결의', '비장', '집중', '진지', '각오', '단호', '의지', '투지', '몰입'], v: ['(ง •̀_•́)ง', '( •̀ ω •́ )✧', '(•̀_•́)', '(๑•̀ㅂ•́)و✧', '( ｰ`дｰ´)ｷﾘｯ', '(｀・ω・´)', '( •̀_•́ )', '(ง •̀_•́)ง✧', '(•̀o•́)ง', '( •̀ᴗ•́ )و'] },
@@ -200,6 +379,24 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         { k: ['숨김', '훔쳐', '몰래', '은밀', '조용', '비밀', '눈치'], v: ['|ω・)', '|дﾟ)', '壁|ω･`)', '(・ω|', '|･ω･`)', '( ˙꒳​˙ )', '(/ω＼)', '(¬_¬ )', '( ･×･ )', '( ˘ ³˘)'] },
         { k: ['도망', '회피', '급함', '바쁨', '분주'], v: ['ε=ε=┏( >_<)┛', '三( o･ω･)o', '(((┏(;￣▽￣)┛', 'ε=ε=(っ*´□`)っ', '┗(｀ー´)┓', 'ヽ(￣д￣;)ノ', 'ε=(/*~▽)/', '(((((;°Д°)'] },
         { k: ['고양이', '냥', '동물', '순함', '폭신'], v: ['(=^･ω･^=)', '(=´ω`=)', '(=①ω①=)', '(=｀ω´=)', '(^・ω・^ )', '(=^･^=)', '(=^･ｪ･^=)', 'ฅ^•ﻌ•^ฅ', '(ﾐⓛᆽⓛﾐ)', '(=ＴェＴ=)'] },
+        { k: ['흥분', '들뜸', '신이 남', '설렘가득', '두근두근', '기대', '고대'], v: ['ヽ(>∀<☆)ノ', '(ﾉ´ヮ`)ﾉ*: ･ﾟ', '٩(◕‿◕)۶', '(☆▽☆)', '(*≧ω≦)', '＼(^o^)／', '(๑>◡<๑)', '(ﾉ≧∀≦)ﾉ', '٩( ᐛ )و', '(੭ˊᵕˋ)੭*ଘ', '( ⸝⸝ᐢ ᵕ ᐢ⸝⸝ )'] },
+        { k: ['감격', '벅참', '울컥감동', '감읍', '목멤'], v: ['(つд⊂)', '(;∀;)', '(´；ω；`)ｳｯ', '( ´ ▽ ` )ﾉ', '(ToT)/~~~', '(灬º‿º灬)♡', '( ˃̣̣̥᷄⌓˂̣̣̥᷅ )', '(ᗒᗨᗕ)', '(っ˘̩╭╮˘̩)っ♡', '( ;∀;)'] },
+        { k: ['안심', '안도감', '한숨돌림', '후련', '홀가분', '다행'], v: ['(´▽`) ﾎｯ', '( ´ ▽ ` )=3', '(￣▽￣)=3', '(*´ω`*)', '(-ω-;)ﾎｯ', '( ´ ∀ `)ﾉ', '(*´-`)', '(´-ω-`)=3', '( ˘ ᵕ ˘ )=3', '(ﾟーﾟ*)'] },
+        { k: ['억울', '서운', '섭섭', '속상', '분함', '원통', '한탄'], v: ['(｡>﹏<｡)', '( ´•̥̥̥ω•̥̥̥` )', '(´；へ；`)', '(っ- ‸ – ς)', '( ˘•̥-•̥˘ )', '(｡ﾉω＼｡)', '(´・ε・`)', '( ´•̥̥̥ ᎔ •̥̥̥` )', '(｡ŏ_ŏ)', '(´；ω；｀)ﾌﾞﾜｯ'] },
+        { k: ['수치', '굴욕', '모욕', '치욕', '모멸', '자존심'], v: ['(///_///)', '(〃＞＿＜;〃)', '(╯︵╰,)', '(`ε´ )', '(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)', '(ﾉдヽ)', '(￣□￣;)', '( ・ˍ・)', '(꒪⌓꒪)', '(｀へ´)'] },
+        { k: ['연민', '동정', '측은', '안쓰러', '가엾', '딱함'], v: ['(´・ω・`)', '( ´•̥ω•̥` )', '(つ´ω`)つ', '(っ´▽`)っ', '(´｡• ᵕ •｡`)', '( •́ ̯•̀ )', '(｡•́︿•̀｡)', '(´-﹏-`；)', '(っ˘̩╭╮˘̩)っ', '(人´ω`)'] },
+        { k: ['신뢰', '믿음', '충성', '충심', '헌신', '경외', '숭배', '경의'], v: ['(ゝω・)ﾉ', '( ´ ▽ ` )ゞ', '(｀・ω・´)ゞ', '( •̀ᴗ•́ )ゞ', 'm(_ _)m', '(人•͈ᴗ•͈)', '(๑•̀ᴗ•́)و', '(￣^￣)ゞ', '(・ω・)ノ', '( ᐛ )ゞ'] },
+        { k: ['득의', '우쭐', '으쓱', '자만', '의기양양', '뻐김'], v: ['( ￣ー￣)ﾄﾞﾔｧ', '(｀▽´)ﾄﾞﾔ', '( ´ ▽ ` )ﾉﾄﾞﾔ', '(￣ε￣)', '( ˘•ω•˘ )ﾄﾞﾔ', '(๑¯∀¯๑)', '(￣ω￣)', '(¬‿¬)ﾄﾞﾔ', '(・`ω´・)', '(✧∇✧)'] },
+        { k: ['참음', '인내', '억누름', '꾹참', '이를 악', '자제'], v: ['(-_-#)', '(￣^￣#)', '( ˘•_•˘ )', '(；￣Д￣)', '(；-_-)', '(｀ー´)', '(ー_ー)!!', '( ꒪Д꒪)', '(-"-)', '(＃￣ω￣)'] },
+        { k: ['귀찮', '심드렁', '시큰둥', '무관심', '하품', '권태', '지루'], v: ['(￣ρ￣)..zzZZ', '(´Д｀)ﾊｧ…', '( ´_ゝ`)', '(￣～￣;)', '(=_=)~', '( ˘ω˘ )ｽﾔｧ', '(ーー゛)', '(´・＿・`)', '(-.-)Zzz', '(￢з￢)'] },
+        { k: ['단념', '포기', '내려놓', '달관', '초연', '무념'], v: ['(´-ω-`)', '(￣ー￣)', '( ˙-˙ )', '(ー_ー)ﾉ', '(・-・)ﾉ', '(´ー`)ﾉ', '( ˘ ⌂ ˘ )', '(-_-)ﾉ', '(ᐛ)', '(´ ꒳ ` )'] },
+        { k: ['살의', '복수', '증오', '원한', '분노폭발', '격분', '광분'], v: ['(╬☉д⊙)', '(◣_◢)', '(ꐦ°᷄д°᷅)', '(ノ｀Д´)ノ彡┻━┻', '(╬≖_≖)', '( ꐦ◣ω◢ )', '(#`皿´)', '凸(｀⌒´メ)凸', '(╬ಠ益ಠ)', '(ʘ言ʘ╬)'] },
+        { k: ['추위', '오싹', '덜덜', '한기', '시림'], v: ['((((；ﾟДﾟ))))', '(((╹д╹;)))', '((( ;°Д°)))', '(ブルブル)', '(> ⌂ <)', '((( ´°ω°`)))', '(｡╯︵╰｡)', '(;´༎ຶД༎ຶ`)', '((⊙﹏⊙))', '(ﾟдﾟ;)ｻﾑ'] },
+        { k: ['더위', '땀', '후덥', '지침더위', '찜통'], v: ['(´Д｀;)ｱﾂｲ', '(;´ρ`)', '(〃´o`)=3', '(;￣ー￣)', '(~_~;)', '(っ´Д`)っ', '( ´△｀)', '(;´༎ຶД༎ຶ`)', '(￣▽￣;)ゞ', '(*´Д｀)=з'] },
+        { k: ['배부름', '포만', '만족스러운식사', '든든'], v: ['(๑´ڡ`๑)ﾌﾟﾊｧ', '( ˘ڡ˘ )', '(´ε｀*)', '(*´∀`)~♥', '(。-ω-)zzz', '( ´ ▽ ` )ﾉﾞ', '(っ˘ڡ˘ς)', '(*´ч ` *)', '(*´з`)', '(￣ε￣＠)'] },
+        { k: ['침묵', '말없음', '묵묵', '함구', '입다문'], v: ['(・・)', '( ˙-˙ )', '(…)', '(・_・ヾ', '(￣ω￣;)', '( ・ˍ・)', '(-_-)', '( ._.)', '(´・_・`)', '(￣・￣)'] },
+        { k: ['장난기', '익살', '능청', '천진', '해맑'], v: ['(๑˃ᴗ˂)ﻭ', '(〃∀〃)ゞ', '(・ω<)☆', '( ´∀｀)σ', '(￣▽￣)ノ', '(ノ≧∇≦)ノ', '(๑・ω-)～♥', '(*ﾉ∀`*)', '(ゝ∀･)', '(=ↀωↀ=)'] },
+        { k: ['애도', '추모', '조의', '상실', '비탄'], v: ['(´；ω；`)', '( ᵕ̩̩ㅅᵕ̩̩ )', '(._.)', '(人´∀`)', '( ˘̩̩̩ε˘̩ƪ)', '(´-`)人', '(´･_･`)人', '(TωT)', '( ꒦ິ⌑꒦ີ )', '(ノ_<)'] },
     ];
     const DEFAULT_KAOMOJIS = ['(・_・)', '( ˙-˙ )', '(´ー｀)', '( ˘ ᵕ ˘ )', '(・_・;)'];
     const EMPTY_PLACEHOLDERS = new Set(['', '-', '—', '–', '없음', '미정', 'n/a', 'none', 'null', '불명', '모름']);
@@ -222,6 +419,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         lastChatKey: '',
         lastPersonaName: '',
         notified: new Set(),
+        pendingOmen: null,      // 이번 생성에 쓸 징조 { omen, idx }
+        omenShown: new Set(),   // 이미 패 연출을 보여 준 징조
         initialized: false,
     };
 
@@ -525,6 +724,13 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 lines.push(`- [이번 응답 필수] ${name}가 이미 ${latest[key].value}로 기준(${limit})에 닿았으나 사건이 아직 일어나지 않았다. 이번 응답 본문에서 ${what} 큰 사건을 반드시 일으키고 ${name}를 '0 (${word} 발동, 사유)'로 적는다.`.replaceAll('선행가', '선행이').replaceAll('선행를', '선행을'));
             }
         }
+        const omen = state.pendingOmen?.omen;
+        if (omen) {
+            const isGood = omen.kind === 'good';
+            const field = isGood ? '선행' : '업보';
+            const label = isGood ? '길조' : '흉조';
+            lines.push(`- [이번 응답 징조] ${omen.scene}. (${isGood ? '길조' : '흉조'}: ${omen.desc}) 이번 응답 본문에 이 징조를 장면 속 사건이나 풍경으로 자연스럽게 한 번 묘사하고, 인물들이 알아차리고 반응하게 한다. ${field}는 {{user}}의 행동 판정과 별개로 ${OMEN_POINTS}를 더 올린다. 행동 변동이 없으면 '누적점수 (+${OMEN_POINTS}, ${label})'로, 행동 변동도 있으면 두 증감을 더하고 사유는 행동 사유를 적는다.`);
+        }
         if (s.trimHistory && archivedChars.length) {
             const list = archivedChars.slice(0, 15).map((c) => `${c.name.replace(/[<>{}]/g, '')} 호감도 ${c.affinity}·HP ${c.hp}`).join(', ');
             lines.push(`- 장면을 떠난 인물의 마지막 수치(다시 등장하면 여기서 이어 간다): ${list}`);
@@ -537,7 +743,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (!getEffectiveEnabled()) return;
         const saved = getCtx()?.chat || [];
         // 스와이프는 마지막 답변을 다시 쓰는 것이므로 그 답변의 상태는 빼고 판단한다.
-        syncExtensionPrompt(type === 'swipe' ? saved.slice(0, -1) : saved);
+        const base = type === 'swipe' ? saved.slice(0, -1) : saved;
+        state.pendingOmen = pickOmenForGeneration(saved, base, type);
+        syncExtensionPrompt(base);
         if (!getSettings().trimHistory) return;
 
         let kept = 0;
@@ -555,6 +763,145 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             if (text.trim()) chat[i] = { ...chat[i], mes: text };
         }
     };
+
+    // ---------- 징조 ----------
+    function getMsgOmen(msg) {
+        if (!msg || msg.is_user) return null;
+        const sw = msg.swipe_id ?? 0;
+        return msg.swipe_info?.[sw]?.extra?.msbOmen || msg.extra?.msbOmen || null;
+    }
+
+    // 스와이프해도 같은 징조를 쓰도록, 그 메시지의 어느 스와이프에든 붙은 징조를 찾는다.
+    function findAnyOmen(msg) {
+        if (!msg || msg.is_user) return null;
+        return msg.extra?.msbOmen || (msg.swipe_info || []).map((x) => x?.extra?.msbOmen).find(Boolean) || null;
+    }
+
+    function setMsgOmen(msg, omen) {
+        msg.extra = msg.extra || {};
+        msg.extra.msbOmen = omen;
+        const sw = msg.swipe_id ?? 0;
+        if (Array.isArray(msg.swipe_info) && msg.swipe_info[sw]) {
+            msg.swipe_info[sw].extra = msg.swipe_info[sw].extra || {};
+            msg.swipe_info[sw].extra.msbOmen = omen;
+        }
+    }
+
+    // 덕망(선행)이 높을수록 길조, 악명(업보)이 높을수록 흉조가 잘 나온다. 20~80% 사이에서만 움직인다.
+    function getOmenGoodChance(latest) {
+        if (!getSettings().omenTilt || !latest) return 0.5;
+        const diff = ((latest.virtue?.value || 0) - (latest.karma?.value || 0)) / getMoralLimit();
+        return Math.min(0.8, Math.max(0.2, 0.5 + diff * 0.3));
+    }
+
+    function getOmenThemeKey() {
+        return getEffectiveTheme() === 'samgukji' ? 'samgukji' : 'letter';
+    }
+
+    function makeOmen(kind, themeKey = getOmenThemeKey(), avoidId = '') {
+        const list = OMEN_POOL[themeKey][kind];
+        let row = list[Math.floor(Math.random() * list.length)];
+        for (let i = 0; i < 4 && `${themeKey}:${kind}:${row[0]}` === avoidId; i++) row = list[Math.floor(Math.random() * list.length)];
+        return { id: `${themeKey}:${kind}:${row[0]}`, kind, theme: themeKey, seal: row[0], name: row[1], desc: row[2], scene: row[3] };
+    }
+
+    function rollOmen(chat) {
+        const rate = OMEN_RATES[getSettings().omenRate] ?? 0;
+        if (!rate || Math.random() >= rate) return null;
+        const { latest } = collectHistory(chat);
+        if (!latest) return null;
+        // 격문·교지가 밀려 있는 턴에는 큰 연출이 겹치지 않게 뽑지 않는다.
+        const limit = getMoralLimit();
+        if (['karma', 'virtue'].some((t) => !latest[t].triggered && latest[t].value >= limit)) return null;
+        const kind = Math.random() < getOmenGoodChance(latest) ? 'good' : 'bad';
+        let lastId = '';
+        for (let i = chat.length - 1; i >= 0 && !lastId; i--) lastId = getMsgOmen(chat[i])?.id || '';
+        return makeOmen(kind, getOmenThemeKey(), lastId);
+    }
+
+    function pickOmenForGeneration(saved, base, type) {
+        if (type === 'quiet' || type === 'impersonate' || type === 'continue') return null;
+        const last = saved[saved.length - 1];
+        // 다시 생성할 때는 그 답변에 이미 붙은 징조를 그대로 쓴다 (원하는 징조가 나올 때까지 돌리는 것 방지).
+        if ((type === 'swipe' || type === 'regenerate') && last && !last.is_user) {
+            const kept = findAnyOmen(last);
+            return kept ? { omen: kept, idx: saved.length - 1 } : null;
+        }
+        const omen = rollOmen(base);
+        return omen ? { omen, idx: saved.length } : null;
+    }
+
+    // 생성이 끝나면 뽑아 둔 징조를 새 답변에 붙여 저장한다.
+    async function attachPendingOmen() {
+        const pending = state.pendingOmen;
+        state.pendingOmen = null;
+        if (!pending) return;
+        const ctx = getCtx();
+        const chat = ctx?.chat || [];
+        const msg = chat[pending.idx] && !chat[pending.idx].is_user ? chat[pending.idx] : chat[chat.length - 1];
+        if (!msg || msg.is_user || msg.is_system) return;
+        setMsgOmen(msg, pending.omen);
+        syncExtensionPrompt();
+        try { await ctx.saveChat?.(); } catch (err) { console.warn('[스테이터스 레터] omen save error:', err); }
+    }
+
+    function omenKey(e) {
+        const swipe = getCtx()?.chat?.[e.msgIdx]?.swipe_id ?? 0;
+        return `${getChatKey()}#${e.msgIdx}#${swipe}#${e.omen.id}`;
+    }
+
+    function renderOmenSeal(omen, size = '') {
+        const chars = Array.from(omen.seal);
+        return `<span class="msb-omen-seal is-${omen.kind} is-${omen.theme} ${size}" aria-hidden="true">${chars.map((c) => `<i>${escapeHtml(c)}</i>`).join('')}</span>`;
+    }
+
+    // 답변이 오면 한 줄 바 위로 패가 몇 장 돌다가 낙관이 찍히듯 멈춘다.
+    function showOmenReveal(omen) {
+        document.getElementById('msb-omen-pop')?.remove();
+        const bar = document.getElementById(BAR_ID);
+        const theme = omen.theme === 'samgukji' ? 'samgukji' : 'letter';
+        const isLight = bar ? bar.classList.contains('msb-light') : true;
+        const pop = document.createElement('div');
+        pop.id = 'msb-omen-pop';
+        pop.className = `msb-omen-pop is-${theme} ${isLight ? 'is-light' : 'is-dark'}`;
+        pop.setAttribute('role', 'status');
+        const top = bar?.getBoundingClientRect().top;
+        pop.style.bottom = `${Math.max(12, (top ? window.innerHeight - top : 90) + 10)}px`;
+        const faces = Array.from({ length: 7 }, (_, i) => makeOmen(i % 2 ? 'bad' : 'good', theme));
+        const card = (o, cls) => `
+            <div class="msb-omen-card is-${o.kind} ${cls}">
+                ${renderOmenSeal(o)}
+                <div class="msb-omen-copy">
+                    <span class="msb-omen-tag">${o.kind === 'good' ? (theme === 'samgukji' ? '吉兆 · 길조' : '행운') : (theme === 'samgukji' ? '凶兆 · 흉조' : '불운')}</span>
+                    <strong>${escapeHtml(o.name)}</strong>
+                    <small>${escapeHtml(o.desc)}${cls === 'is-final' ? ` · ${o.kind === 'good' ? (theme === 'samgukji' ? '덕망' : '선행') : (theme === 'samgukji' ? '악명' : '업보')} +${OMEN_POINTS}` : ''}</small>
+                </div>
+            </div>`;
+        pop.innerHTML = `<div class="msb-omen-deck">${faces.map((o, i) => card(o, `is-face f${i}`)).join('')}${card(omen, 'is-final')}</div>`;
+        const close = () => {
+            if (!pop.isConnected || pop.classList.contains('is-leaving')) return;
+            pop.classList.add('is-leaving');
+            setTimeout(() => pop.remove(), 350);
+        };
+        pop.addEventListener('click', (ev) => { ev.stopPropagation(); close(); });
+        document.body.appendChild(pop);
+        setTimeout(close, 4200);
+    }
+
+    // 예전 징조는 다시 펼치지 않는다.
+    function markOmensShown() {
+        state.omenShown = new Set(collectHistory().entries.filter((e) => e.omen).map(omenKey));
+    }
+
+    function notifyOmen(hasProclaim) {
+        const { latest, missingLatest } = collectHistory();
+        if (!latest?.omen || missingLatest) return;
+        const key = omenKey(latest);
+        if (state.omenShown.has(key)) return;
+        state.omenShown.add(key);
+        if (hasProclaim) return; // 큰 두루마리가 뜨는 턴에는 칩만 남긴다
+        showOmenReveal(latest.omen);
+    }
 
     function syncExtensionPrompt(chat) {
         const ctx = getCtx();
@@ -939,7 +1286,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         }
                     }
                 }
-                entries.push({ ...parsed, msgIdx: i, hidden: Boolean(msg.is_system) });
+                entries.push({ ...parsed, msgIdx: i, hidden: Boolean(msg.is_system), omen: getMsgOmen(msg) });
             }
         }
 
@@ -1490,6 +1837,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             moralChips.push(`<div role="button" tabindex="0" class="msb-chip msb-virtue" data-action="open-user">${L.virtue} +${vData.delta}</div>`);
         }
 
+        const omenNow = latest.omen && !missingLatest ? latest.omen : null;
+        const omenChip = omenNow
+            ? `<div role="button" tabindex="0" class="msb-chip msb-omen-chip is-${omenNow.kind}" data-action="open-user" title="${escapeHtml(`${omenNow.name} · ${omenNow.desc}`)}"><b>${omenNow.theme === 'samgukji' ? (omenNow.kind === 'good' ? '吉' : '凶') : escapeHtml(omenNow.seal)}</b>${omenNow.theme === 'samgukji' ? escapeHtml(omenNow.seal) : (omenNow.kind === 'good' ? '행운' : '불운')}</div>`
+            : '';
+
         const missingChip = (s.showRecoverBtn && missingLatest)
             ? `<div role="button" tabindex="0" class="msb-chip msb-missing" data-action="recover-status" title="최근 응답에 상태 블록이 누락되었습니다. 클릭하여 직전 상태를 복구합니다.">복구</div>`
             : '';
@@ -1601,6 +1953,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 ${barMiddleHtml}
                 <div class="msb-right">
                     ${missingChip}
+                    ${omenChip}
                     ${moralChips.join('')}
                     <span class="msb-count">${latest.chars.length}명</span>
                     <span class="msb-caret">${state.isOpen ? '▾' : '▴'}</span>
@@ -1786,6 +2139,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 </div>
             </div>
 
+            ${renderOmenRow(latest, isSamgukji, L)}
+
             ${titleHtml}
 
             ${latest.user ? `
@@ -1807,6 +2162,24 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
             ${userDetailRows.length ? `<div class="msb-detail-card">${userDetailRows.join('')}</div>` : ''}
         `;
+    }
+
+    // 내 탭: 이번 징조를 한 줄로. 징조가 없으면 다음 징조 기울기만 작게 보여 준다.
+    function renderOmenRow(latest, isSamgukji, L) {
+        if (!OMEN_RATES[getSettings().omenRate]) return '';
+        const o = latest.omen;
+        const good = Math.round(getOmenGoodChance(latest) * 100);
+        const odds = getSettings().omenTilt
+            ? `<span class="msb-omen-odds" title="다음 징조가 길조일 확률">${isSamgukji ? '吉' : '행운'} ${good}<i></i>${100 - good} ${isSamgukji ? '凶' : '불운'}</span>`
+            : '';
+        if (!o) return `<div class="msb-omen-row is-empty"><span class="msb-omen-label">${isSamgukji ? '징조' : '오늘의 운'}</span><span class="msb-omen-none">이번 답변엔 없어요</span>${odds}</div>`;
+        const word = o.kind === 'good' ? L.virtue : L.karma;
+        return `
+            <div class="msb-omen-row is-${o.kind}" title="${escapeHtml(o.desc)}">
+                ${renderOmenSeal(o, 'is-sm')}
+                <span class="msb-omen-text"><strong>${escapeHtml(o.name)}</strong><small>${escapeHtml(o.desc)} · ${word} +${OMEN_POINTS}</small></span>
+                ${odds}
+            </div>`;
     }
 
     function renderArchiveBanner(c, isSamgukji, L) {
@@ -1908,7 +2281,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const isSamgukji = getEffectiveTheme() === 'samgukji';
         const filtered = entries.map((e, i) => ({ ...e, no: i + 1 })).reverse().filter((e) => {
             if (!q) return true;
-            const hay = `${e.time} ${e.location} ${e.weather} ${e.summary} ${e.karma.reason} ${e.virtue.reason}`.toLowerCase();
+            const hay = `${e.time} ${e.location} ${e.weather} ${e.summary} ${e.karma.reason} ${e.virtue.reason} ${e.omen ? `${e.omen.name} ${e.omen.kind === 'good' ? '길조 행운' : '흉조 불운'}` : ''}`.toLowerCase();
             return hay.includes(q);
         });
 
@@ -1934,6 +2307,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         chips.push(`<span class="msb-log-chip msb-virtue-chip msb-fired">보답 발동${e.virtue.reason ? ` · ${escapeHtml(e.virtue.reason)}` : ''}</span>`);
                     } else if (e.virtue.delta && e.virtue.delta > 0 && e.virtue.reason) {
                         chips.push(`<span class="msb-log-chip msb-virtue-chip">${L.virtue} +${e.virtue.delta} · ${escapeHtml(e.virtue.reason)}</span>`);
+                    }
+
+                    if (e.omen) {
+                        chips.unshift(`<span class="msb-log-chip msb-omen-chip is-${e.omen.kind}"><b>${e.omen.theme === 'samgukji' ? (e.omen.kind === 'good' ? '吉' : '凶') : escapeHtml(e.omen.seal)}</b>${escapeHtml(e.omen.name)}</span>`);
                     }
 
                     const metaText = e.time; // 장소는 위 구분선에 있음
@@ -2237,7 +2614,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     function showProclaim(events) {
         try {
             hideProclaim();
-            const list = events.map((e) => (e.type === 'oath' || e.type === 'feud' ? e : { ...e, title: TITLES.find((t) => t.test(e.type === 'karma' ? { kFired: true } : { vFired: true })).name }));
+            // 지금 얻은 칭호를 보여 주되, 미리보기처럼 기록이 맞지 않으면 기본 발동 칭호를 쓴다.
+            const fallbackTitle = (type) => TITLES.find((t) => t.test(type === 'karma' ? { kFired: true } : { vFired: true })).name;
+            let nowTitle = '';
+            try { nowTitle = computeTitles(collectHistory().entries).current; } catch (_) {}
+            const firedTitle = (type) => {
+                const hit = TITLES.find((t) => t.name === nowTitle);
+                return hit && hit.test({ kFired: type === 'karma', vFired: type === 'virtue', kTrig: 9, vTrig: 9 }) ? nowTitle : fallbackTitle(type);
+            };
+            const list = events.map((e) => (e.type === 'oath' || e.type === 'feud' ? e : { ...e, title: firedTitle(e.type) }));
             proclaimQueue = list.slice(1);
             openProclaim(list[0]);
         } catch (err) {
@@ -2253,7 +2638,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const L = getLabels(isSamgukji);
         const fresh = getEventKeys().filter((e) => !state.notified.has(e.key));
         fresh.forEach((e) => state.notified.add(e.key));
-        if (isSamgukji && getSettings().eventEffect) {
+        const bigShow = isSamgukji && getSettings().eventEffect;
+        notifyOmen(bigShow && fresh.length > 0);
+        if (bigShow) {
             if (fresh.length) showProclaim(fresh);
             return;
         }
@@ -2475,6 +2862,17 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             btn.classList.toggle('is-active', on);
             btn.setAttribute('aria-pressed', String(on));
         });
+        root.querySelectorAll('[data-set-omen]').forEach((btn) => {
+            const on = btn.dataset.setOmen === s.omenRate;
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-pressed', String(on));
+        });
+        root.querySelectorAll('[data-set-omen-tilt]').forEach((btn) => {
+            const on = (btn.dataset.setOmenTilt === 'on') === Boolean(s.omenTilt);
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-pressed', String(on));
+        });
+        root.classList.toggle('msb-omen-off', !OMEN_RATES[s.omenRate]);
         const moralName = root.querySelector('#msb-set-moral-name');
         if (moralName) moralName.textContent = isSamgukji ? '악명·덕망' : '업보·선행';
         const preview = root.querySelector('.msb-prompt-preview');
@@ -2571,7 +2969,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             </div>
 
                             <div class="msb-set-block">
-                                <div class="msb-set-label">인물 정보 양</div>
+                                <div class="msb-set-label">인물 정보 표시</div>
                                 <div class="msb-seg-group msb-seg-3">
                                     <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="slim"><span class="msb-t">간단히</span></div>
                                     <div role="button" tabindex="0" class="msb-seg-btn" data-set-detail="outfit"><span class="msb-t">복장까지</span></div>
@@ -2596,12 +2994,35 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                                 </div>
                             </div>
 
+                            <div class="msb-set-block">
+                                <div class="msb-set-label">징조 <small>답변마다 길조·흉조가 나올 확률이에요</small></div>
+                                <div class="msb-seg-group msb-seg-4">
+                                    ${OMEN_RATE_LABELS.map(([key, label]) => `<div role="button" tabindex="0" class="msb-seg-btn" data-set-omen="${key}"><span class="msb-t">${label}${OMEN_RATES[key] ? ` <small>${Math.round(OMEN_RATES[key] * 100)}%</small>` : ''}</span></div>`).join('')}
+                                </div>
+                            </div>
+
+                            <div class="msb-set-block msb-omen-only">
+                                <div class="msb-set-label">길흉 기울기 <small>덕망이 높으면 길조, 악명이 높으면 흉조가 더 자주 나와요</small></div>
+                                <div class="msb-seg-group msb-seg-2">
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-omen-tilt="on"><span class="msb-t">켬</span></div>
+                                    <div role="button" tabindex="0" class="msb-seg-btn" data-set-omen-tilt="off"><span class="msb-t">끔 (반반)</span></div>
+                                </div>
+                            </div>
+
+                            <div class="msb-set-block">
+                                <div class="msb-set-label">징조 미리보기</div>
+                                <div class="msb-preview-row msb-preview-row-2">
+                                    <div role="button" tabindex="0" class="msb-preview-btn is-omen-good" data-preview-omen="good"><span class="msb-t">길조</span></div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn is-omen-bad" data-preview-omen="bad"><span class="msb-t">흉조</span></div>
+                                </div>
+                            </div>
+
                             <div class="msb-set-block msb-only-samgukji">
                                 <div class="msb-set-label">사건 연출 미리보기</div>
                                 <div class="msb-preview-row">
                                     <div role="button" tabindex="0" class="msb-preview-btn" data-preview="virtue"><span class="msb-t">교지</span></div>
                                     <div role="button" tabindex="0" class="msb-preview-btn" data-preview="karma"><span class="msb-t">격문</span></div>
-                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="oath"><span class="msb-t">결의</span></div>
+                                    <div role="button" tabindex="0" class="msb-preview-btn" data-preview="oath"><span class="msb-t">도원결의</span></div>
                                     <div role="button" tabindex="0" class="msb-preview-btn" data-preview="feud"><span class="msb-t">원수</span></div>
                                 </div>
                             </div>
@@ -2788,6 +3209,28 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             });
         });
 
+        root.querySelectorAll('[data-set-omen]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                getSettings().omenRate = btn.dataset.setOmen;
+                saveSettings();
+                syncSettingsPanelUI();
+                renderBar();
+            });
+        });
+
+        root.querySelectorAll('[data-set-omen-tilt]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                getSettings().omenTilt = btn.dataset.setOmenTilt === 'on';
+                saveSettings();
+                syncSettingsPanelUI();
+                renderBar();
+            });
+        });
+
+        root.querySelectorAll('[data-preview-omen]').forEach((btn) => {
+            btn.addEventListener('click', () => showOmenReveal(makeOmen(btn.dataset.previewOmen)));
+        });
+
         root.querySelectorAll('[data-preview]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const type = btn.dataset.preview;
@@ -2852,6 +3295,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         state.lastPersonaName = getPersonaName();
         resetTransientState();
         state.notified = new Set(getEventKeys().map((e) => e.key)); // 예전 사건은 다시 알리지 않음
+        markOmensShown();
         syncSettingsPanelUI();
         applyBodyFlags();
         syncExtensionPrompt();
@@ -2908,8 +3352,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 .forEach((ev) => eventSource.on(ev, onUpdate));
 
             if (event_types.GENERATION_ENDED) {
-                eventSource.on(event_types.GENERATION_ENDED, () => {
-                    try { notifyEvents(); } catch (err) { console.error('[스테이터스 레터] notify error:', err); }
+                eventSource.on(event_types.GENERATION_ENDED, async () => {
+                    try { await attachPendingOmen(); } catch (err) { console.error('[스테이터스 레터] omen error:', err); }
+                    try { refreshBar(); notifyEvents(); } catch (err) { console.error('[스테이터스 레터] notify error:', err); }
+                });
+            }
+            if (event_types.GENERATION_STOPPED) {
+                eventSource.on(event_types.GENERATION_STOPPED, () => {
+                    attachPendingOmen().then(() => refreshBar()).catch(() => {});
                 });
             }
 
@@ -2988,6 +3438,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             state.lastChatKey = getChatKey();
             state.lastPersonaName = getPersonaName();
             state.notified = new Set(getEventKeys().map((e) => e.key));
+            markOmensShown();
             try { mountSettingsPanel(); } catch (err) { console.error('[스테이터스 레터] settings mount error:', err); }
             try { applyBodyFlags(); } catch (err) { console.error('[스테이터스 레터] body flag error:', err); }
             try { syncExtensionPrompt(); } catch (err) { console.error('[스테이터스 레터] prompt sync error:', err); }

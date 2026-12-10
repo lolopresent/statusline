@@ -3130,3 +3130,247 @@ body.msb-hide-active .msb-hidden-status {
 }
 @keyframes msbPPeach { from { opacity: 0; transform: scale(0.85); } to { opacity: 0.95; transform: none; } }
 #msb-proclaim.is-oath .msb-p-text { position: relative; z-index: 1; }
+
+/* =========================================================
+   징조 (길조·흉조) — 낙관 / 밀랍 봉인
+   삼국지: 길조는 주문(朱文, 붉은 글자), 흉조는 백문(白文, 붉은 바탕에 흰 글자)
+   레터: 기호 하나를 찍은 밀랍 봉인
+   ========================================================= */
+.msb-omen-seal {
+    --sz: 46px;
+    position: relative;
+    flex: 0 0 auto;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: var(--sz);
+    height: var(--sz);
+    font-family: 'MsbSeal', 'Noto Serif KR', 'Noto Serif CJK KR', serif;
+    font-weight: 900;
+    line-height: 1;
+    transform: rotate(-4deg);
+    user-select: none;
+}
+.msb-omen-seal i { font-style: normal; display: block; font-size: calc(var(--sz) * 0.36); }
+.msb-omen-seal.is-sm { --sz: 30px; transform: rotate(-3deg); }
+
+.msb-omen-seal.is-samgukji { border-radius: 3px; }
+.msb-omen-seal.is-samgukji.is-good {
+    background: #fff8ea;
+    color: #b0281d;
+    box-shadow: inset 0 0 0 3px #b0281d, inset 0 0 0 5px #fff8ea, inset 0 0 0 6px rgba(176, 40, 29, 0.6), 0 2px 6px rgba(120, 70, 0, 0.25);
+}
+.msb-omen-seal.is-samgukji.is-bad {
+    background: #9e1f16;
+    color: #f8ead8;
+    box-shadow: inset 0 0 0 2px #9e1f16, inset 0 0 0 3px rgba(248, 234, 216, 0.75);
+}
+/* 인주가 고르게 묻지 않은 느낌 */
+.msb-omen-seal.is-samgukji::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+        radial-gradient(circle at 18% 82%, rgba(255, 255, 255, 0.35) 0 9%, transparent 10%),
+        radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.25) 0 7%, transparent 8%);
+    mix-blend-mode: screen;
+    pointer-events: none;
+}
+.msb-omen-seal.is-sm.is-samgukji i { font-size: 12px; }
+
+.msb-omen-seal.is-letter {
+    border-radius: 50%;
+    font-family: var(--msb-font-ui, sans-serif);
+    font-weight: 700;
+}
+.msb-omen-seal.is-letter i { font-size: calc(var(--sz) * 0.44); }
+.msb-omen-seal.is-letter.is-good {
+    background: radial-gradient(circle at 35% 30%, #f6c2d4, #d9708f 62%, #b94d6e);
+    color: #fff4f8;
+    box-shadow: 0 0 0 3px rgba(217, 112, 143, 0.28), inset 0 0 0 3px rgba(255, 255, 255, 0.28), inset 0 -3px 6px rgba(120, 30, 60, 0.35);
+}
+.msb-omen-seal.is-letter.is-bad {
+    background: radial-gradient(circle at 35% 30%, #7d7b95, #45435a 62%, #2b2a3a);
+    color: #e8e6f4;
+    box-shadow: 0 0 0 3px rgba(69, 67, 90, 0.3), inset 0 0 0 3px rgba(255, 255, 255, 0.14), inset 0 -3px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* 한 줄 바·연대기 칩: 작은 도장 + 글자 */
+#st-minimal-status-bar .msb-omen-chip {
+    gap: 4px;
+    padding-left: 2px !important;
+    border-radius: var(--msb-radius-sm) !important;
+}
+#st-minimal-status-bar .msb-omen-chip b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 2px;
+    border-radius: 2px;
+    font-family: 'MsbSeal', serif;
+    font-size: 11px;
+    line-height: 1;
+}
+#st-minimal-status-bar .msb-omen-chip.is-good {
+    background-color: var(--msb-virtue-bg) !important;
+    color: var(--msb-virtue) !important;
+    border-color: var(--msb-virtue-bd) !important;
+}
+#st-minimal-status-bar .msb-omen-chip.is-good b { background: #e8b84a; color: #7a1c16; box-shadow: inset 0 0 0 1px #a8750f; }
+#st-minimal-status-bar .msb-omen-chip.is-bad {
+    background-color: var(--msb-karma-bg) !important;
+    color: var(--msb-karma) !important;
+    border-color: var(--msb-karma-bd) !important;
+}
+#st-minimal-status-bar .msb-omen-chip.is-bad b { background: #9e1f16; color: #f8ead8; }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-chip b { border-radius: 50%; font-family: var(--msb-font-ui); box-shadow: none; }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-chip.is-good b { background: #d9708f; color: #fff4f8; }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-chip.is-bad b { background: #45435a; color: #e8e6f4; }
+#st-minimal-status-bar .msb-log-chip.msb-omen-chip { display: inline-flex; align-items: center; border: 1px solid transparent; }
+
+/* 내 탭: 이번 징조 한 줄 */
+#st-minimal-status-bar .msb-omen-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+    padding: 7px 10px;
+    border: 1px solid var(--msb-border);
+    border-radius: var(--msb-radius-sm);
+    background: var(--msb-card);
+}
+#st-minimal-status-bar .msb-omen-row.is-good { border-color: #c99a2e; background: linear-gradient(135deg, rgba(251, 231, 168, 0.85), rgba(240, 197, 96, 0.55)); }
+#st-minimal-status-bar.msb-dark .msb-omen-row.is-good { background: linear-gradient(135deg, rgba(240, 197, 96, 0.22), rgba(217, 163, 58, 0.12)); }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-row.is-good { border-color: #f0a9c0; background: linear-gradient(135deg, #fff0f5, #fde0ea); }
+#st-minimal-status-bar.msb-theme-letter.msb-dark .msb-omen-row.is-good { background: rgba(217, 112, 143, 0.16); }
+#st-minimal-status-bar .msb-omen-row.is-bad { border-color: var(--msb-karma-bd); background: var(--msb-karma-bg); }
+#st-minimal-status-bar .msb-omen-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+#st-minimal-status-bar .msb-omen-text strong { font-size: 13px; color: var(--msb-text); font-family: var(--msb-font-brush); font-weight: 400; }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-text strong { font-family: inherit; font-weight: 700; }
+#st-minimal-status-bar .msb-omen-text small { font-size: 11px; color: var(--msb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#st-minimal-status-bar .msb-omen-row.is-empty { padding: 5px 10px; }
+#st-minimal-status-bar .msb-omen-label { font-size: 11px; font-weight: 700; color: var(--msb-accent); }
+#st-minimal-status-bar .msb-omen-none { flex: 1 1 auto; font-size: 11px; color: var(--msb-muted); }
+#st-minimal-status-bar .msb-omen-odds {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--msb-muted);
+    white-space: nowrap;
+}
+#st-minimal-status-bar .msb-omen-odds i { width: 1px; height: 10px; background: var(--msb-border-strong); }
+
+/* 답변 도착 연출: 패가 몇 장 넘어가다 낙관이 찍힌다 */
+.msb-omen-pop {
+    position: fixed;
+    left: 50%;
+    z-index: 10050;
+    width: min(320px, calc(100vw - 24px));
+    transform: translateX(-50%);
+    font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    cursor: pointer;
+    animation: msbOmenIn 0.28s ease-out both;
+}
+.msb-omen-pop.is-leaving { animation: msbOmenOut 0.32s ease-in both; }
+.msb-omen-deck { position: relative; height: 74px; }
+.msb-omen-card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    visibility: hidden;
+}
+.msb-omen-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.msb-omen-copy strong { font-size: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msb-omen-copy small { font-size: 12px; line-height: 1.3; opacity: 0.85; }
+.msb-omen-tag { align-self: flex-start; padding: 0 6px; border-radius: 2px; font-size: 10px; font-weight: 700; line-height: 16px; letter-spacing: 0.04em; }
+
+.msb-omen-card.is-face { animation: msbOmenFlick 0.09s steps(1) both; filter: blur(0.6px); }
+.msb-omen-card.f0 { animation-delay: 0s; }
+.msb-omen-card.f1 { animation-delay: 0.09s; }
+.msb-omen-card.f2 { animation-delay: 0.18s; }
+.msb-omen-card.f3 { animation-delay: 0.27s; }
+.msb-omen-card.f4 { animation-delay: 0.38s; }
+.msb-omen-card.f5 { animation-delay: 0.51s; }
+.msb-omen-card.f6 { animation-delay: 0.67s; }
+.msb-omen-card.is-final { visibility: visible; animation: msbOmenSettle 0.4s 0.85s cubic-bezier(.2,.9,.3,1.2) both; }
+.msb-omen-card.is-final .msb-omen-seal { animation: msbOmenStamp 0.42s 1.05s cubic-bezier(.3,1.6,.5,1) both; }
+
+/* 삼국지: 한지 패 */
+.msb-omen-pop.is-samgukji .msb-omen-card {
+    background: #f6efe0;
+    color: #1b1510;
+    border: 1px solid rgba(122, 102, 74, 0.5);
+    box-shadow: 0 10px 28px rgba(48, 34, 18, 0.3), inset 0 0 0 3px #f6efe0, inset 0 0 0 4px rgba(122, 102, 74, 0.35);
+}
+.msb-omen-pop.is-samgukji .msb-omen-copy strong { font-family: 'YiSunShinRegular', serif; font-weight: 400; font-size: 19px; }
+.msb-omen-pop.is-samgukji .msb-omen-card.is-good {
+    background: linear-gradient(135deg, #fbe7a8 0%, #f0c560 55%, #d9a33a 100%);
+    color: #3a2503;
+    border: 1px solid #a8750f;
+    box-shadow: 0 10px 28px rgba(120, 80, 10, 0.4), 0 0 22px rgba(255, 205, 90, 0.55), inset 0 0 0 3px rgba(255, 246, 214, 0.55), inset 0 0 0 4px rgba(128, 89, 12, 0.55);
+}
+.msb-omen-pop.is-samgukji .msb-omen-card.is-good small { color: #5a3c05; opacity: 1; }
+.msb-omen-pop.is-samgukji .msb-omen-card.is-good .msb-omen-tag { background: #7a1c16; color: #fdf3df; }
+.msb-omen-pop.is-samgukji .msb-omen-card.is-final.is-good::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.55) 45%, transparent 60%);
+    background-size: 250% 100%;
+    animation: msbOmenShine 1.4s 1.3s ease-out both;
+    pointer-events: none;
+}
+@keyframes msbOmenShine { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+.msb-omen-pop.is-samgukji .msb-omen-card.is-bad { background: #2a1813; color: #f3dfd0; border-color: #5c2a1f; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 3px #2a1813, inset 0 0 0 4px rgba(208, 80, 58, 0.45); }
+.msb-omen-pop.is-samgukji .msb-omen-card.is-bad .msb-omen-tag { background: #c8402e; color: #fff; }
+
+
+/* 레터: 편지지 패 */
+.msb-omen-pop.is-letter .msb-omen-card {
+    border-radius: 12px;
+    background: #fdfcf9;
+    color: #2e313b;
+    border: 1px solid #d9d6f3;
+    box-shadow: 0 10px 26px rgba(72, 68, 88, 0.2);
+}
+.msb-omen-pop.is-letter .msb-omen-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; border-radius: 12px 12px 0 0; background: linear-gradient(90deg, #9896d6, #f2b5c4); }
+.msb-omen-pop.is-letter .msb-omen-card.is-good { background: linear-gradient(135deg, #fff0f5, #fde0ea); border-color: #f0a9c0; box-shadow: 0 10px 26px rgba(185, 77, 110, 0.28), 0 0 18px rgba(242, 181, 196, 0.6); }
+.msb-omen-pop.is-letter .msb-omen-card.is-good .msb-omen-tag { background: #d9708f; color: #fff; }
+.msb-omen-pop.is-letter .msb-omen-card.is-bad .msb-omen-tag { background: #e7e6f0; color: #45435a; }
+.msb-omen-pop.is-letter.is-dark .msb-omen-card { background: #1f2029; color: #eceef6; border-color: rgba(186, 190, 218, 0.24); }
+.msb-omen-pop.is-letter.is-dark .msb-omen-card.is-bad .msb-omen-tag { background: #3a3950; color: #d8d6ea; }
+
+@keyframes msbOmenIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes msbOmenOut { to { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes msbOmenFlick { 0% { visibility: visible; } 100% { visibility: hidden; } }
+@keyframes msbOmenSettle { 0% { visibility: visible; transform: translateY(-6px) scale(1.04); opacity: 0.6; } 100% { visibility: visible; transform: none; opacity: 1; } }
+@keyframes msbOmenStamp { 0% { transform: scale(1.9) rotate(-14deg); opacity: 0; } 60% { transform: scale(0.92) rotate(-3deg); opacity: 1; } 100% { transform: scale(1) rotate(-4deg); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .msb-omen-card.is-face { display: none; }
+    .msb-omen-card.is-final, .msb-omen-card.is-final .msb-omen-seal { animation: none; visibility: visible; }
+}
+
+/* 설정 */
+.msb-seg-group.msb-seg-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.msb-seg-group.msb-seg-4 .msb-seg-btn small { font-size: 10px; opacity: 0.7; }
+#msb-settings-root.msb-omen-off .msb-omen-only { display: none; }
+#msb-settings-root .msb-preview-row.msb-preview-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#msb-settings-root .msb-preview-btn.is-omen-good { background-color: #f6e7c4; color: #6b4a08; border-color: transparent !important; }
+#msb-settings-root .msb-preview-btn.is-omen-bad { background-color: #2a1813; color: #f3dfd0; border-color: transparent !important; }
+#msb-settings-root.msb-theme-letter .msb-preview-btn.is-omen-good { background-color: #fbe3ea; color: #9c3a5a; }
+#msb-settings-root.msb-theme-letter .msb-preview-btn.is-omen-bad { background-color: #45435a; color: #eceaf6; }
+#st-minimal-status-bar.msb-theme-letter .msb-omen-chip.is-good { background-color: #fde0ea !important; color: #b94d6e !important; border-color: #f0a9c0 !important; }
+#st-minimal-status-bar.msb-theme-letter.msb-dark .msb-omen-chip.is-good { background-color: rgba(217, 112, 143, 0.18) !important; color: #f4a9c0 !important; }
