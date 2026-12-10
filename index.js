@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.6.2'; // manifest.json 과 같이 올린다
+    const VERSION = '1.6.3'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -948,7 +948,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         pop.setAttribute('role', 'status');
         const top = bar?.getBoundingClientRect().top;
         pop.style.bottom = `${Math.max(12, (top ? window.innerHeight - top : 90) + 10)}px`;
-        const faces = Array.from({ length: 7 }, (_, i) => makeOmen(i % 2 ? 'bad' : 'good', theme));
+        // 넘어가는 패도 결과와 같은 쪽(길조면 길조만, 흉조면 흉조만)으로, 같은 패가 연달아 나오지 않게 고른다.
+        const faces = [];
+        let prevSeal = omen.seal;
+        for (let i = 0; i < 7; i++) {
+            const f = makeOmen(omen.kind, theme, `${theme}:${omen.kind}:${prevSeal}`);
+            faces.push(f);
+            prevSeal = f.seal;
+        }
         const card = (o, cls) => `
             <div class="msb-omen-card is-${o.kind} ${cls}">
                 ${renderOmenSeal(o)}
