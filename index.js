@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.5'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.6'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -18,6 +18,7 @@ ${withRepute ? `- 세력: {{user}}와 각 인물의 소속 나라·진영을 반
 - <persona> 블록에는 {{user}}의 현재 상태를 반드시 적는다.
   · 감정: 본문에 드러난 {{user}}의 겉분위기·태도 낱말 1~2개 (예: 여유, 경계, 집중).
   · HP는 0~100, 컨디션은 신체·피로 상태(예: 양호, 가벼운 피로, 왼팔 찰과상).
+- 인물 이름은 한 번 정하면 끝까지 같은 이름으로 쓴다. 같은 인물을 턴마다 다른 호칭(예: 사공 → 늙은 뱃사공)으로 바꾸지 않으며, 장면을 떠났다가 다시 나온 인물도 전에 쓰던 이름 그대로 쓴다.
 - 현재 장면에 있거나 방금 대화·설전한 인물마다 <npc> 블록을 하나씩(중요한 순서로 최대 6명) 반드시 쓴다. {{user}}는 <npc>에 쓰지 않는다. 장면을 완전히 떠난 인물은 뺀다.
 - 능력치: '항목 숫자'를 쉼표로 구분해 적는다 (예: 통솔 70, 무력 85, 지력 60).
 - 감정: 지금 감정을 한국어 낱말 1~2개로 (예: 설렘, 당황, 경계, 혐오, 우려).
@@ -1498,6 +1499,61 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         ].filter(Boolean).join('\n');
     }
 
+    // AI가 같은 인물을 턴마다 다른 호칭으로 부르는 일이 있다 (예: 사공 → 늙은 뱃사공, 어린 뱃일꾼 → 뱃사공집 소년).
+    // 바로 앞 상태에서 사라진 이름과 새로 나타난 이름이 같은 사람으로 보이면 이어 붙여 외지에 겹쳐 나오지 않게 한다.
+    function nameBigrams(str) {
+        const t = String(str || '').replace(/\s+/g, '');
+        const out = new Set();
+        for (let i = 0; i < t.length - 1; i++) out.add(t.slice(i, i + 2));
+        return out;
+    }
+    function diceSim(a, b) {
+        const A = nameBigrams(a), B = nameBigrams(b);
+        if (!A.size || !B.size) return 0;
+        let hit = 0;
+        for (const x of A) if (B.has(x)) hit++;
+        return (2 * hit) / (A.size + B.size);
+    }
+    function sameStats(a, b) {
+        const nums = (x) => (String(x || '').match(/\d+/g) || []).join(',');
+        const na = nums(a), nb = nums(b);
+        return Boolean(na && na === nb && na.includes(','));
+    }
+    function renameScore(oldC, newC) {
+        const a = oldC.name.replace(/\s+/g, ''), b = newC.name.replace(/\s+/g, '');
+        if (oldC.affinity != null && newC.affinity != null && Math.abs(oldC.affinity - newC.affinity) > 12) return 0;
+        const contains = Math.min(a.length, b.length) >= 2 && (a.includes(b) || b.includes(a));
+        const nameSim = contains ? 1 : diceSim(a, b);
+        const lookSim = diceSim(`${oldC.appearance}${oldC.outfit}`, `${newC.appearance}${newC.outfit}`);
+        const stats = sameStats(oldC.stats, newC.stats);
+        let score = 0;
+        if (contains) score += 1;
+        if (stats) score += 0.8;
+        if (lookSim >= 0.45) score += 0.8;
+        else if (lookSim >= 0.25) score += 0.4;
+        if (nameSim >= 0.3 && !contains) score += 0.3;
+        return score;
+    }
+    function detectRenames(prevChars, curChars) {
+        const prevNames = new Set(prevChars.map((c) => c.name));
+        const curNames = new Set(curChars.map((c) => c.name));
+        const gone = prevChars.filter((c) => !curNames.has(c.name));
+        const added = curChars.filter((c) => !prevNames.has(c.name));
+        const pairs = [];
+        for (const g of gone) for (const n of added) {
+            const score = renameScore(g, n);
+            if (score >= 0.8) pairs.push({ from: g, to: n, score });
+        }
+        pairs.sort((x, y) => y.score - x.score);
+        const usedFrom = new Set(), usedTo = new Set(), result = [];
+        for (const p of pairs) {
+            if (usedFrom.has(p.from.name) || usedTo.has(p.to.name)) continue;
+            usedFrom.add(p.from.name); usedTo.add(p.to.name);
+            result.push(p);
+        }
+        return result;
+    }
+
     function collectHistory(chat = getCtx()?.chat) {
         const nearLimit = getMoralLimit() * 0.85;
         if (!Array.isArray(chat)) {
@@ -1506,6 +1562,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const entries = [];
         const lastByName = new Map();
+        const renamedTo = new Map();
         let lastUserHp = 100;
         let lastAiIdx = -1;
 
@@ -1525,8 +1582,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     for (const [key] of REPUTE_KEYS) parsed.repute[key] ??= prevEntry?.repute?.[key] ?? 50;
                 }
                 if (parsed.user) lastUserHp = parsed.user.hp ??= lastUserHp;
+                const renamedNow = new Map();
+                if (prevEntry) {
+                    for (const r of detectRenames(prevEntry.chars, parsed.chars)) {
+                        renamedTo.set(r.from.name, r.to.name);
+                        renamedNow.set(r.to.name, r.from.name);
+                    }
+                }
                 for (const c of parsed.chars) {
-                    const before = lastByName.get(c.name);
+                    const before = lastByName.get(c.name) || lastByName.get(renamedNow.get(c.name));
                     c.affinity ??= before?.affinity ?? 50;
                     c.hp ??= before?.hp ?? 100;
                     lastByName.set(c.name, c);
@@ -1565,11 +1629,19 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const missingLatest = Boolean(latest && lastAiIdx > latest.msgIdx);
 
         const currentNames = new Set((latest?.chars || []).map((c) => c.name));
+        // 이름이 바뀐 인물은 가장 나중 이름으로 묶는다
+        const resolveName = (name) => {
+            let n = name;
+            for (let guard = 0; guard < 20 && renamedTo.has(n); guard++) n = renamedTo.get(n);
+            return n;
+        };
         const archiveMap = new Map();
         for (let i = entries.length - 1; i >= 0; i--) {
             for (const c of entries[i].chars) {
-                if (!currentNames.has(c.name) && !archiveMap.has(c.name)) {
-                    archiveMap.set(c.name, {
+                const key = resolveName(c.name);
+                if (currentNames.has(c.name) || currentNames.has(key) || archiveMap.has(key)) continue;
+                {
+                    archiveMap.set(key, {
                         ...c,
                         lastLocation: entries[i].location,
                         lastTime: entries[i].time,
