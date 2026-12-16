@@ -3565,35 +3565,28 @@ body.msb-hide-active .msb-hidden-status {
 
 /* =========================================================
    확장 목록 제목줄 화살표: 아이콘 글꼴이 깨져 네모로 보이는 경우가 있어
-   글꼴 없이 직접 그린다 (다른 확장처럼 진한 원 안의 화살표)
+   글꼴 대신 같은 모양(원 안 화살표, 화살표는 뚫림)을 마스크로 그린다.
+   크기·색·밝기는 SillyTavern 기본 .inline-drawer-icon 값을 그대로 따라
+   다른 확장 화살표와 똑같이 보인다 (font-size 1.5×, 글자색, brightness 75%).
    ========================================================= */
 #msb-settings-root .msb-set-header .inline-drawer-icon {
     position: relative;
     flex: 0 0 auto;
-    width: 22px !important;
-    height: 22px !important;
-    margin-left: 6px;
-    border-radius: 50%;
-    background: var(--SmartThemeBodyColor, #222);
-    font-size: 0 !important;
-    line-height: 0 !important;
-    opacity: 0.9;
+    width: 1em !important;
+    height: 1em !important;
+    line-height: 1 !important;
+    background: none !important;
+    color: inherit;
 }
 #msb-settings-root .msb-set-header .inline-drawer-icon::before {
     content: '' !important;
     position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 6px;
-    height: 6px;
-    margin: -5px 0 0 -3px;
-    border-right: 2px solid var(--SmartThemeBlurTintColor, #fff);
-    border-bottom: 2px solid var(--SmartThemeBlurTintColor, #fff);
-    font-family: inherit !important;
-    transform: rotate(45deg);
-    transition: transform 0.2s ease, margin 0.2s ease;
+    inset: 0;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill-rule='evenodd' d='M256 0a256 256 0 1 0 0 512A256 256 0 1 0 256 0zM135 241c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l87 87 87-87c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9L273 345c-9.4 9.4-24.6 9.4-33.9 0L135 241z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill-rule='evenodd' d='M256 0a256 256 0 1 0 0 512A256 256 0 1 0 256 0zM135 241c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l87 87 87-87c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9L273 345c-9.4 9.4-24.6 9.4-33.9 0L135 241z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 #msb-settings-root .msb-set-header .inline-drawer-icon:is(.up, .fa-circle-chevron-up)::before {
-    margin-top: -2px;
-    transform: rotate(-135deg);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill-rule='evenodd' d='M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM377 271c9.4 9.4 9.4 24.6 0 33.9s-24.6 9.4-33.9 0l-87-87-87 87c-9.4 9.4-24.6 9.4-33.9 0s-9.4-24.6 0-33.9L239 167c9.4-9.4 24.6-9.4 33.9 0L377 271z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill-rule='evenodd' d='M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM377 271c9.4 9.4 9.4 24.6 0 33.9s-24.6 9.4-33.9 0l-87-87-87 87c-9.4 9.4-24.6 9.4-33.9 0s-9.4-24.6 0-33.9L239 167c9.4-9.4 24.6-9.4 33.9 0L377 271z'/%3E%3C/svg%3E");
 }
