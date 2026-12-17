@@ -3689,7 +3689,15 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar .msb-pr-body { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
 #st-minimal-status-bar .msb-pr-q { font-size: 12px; color: var(--msb-muted); }
 #st-minimal-status-bar .msb-pr-q b { color: var(--msb-text); }
-#st-minimal-status-bar .msb-pr-foot { display: flex; justify-content: flex-end; padding-top: 6px; border-top: 1px dashed var(--msb-border); }
+#st-minimal-status-bar .msb-pr-menu { display: flex; gap: 6px; }
+#st-minimal-status-bar .msb-pr-item {
+    flex: 1; text-align: center; padding: 6px 10px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--msb-border-strong, var(--msb-border)); border-radius: var(--msb-radius-sm);
+    background: var(--msb-panel-solid, #fff); color: var(--msb-text);
+}
+#st-minimal-status-bar .msb-pr-item.is-on { background: var(--msb-text); border-color: var(--msb-text); color: var(--msb-panel-solid, #fff); }
+#st-minimal-status-bar .msb-pr-item.is-danger { color: var(--msb-danger, #c0392b); border-color: color-mix(in srgb, var(--msb-danger, #c0392b) 45%, transparent); }
+#st-minimal-status-bar .msb-pr-sub { display: flex; flex-direction: column; gap: 6px; padding: 8px 2px 0; }
 #st-minimal-status-bar .msb-text-btn.is-danger { color: var(--msb-danger, #c0392b); }
 #st-minimal-status-bar .msb-set .msb-tidy { align-items: stretch; padding: 2px 12px; border: 1px solid var(--msb-border); border-radius: var(--msb-radius-sm); background: var(--msb-card); }
 #st-minimal-status-bar .msb-set .msb-tidy-row:first-child { border-top: 0; }

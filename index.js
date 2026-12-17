@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.9.1'; // manifest.json 과 같이 올린다
+    const VERSION = '1.9.2'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2375,9 +2375,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     </div>
                     ${open ? `
                     <div class="msb-pr-body">
-                        <div class="msb-pr-q">누구와 <b>동일 인물</b>인가요?</div>
-                        <div class="msb-merge-opts">${others.map((n) => `<span role="button" tabindex="0" class="msb-merge-opt" data-action="tidy-merge" data-from="${escapeHtml(c.name)}" data-to="${escapeHtml(n)}">${escapeHtml(n)}</span>`).join('') || '<small>고를 인물이 없어요</small>'}</div>
-                        <div class="msb-pr-foot"><span role="button" tabindex="0" class="msb-text-btn is-danger" data-action="tidy-hide" data-name="${escapeHtml(c.name)}" data-idx="${c.lastIdx ?? ''}">외지에서 빼기</span></div>
+                        <div class="msb-pr-menu">
+                            <span role="button" tabindex="0" class="msb-pr-item ${state.tidyPickMerge ? 'is-on' : ''}" data-action="tidy-pick-merge">동일 인물 ${state.tidyPickMerge ? '▴' : '▸'}</span>
+                            <span role="button" tabindex="0" class="msb-pr-item is-danger" data-action="tidy-hide" data-name="${escapeHtml(c.name)}" data-idx="${c.lastIdx ?? ''}">외지에서 빼기</span>
+                        </div>
+                        ${state.tidyPickMerge ? `
+                        <div class="msb-pr-sub">
+                            <div class="msb-pr-q">누구와 동일 인물인가요?</div>
+                            <div class="msb-merge-opts">${others.map((n) => `<span role="button" tabindex="0" class="msb-merge-opt" data-action="tidy-merge" data-from="${escapeHtml(c.name)}" data-to="${escapeHtml(n)}">${escapeHtml(n)}</span>`).join('') || '<small>고를 인물이 없어요</small>'}</div>
+                        </div>` : ''}
                     </div>` : ''}
                 </div>`;
         };
@@ -3370,6 +3376,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 renderBar();
             } else if (action === 'tidy-pick') {
                 state.tidyPick = state.tidyPick === actionEl.dataset.name ? null : actionEl.dataset.name;
+                state.tidyPickMerge = false;
+                renderBar();
+            } else if (action === 'tidy-pick-merge') {
+                state.tidyPickMerge = !state.tidyPickMerge;
                 renderBar();
             } else if (action === 'tidy-merge-form' || action === 'tidy-hide-form') {
                 const box = actionEl.closest('.msb-set');
