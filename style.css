@@ -3592,16 +3592,32 @@ body.msb-hide-active .msb-hidden-status {
 }
 
 
-/* 외지 정리: 합치기 · 빼기 · 정리한 인물 */
-#st-minimal-status-bar .msb-archive-acts { display: flex; gap: 6px; flex-shrink: 0; }
-#st-minimal-status-bar .msb-archive-acts .msb-btn-ghost { padding: 4px 10px !important; font-size: 12px; border-color: currentColor !important; color: inherit !important; }
-#st-minimal-status-bar .msb-merge-pick { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px dashed var(--msb-archive); border-radius: var(--msb-radius-sm); background: var(--msb-card-hover); }
-#st-minimal-status-bar .msb-merge-pick > small { font-size: 12px; color: var(--msb-muted); }
-#st-minimal-status-bar .msb-merge-opts { display: flex; flex-wrap: wrap; gap: 6px; }
-#st-minimal-status-bar .msb-merge-opt { padding: 5px 10px; border: 1px solid var(--msb-archive); border-radius: var(--msb-radius-sm); font-size: 13px; cursor: pointer; background: var(--msb-panel); }
-#st-minimal-status-bar .msb-merge-pick > .msb-btn-ghost { align-self: flex-end; padding: 4px 12px !important; font-size: 12px; }
-#st-minimal-status-bar .msb-tidy { padding: 6px 12px 4px; }
-#st-minimal-status-bar .msb-tidy-head { font-size: 12px; color: var(--msb-muted); cursor: pointer; padding: 4px 2px; }
-#st-minimal-status-bar .msb-tidy-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px; border-top: 1px solid var(--msb-line, rgba(0,0,0,.08)); font-size: 13px; }
-#st-minimal-status-bar .msb-tidy-row small { color: var(--msb-muted); margin-left: 4px; font-size: 11px; }
-#st-minimal-status-bar .msb-tidy-row .msb-btn-ghost { padding: 3px 10px !important; font-size: 12px; flex-shrink: 0; }
+/* 외지 정리: 합치기 · 빼기 · 정리한 인물 — 눈에 덜 띄는 글자 버튼, 테마 색을 따른다 */
+#st-minimal-status-bar .msb-text-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 2px; font-size: 12px; color: var(--msb-muted); cursor: pointer;
+    border-bottom: 1px dotted currentColor; line-height: 1.4; background: none;
+}
+#st-minimal-status-bar .msb-text-btn:hover, #st-minimal-status-bar .msb-text-btn:focus-visible { color: var(--msb-text, inherit); }
+#st-minimal-status-bar .msb-archive-foot {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin: 14px 2px 4px; padding-top: 10px; border-top: 1px dashed var(--msb-archive);
+}
+#st-minimal-status-bar .msb-foot-dot { color: var(--msb-muted); font-size: 12px; }
+#st-minimal-status-bar .msb-merge-pick { flex-direction: column; align-items: stretch; gap: 10px; }
+#st-minimal-status-bar .msb-merge-q { font-size: 13px; text-align: center; }
+#st-minimal-status-bar .msb-merge-group { display: flex; flex-direction: column; gap: 5px; }
+#st-minimal-status-bar .msb-merge-group > small { font-size: 11px; color: var(--msb-muted); letter-spacing: .02em; }
+#st-minimal-status-bar .msb-merge-opts { display: flex; flex-wrap: wrap; gap: 5px; }
+#st-minimal-status-bar .msb-merge-opt {
+    padding: 3px 10px; font-size: 13px; line-height: 1.5; cursor: pointer;
+    border: 1px solid var(--msb-archive); border-radius: 999px; color: inherit;
+    background: transparent; transition: background .15s, color .15s;
+}
+#st-minimal-status-bar .msb-merge-opt:hover, #st-minimal-status-bar .msb-merge-opt:focus-visible { background: var(--msb-archive); color: var(--msb-panel-solid); }
+#st-minimal-status-bar .msb-merge-cancel { align-self: center; }
+#st-minimal-status-bar .msb-tidy { display: flex; flex-direction: column; align-items: flex-end; padding: 2px 12px 6px; }
+#st-minimal-status-bar .msb-tidy-head { font-size: 11px; color: var(--msb-muted); cursor: pointer; padding: 2px 0; }
+#st-minimal-status-bar .msb-tidy-row { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px dotted var(--msb-archive); font-size: 13px; }
+#st-minimal-status-bar .msb-tidy-tag { font-style: normal; font-size: 10px; padding: 0 5px; margin-right: 6px; border: 1px solid var(--msb-archive); border-radius: 3px; color: var(--msb-muted); vertical-align: 1px; }
+#st-minimal-status-bar .msb-tidy-arrow { color: var(--msb-muted); }

@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.12'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.13'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2305,23 +2305,29 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     <div role="button" tabindex="0" class="msb-tidy-head" data-action="tidy-list">정리한 인물 ${tidyCount} ${state.tidyListOpen ? '▴' : '▾'}</div>
                     ${state.tidyListOpen ? `
                         ${Object.entries(tidyNow.merge).map(([from, to]) => `
-                            <div class="msb-tidy-row"><span>${escapeHtml(from)} → ${escapeHtml(to)} <small>합침</small></span><div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-undo" data-kind="merge" data-name="${escapeHtml(from)}">되돌리기</div></div>`).join('')}
+                            <div class="msb-tidy-row"><span><em class="msb-tidy-tag">합침</em>${escapeHtml(from)} <span class="msb-tidy-arrow">→</span> ${escapeHtml(to)}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="merge" data-name="${escapeHtml(from)}">되돌리기</div></div>`).join('')}
                         ${Object.keys(tidyNow.hide).map((n) => `
-                            <div class="msb-tidy-row"><span>${escapeHtml(n)} <small>외지에서 뺌</small></span><div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-undo" data-kind="hide" data-name="${escapeHtml(n)}">되돌리기</div></div>`).join('')}
+                            <div class="msb-tidy-row"><span><em class="msb-tidy-tag">뺌</em>${escapeHtml(n)}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="hide" data-name="${escapeHtml(n)}">되돌리기</div></div>`).join('')}
                     ` : ''}
                 </div>` : '';
-        const mergePickHtml = (activeArchivedChar && state.mergePick === activeArchivedChar.name) ? `
-                <div class="msb-merge-pick">
-                    <small>'${escapeHtml(activeArchivedChar.name)}'은(는) 누구와 같은 사람인가요?</small>
-                    <div class="msb-merge-opts">
-                        ${mergeOthers.map((n) => `<div role="button" tabindex="0" class="msb-merge-opt" data-action="tidy-merge" data-from="${escapeHtml(activeArchivedChar.name)}" data-to="${escapeHtml(n)}">${escapeHtml(n)}</div>`).join('') || '<small>합칠 수 있는 인물이 없어요</small>'}
-                    </div>
-                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-merge-cancel">취소</div>
-                </div>` : '';
+        const sceneNames = (latest?.chars || []).map((c) => c.name);
+        const chipList = (names) => names.map((n) => `<div role="button" tabindex="0" class="msb-merge-opt" data-action="tidy-merge" data-from="${escapeHtml(activeArchivedChar.name)}" data-to="${escapeHtml(n)}">${escapeHtml(n)}</div>`).join('');
+        const archiveFootHtml = !activeArchivedChar ? '' : (state.mergePick === activeArchivedChar.name ? `
+                <div class="msb-archive-foot msb-merge-pick">
+                    <div class="msb-merge-q"><b>${escapeHtml(activeArchivedChar.name)}</b>, 누구와 같은 사람인가요?</div>
+                    ${mergeOthers.filter((n) => sceneNames.includes(n)).length ? `<div class="msb-merge-group"><small>지금 장면</small><div class="msb-merge-opts">${chipList(mergeOthers.filter((n) => sceneNames.includes(n)))}</div></div>` : ''}
+                    ${mergeOthers.filter((n) => !sceneNames.includes(n)).length ? `<div class="msb-merge-group"><small>외지</small><div class="msb-merge-opts">${chipList(mergeOthers.filter((n) => !sceneNames.includes(n)))}</div></div>` : ''}
+                    ${mergeOthers.length ? '' : '<small>합칠 수 있는 인물이 없어요</small>'}
+                    <div role="button" tabindex="0" class="msb-text-btn msb-merge-cancel" data-action="tidy-merge-cancel">취소</div>
+                </div>` : `
+                <div class="msb-archive-foot">
+                    <div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-merge-pick" data-name="${escapeHtml(activeArchivedChar.name)}">같은 사람 합치기</div>
+                    <span class="msb-foot-dot" aria-hidden="true">·</span>
+                    <div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-hide" data-name="${escapeHtml(activeArchivedChar.name)}" data-idx="${activeArchivedChar.lastIdx ?? ''}">외지에서 빼기</div>
+                </div>`);
         const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && (archivedChars.length || tidyCount))
             ? `
                 ${activeArchivedChar ? renderArchiveBanner(activeArchivedChar, isSamgukji, L) : ''}
-                ${mergePickHtml}
                 <div class="msb-archive-tray" role="tablist" aria-label="외지 인물">
                     ${archivedChars.map((c) => {
                         const isCur = state.activeTab === `archive:${c.name}`;
@@ -2358,7 +2364,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 const prevChar = prev?.chars?.find((pc) => pc.name === c?.name) || null;
                 drawerBodyHtml = c ? renderCharTab(c, prevChar, idx, false, personaName, s.detailMode, isSamgukji, L, latest.msgIdx) : '';
             } else if (activeArchivedChar) {
-                drawerBodyHtml = renderCharTab(activeArchivedChar, null, -1, true, personaName, s.detailMode, isSamgukji, L);
+                drawerBodyHtml = renderCharTab(activeArchivedChar, null, -1, true, personaName, s.detailMode, isSamgukji, L) + archiveFootHtml;
             }
         }
 
@@ -2630,10 +2636,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     <span class="msb-archive-copy">
                         <b>${L.archiveBanner}</b>
                         <small>${where ? `마지막으로 본 곳 · ${escapeHtml(where)}` : '마지막 기록이에요'}</small>
-                    </span>
-                    <span class="msb-archive-acts">
-                        <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-merge-pick" data-name="${escapeHtml(c.name)}" title="다른 이름으로 다시 나온 같은 사람이면 합쳐요">합치기</div>
-                        <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-hide" data-name="${escapeHtml(c.name)}" data-idx="${c.lastIdx ?? ''}" title="외지 목록에서 빼요. 다시 나오면 다시 생겨요">빼기</div>
                     </span>
                 </div>`;
     }
