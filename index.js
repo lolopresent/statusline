@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.8.0'; // manifest.json 과 같이 올린다
+    const VERSION = '1.8.1'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2302,7 +2302,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (state.isOpen && state.activeTab === 'notes') markNotesSeen(notes);
         const unread = (state.isOpen && state.activeTab === 'notes') ? 0 : notes.filter((n) => n.msgIdx > notesSeen).length;
         const badge = unread ? `<span class="msb-badge" aria-label="새 알림 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : '';
-        const logTabHtml = `<div role="button" tabindex="0" class="msb-tab msb-tab-notes ${state.activeTab === 'notes' ? 'msb-selected' : ''}" data-action="tab" data-tab="notes">알림${badge}</div><div role="button" tabindex="0" class="msb-tab msb-tab-log ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`;
+        const logTabHtml = `<div role="button" tabindex="0" class="msb-tab msb-tab-notes ${state.activeTab === 'notes' ? 'msb-selected' : ''}" data-action="tab" data-tab="notes"><span class="msb-notes-label">${badge}알림</span></div><div role="button" tabindex="0" class="msb-tab msb-tab-log ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`;
 
         const mergeOthers = activeArchivedChar
             ? [...new Set([...(latest?.chars || []).map((c) => c.name), ...archivedChars.map((c) => c.name)])].filter((n) => n !== activeArchivedChar.name)

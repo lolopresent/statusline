@@ -3623,7 +3623,9 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar .msb-tidy-arrow { color: var(--msb-muted); }
 
 /* ---------- 알림 탭 ---------- */
-#st-minimal-status-bar .msb-tab-notes { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+#st-minimal-status-bar .msb-tab-notes { position: relative; }
+#st-minimal-status-bar .msb-notes-label { position: relative; display: inline-block; }
+#st-minimal-status-bar .msb-notes-label > .msb-badge { position: absolute; top: -11px; left: -17px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; pointer-events: none; }
 #st-minimal-status-bar .msb-badge {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
