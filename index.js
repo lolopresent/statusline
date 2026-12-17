@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.9.8'; // manifest.json 과 같이 올린다
+    const VERSION = '1.9.9'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1662,8 +1662,13 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     for (const c of prevEntry.chars) if (!have.has(c.name)) parsed.chars.push({ ...c, carried: true });
                     if (!parsed.user && prevEntry.user) parsed.user = prevEntry.user;
                 }
-                parsed.karma.value ??= prevEntry?.karma.value ?? 0;
-                parsed.virtue.value ??= prevEntry?.virtue.value ?? 0;
+                // 악명·덕망: AI가 증감(+3)만 적고 합계를 안 올리거나 빼먹으면 직전 값에 더해서 쌓는다.
+                for (const k of ['karma', 'virtue']) {
+                    const f = parsed[k];
+                    const before = prevEntry?.[k].value ?? 0;
+                    if (!f.triggered && f.delta != null && (f.value == null || f.value === before)) f.value = clamp100(before + f.delta);
+                    f.value ??= before;
+                }
                 // 적히지 않은 나라는 직전 값을 잇고, 한 번도 없었으면 50에서 시작한다.
                 if (parsed.repute || prevEntry?.repute) {
                     parsed.repute ??= {};
