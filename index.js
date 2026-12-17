@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.7'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.8'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1566,22 +1566,16 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return result;
     }
 
-    // 사용자가 '같은 사람'으로 합친 이름: { 옛 이름: 지금 이름 }
-    function getAliases() {
-        const a = getCtx()?.chatMetadata?.msbAliases;
-        return a && typeof a === 'object' ? a : {};
-    }
-    function setAlias(from, to) {
+    // 1.7.7에서 잠깐 있던 '같은 사람 합치기' 기록은 지운다.
+    function dropOldAliases() {
         const ctx = getCtx();
-        if (!ctx?.chatMetadata || !from || from === to) return;
-        const a = { ...getAliases() };
-        if (to) a[from] = to; else delete a[from];
-        for (const k of Object.keys(a)) if (a[k] === from && to) a[k] = to;
-        ctx.chatMetadata.msbAliases = a;
+        if (!ctx?.chatMetadata?.msbAliases) return;
+        delete ctx.chatMetadata.msbAliases;
         try { ctx.saveMetadata?.(); } catch (_) {}
     }
 
     function collectHistory(chat = getCtx()?.chat) {
+        dropOldAliases();
         const nearLimit = getMoralLimit() * 0.85;
         if (!Array.isArray(chat)) {
             return { entries: [], latest: null, prev: null, missingLatest: false, lastAiIdx: -1, archivedChars: [], karmaLogs: [], virtueLogs: [] };
@@ -1591,7 +1585,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const lastByName = new Map();
         const renamedTo = new Map();
         const byOrig = new Map();
-        const aliases = getAliases();
         let lastUserHp = 100;
         let lastAiIdx = -1;
 
@@ -1670,7 +1663,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         // 이름이 바뀐 인물은 가장 나중 이름으로 묶는다
         const resolveName = (name) => {
             let n = name;
-            for (let guard = 0; guard < 20 && (renamedTo.has(n) || aliases[n]); guard++) n = aliases[n] || renamedTo.get(n);
+            for (let guard = 0; guard < 20 && renamedTo.has(n); guard++) n = renamedTo.get(n);
             return n;
         };
         const archiveMap = new Map();
@@ -2270,7 +2263,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && archivedChars.length)
             ? `
-                ${activeArchivedChar ? renderArchiveBanner(activeArchivedChar, isSamgukji, L, [...(latest?.chars || []).map((c) => c.name), ...archivedChars.map((c) => c.name)].filter((n) => n !== activeArchivedChar.name)) : ''}
+                ${activeArchivedChar ? renderArchiveBanner(activeArchivedChar, isSamgukji, L) : ''}
                 <div class="msb-archive-tray" role="tablist" aria-label="외지 인물">
                     ${archivedChars.map((c) => {
                         const isCur = state.activeTab === `archive:${c.name}`;
@@ -2570,20 +2563,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return row(o, '');
     }
 
-    function renderArchiveBanner(c, isSamgukji, L, others = []) {
+    function renderArchiveBanner(c, isSamgukji, L) {
         const where = [c.lastTime, c.lastLocation].filter(Boolean).join(' · ');
-        const merge = others.length ? `
-                    <select class="msb-merge" data-merge-from="${escapeHtml(c.name)}" title="이 인물이 다른 이름으로 다시 나왔으면 골라 주세요">
-                        <option value="">같은 사람 합치기</option>
-                        ${[...new Set(others)].map((n) => `<option value="${escapeHtml(n)}">→ ${escapeHtml(n)}</option>`).join('')}
-                    </select>` : '';
         return `
                 <div class="msb-archive-banner">
                     <span class="msb-archive-stamp" aria-hidden="true">${isSamgukji ? '外' : '✉'}</span>
                     <span class="msb-archive-copy">
                         <b>${L.archiveBanner}</b>
                         <small>${where ? `마지막으로 본 곳 · ${escapeHtml(where)}` : '마지막 기록이에요'}</small>
-                    </span>${merge}
+                    </span>
                 </div>`;
     }
 
@@ -3065,15 +3053,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     function bindBarEvents(bar) {
         bar.addEventListener('keydown', handleButtonKey);
 
-        bar.addEventListener('change', (e) => {
-            const sel = e.target.closest('select.msb-merge');
-            if (!sel || !sel.value) return;
-            const from = sel.dataset.mergeFrom, to = sel.value;
-            setAlias(from, to);
-            state.activeTab = state.archiveNames?.includes(to) ? `archive:${to}` : (state.lastSceneTab || 'user');
-            toastr?.success?.(`'${from}'을(를) '${to}'(으)로 합쳤어요`);
-            renderBar();
-        });
 
         bar.addEventListener('click', async (e) => {
             const actionEl = e.target.closest('[data-action]');
