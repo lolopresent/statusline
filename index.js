@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.9.0'; // manifest.json 과 같이 올린다
+    const VERSION = '1.9.1'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2362,32 +2362,32 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             ...Object.keys(tidyNow.hide).map((n) => `
                 <div class="msb-tidy-row"><span><em class="msb-tidy-tag">뺌</em>${escapeHtml(n)}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="hide" data-name="${escapeHtml(n)}">되돌리기</div></div>`),
         ];
+        const pickRow = (c) => {
+            const open = state.tidyPick === c.name;
+            const others = allNames.filter((n) => n !== c.name);
+            const where = [c.lastTime, c.lastLocation].filter(Boolean).join(' · ');
+            return `
+                <div class="msb-pr ${open ? 'is-open' : ''}">
+                    <div role="button" tabindex="0" class="msb-pr-head" data-action="tidy-pick" data-name="${escapeHtml(c.name)}">
+                        <span class="msb-pr-name">${escapeHtml(c.name)}</span>
+                        <span class="msb-pr-where">${escapeHtml(where)}</span>
+                        <span class="msb-pr-chev" aria-hidden="true">${open ? '▴' : '▾'}</span>
+                    </div>
+                    ${open ? `
+                    <div class="msb-pr-body">
+                        <div class="msb-pr-q">누구와 <b>동일 인물</b>인가요?</div>
+                        <div class="msb-merge-opts">${others.map((n) => `<span role="button" tabindex="0" class="msb-merge-opt" data-action="tidy-merge" data-from="${escapeHtml(c.name)}" data-to="${escapeHtml(n)}">${escapeHtml(n)}</span>`).join('') || '<small>고를 인물이 없어요</small>'}</div>
+                        <div class="msb-pr-foot"><span role="button" tabindex="0" class="msb-text-btn is-danger" data-action="tidy-hide" data-name="${escapeHtml(c.name)}" data-idx="${c.lastIdx ?? ''}">외지에서 빼기</span></div>
+                    </div>` : ''}
+                </div>`;
+        };
         const setTabHtml = `
             <div class="msb-set">
-                <section class="msb-set-sec">
-                    <div class="msb-set-h">동일 인물 합치기</div>
-                    <div class="msb-set-hint">이름이 바뀌어 외지에 겹쳐 나온 인물을 하나로 합쳐요. 누르면 한 번 더 확인해요.</div>
-                    ${archivedChars.length && allNames.length > 1 ? `
-                    <div class="msb-set-row">
-                        <select class="msb-set-sel" data-field="from" aria-label="합칠 인물"><option value="" selected disabled>외지 인물</option>${archivedChars.map((c) => opt(c.name)).join('')}</select>
-                        <span class="msb-tidy-arrow">→</span>
-                        <select class="msb-set-sel" data-field="to" aria-label="남길 인물"><option value="" selected disabled>남길 이름</option>${allNames.map((n) => opt(n)).join('')}</select>
-                    </div>
-                    <div class="msb-set-actions"><span role="button" tabindex="0" class="msb-suggest-btn is-yes" data-action="tidy-merge-form">합치기</span></div>` : '<div class="msb-set-empty">외지에 인물이 없어요</div>'}
-                </section>
-                <section class="msb-set-sec">
-                    <div class="msb-set-h">외지에서 빼기</div>
-                    <div class="msb-set-hint">다시 장면에 나오면 다시 생겨요.</div>
-                    ${archivedChars.length ? `
-                    <div class="msb-set-row">
-                        <select class="msb-set-sel" data-field="hide" aria-label="뺄 인물"><option value="" selected disabled>외지 인물</option>${archivedChars.map((c) => opt(c.name, `data-idx="${c.lastIdx ?? ''}"`)).join('')}</select>
-                        <span role="button" tabindex="0" class="msb-suggest-btn" data-action="tidy-hide-form">빼기</span>
-                    </div>` : '<div class="msb-set-empty">외지에 인물이 없어요</div>'}
-                </section>
-                <section class="msb-set-sec">
-                    <div class="msb-set-h">정리한 기록 <small>${tidyRows.length}</small></div>
-                    ${tidyRows.length ? `<div class="msb-tidy">${tidyRows.join('')}</div>` : '<div class="msb-set-empty">아직 없어요</div>'}
-                </section>
+                <div class="msb-set-h">외지 인물 정리<small>이름을 누르면 합치거나 뺄 수 있어요</small></div>
+                ${archivedChars.length ? `<div class="msb-pr-list">${archivedChars.map(pickRow).join('')}</div>` : '<div class="msb-set-empty">외지에 인물이 없어요</div>'}
+                ${tidyRows.length ? `
+                <div class="msb-set-h">정리한 기록<small>${tidyRows.length}개 · 잘못 눌렀으면 되돌리기</small></div>
+                <div class="msb-tidy">${tidyRows.join('')}</div>` : ''}
             </div>`;
         const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && archivedChars.length)
             ? `
@@ -3356,7 +3356,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 renderBar();
             } else if (action === 'tidy-merge') {
                 const from = actionEl.dataset.from, to = actionEl.dataset.to;
-                const ok = await askConfirm('같은 사람으로 합칠까요?', `'${from}'을(를) '${to}'(으)로 합쳐요. 외지에서 '${from}'은(는) 사라지고 '${to}' 하나로 보여요. 외지 아래 '정리한 인물'에서 언제든 되돌릴 수 있어요.`);
+                const ok = await askConfirm('같은 사람으로 합칠까요?', `'${from}'을(를) '${to}'(으)로 합쳐요. 외지에서 '${from}'은(는) 사라지고 '${to}' 하나로 보여요. 설정 탭의 '정리한 기록'에서 언제든 되돌릴 수 있어요.`);
                 if (!ok) return;
                 const t = getTidy();
                 if (t.merge[to] === from) delete t.merge[to];
@@ -3364,8 +3364,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 for (const k of Object.keys(t.merge)) if (t.merge[k] === from) t.merge[k] = to;
                 saveTidy(t);
                 state.mergePick = null;
-                state.activeTab = (state.archiveNames || []).includes(to) ? `archive:${to}` : (state.lastSceneTab || 'user');
+                state.tidyPick = null;
+                if (state.activeTab !== 'set') state.activeTab = (state.archiveNames || []).includes(to) ? `archive:${to}` : (state.lastSceneTab || 'user');
                 toastr?.success?.(`'${from}' → '${to}' 합쳤어요`);
+                renderBar();
+            } else if (action === 'tidy-pick') {
+                state.tidyPick = state.tidyPick === actionEl.dataset.name ? null : actionEl.dataset.name;
                 renderBar();
             } else if (action === 'tidy-merge-form' || action === 'tidy-hide-form') {
                 const box = actionEl.closest('.msb-set');
@@ -3400,7 +3404,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 t.merge[from] = to;
                 for (const k of Object.keys(t.merge)) if (t.merge[k] === from) t.merge[k] = to;
                 saveTidy(t);
-                toastr?.success?.(`'${from}' → '${to}' 합쳤어요. 외지 아래 '정리한 인물'에서 되돌릴 수 있어요`);
+                toastr?.success?.(`'${from}' → '${to}' 합쳤어요. 설정 탭에서 되돌릴 수 있어요`);
                 renderBar();
             } else if (action === 'tidy-diff') {
                 const t = getTidy();
@@ -3410,13 +3414,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 renderBar();
             } else if (action === 'tidy-hide') {
                 const name = actionEl.dataset.name;
-                const ok = await askConfirm('외지에서 뺄까요?', `'${name}'을(를) 외지 목록에서 빼요. 나중에 다시 장면에 나오면 다시 생겨요. 외지 아래 '정리한 인물'에서 되돌릴 수도 있어요.`);
+                const ok = await askConfirm('외지에서 뺄까요?', `'${name}'을(를) 외지 목록에서 빼요. 나중에 다시 장면에 나오면 다시 생겨요. 설정 탭의 '정리한 기록'에서 되돌릴 수도 있어요.`);
                 if (!ok) return;
                 const t = getTidy();
                 t.hide[name] = Number(actionEl.dataset.idx) || 0;
                 saveTidy(t);
                 const rest = (state.archiveNames || []).filter((n) => n !== name);
-                state.activeTab = rest.length ? `archive:${rest[0]}` : (state.lastSceneTab || 'user');
+                state.tidyPick = null;
+                if (state.activeTab !== 'set') state.activeTab = rest.length ? `archive:${rest[0]}` : (state.lastSceneTab || 'user');
                 toastr?.success?.(`'${name}'을(를) 외지에서 뺐어요`);
                 renderBar();
             } else if (action === 'tidy-undo') {
