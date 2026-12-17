@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.9.6'; // manifest.json 과 같이 올린다
+    const VERSION = '1.9.7'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2609,20 +2609,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     <span class="msb-title-name">${titleName}</span>
                     <small>칭호 ${earned.size}/${TITLES.length} ${state.titlesOpen ? '▴' : '▾'}</small>
                 </div>
-                ${state.titlesOpen ? (() => {
-                    const got = [...earned].reverse().map((n) => TITLES.find((t) => t.name === n)).filter(Boolean)
-                        .sort((x, y) => (y.name === titleName) - (x.name === titleName));
-                    const rest = TITLES.slice().reverse().filter((t) => !earned.has(t.name));
-                    return `
-                    <div class="msb-tb">
-                        <div class="msb-tb-h">얻은 칭호 <b>${got.length}</b></div>
-                        <ul class="msb-tb-got">
-                            ${got.map((t) => `<li class="${t.name === titleName ? 'is-now' : ''}"><span class="msb-tb-seal" aria-hidden="true">稱</span><span class="msb-tb-copy"><b>${t.name}</b><small>${t.how}</small></span>${t.name === titleName ? '<em class="msb-tb-now">지금 칭호</em>' : ''}</li>`).join('')}
-                        </ul>
-                        <div role="button" tabindex="0" class="msb-tb-more" data-action="toggle-title-rest">아직 못 얻은 칭호 ${rest.length} ${state.titleRestOpen ? '▴' : '▾'}</div>
-                        ${state.titleRestOpen ? `<ul class="msb-title-book">${rest.map((t) => `<li><b>${t.name}</b><span>${t.how}</span></li>`).join('')}</ul>` : ''}
-                    </div>`;
-                })() : ''}
+                ${state.titlesOpen ? `
+                    <ul class="msb-title-book">
+                        ${TITLES.slice().reverse().map((t) => `<li class="${earned.has(t.name) ? 'is-earned' : ''} ${t.name === titleName ? 'is-now' : ''}"><b>${t.name}</b><span>${t.how}</span></li>`).join('')}
+                    </ul>
+                ` : ''}
             `
             : '';
         const reputeHtml = isSamgukji
