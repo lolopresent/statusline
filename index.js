@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.9.5'; // manifest.json 과 같이 올린다
+    const VERSION = '1.9.6'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1728,17 +1728,19 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const currentNames = new Set((latest?.chars || []).map((c) => c.name));
         // 이름이 바뀐 인물은 가장 나중 이름으로 묶는다
         const tidy = getTidy();
-        const resolveName = (name) => {
+        const follow = (map, name) => {
             let n = name;
             const seen = new Set([n]);
             for (let guard = 0; guard < 20; guard++) {
-                const next = tidy.merge[n] || renamedTo.get(n);
+                const next = map instanceof Map ? map.get(n) : map[n];
                 if (!next || seen.has(next)) break;
                 seen.add(next);
                 n = next;
             }
             return n;
         };
+        // 사용자가 합친 것이 자동 연결(번역 이름 바뀜)보다 우선한다. 마지막에 한 번 더 따라가서 합쳐 없앤 이름이 다시 나오지 않게 한다.
+        const resolveName = (name) => follow(tidy.merge, follow(renamedTo, follow(tidy.merge, name)));
         const archiveMap = new Map();
         const skipped = new Set();
         for (let i = entries.length - 1; i >= 0; i--) {
@@ -2607,11 +2609,20 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     <span class="msb-title-name">${titleName}</span>
                     <small>칭호 ${earned.size}/${TITLES.length} ${state.titlesOpen ? '▴' : '▾'}</small>
                 </div>
-                ${state.titlesOpen ? `
-                    <ul class="msb-title-book">
-                        ${TITLES.slice().reverse().map((t) => `<li class="${earned.has(t.name) ? 'is-earned' : ''} ${t.name === titleName ? 'is-now' : ''}"><b>${t.name}</b><span>${t.how}</span></li>`).join('')}
-                    </ul>
-                ` : ''}
+                ${state.titlesOpen ? (() => {
+                    const got = [...earned].reverse().map((n) => TITLES.find((t) => t.name === n)).filter(Boolean)
+                        .sort((x, y) => (y.name === titleName) - (x.name === titleName));
+                    const rest = TITLES.slice().reverse().filter((t) => !earned.has(t.name));
+                    return `
+                    <div class="msb-tb">
+                        <div class="msb-tb-h">얻은 칭호 <b>${got.length}</b></div>
+                        <ul class="msb-tb-got">
+                            ${got.map((t) => `<li class="${t.name === titleName ? 'is-now' : ''}"><span class="msb-tb-seal" aria-hidden="true">稱</span><span class="msb-tb-copy"><b>${t.name}</b><small>${t.how}</small></span>${t.name === titleName ? '<em class="msb-tb-now">지금 칭호</em>' : ''}</li>`).join('')}
+                        </ul>
+                        <div role="button" tabindex="0" class="msb-tb-more" data-action="toggle-title-rest">아직 못 얻은 칭호 ${rest.length} ${state.titleRestOpen ? '▴' : '▾'}</div>
+                        ${state.titleRestOpen ? `<ul class="msb-title-book">${rest.map((t) => `<li><b>${t.name}</b><span>${t.how}</span></li>`).join('')}</ul>` : ''}
+                    </div>`;
+                })() : ''}
             `
             : '';
         const reputeHtml = isSamgukji
@@ -3484,6 +3495,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 drawOmen();
             } else if (action === 'reroll-omen') {
                 drawOmen(true);
+            } else if (action === 'toggle-title-rest') {
+                state.titleRestOpen = !state.titleRestOpen;
+                renderBar();
             } else if (action === 'toggle-titles') {
                 state.titlesOpen = !state.titlesOpen;
                 renderBar();
