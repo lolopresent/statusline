@@ -3703,7 +3703,8 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar .msb-set .msb-tidy-row:first-child { border-top: 0; }
 
 /* 외지 인물 카드: 외지에서 빼기(−) */
-#st-minimal-status-bar .msb-icon-minus:hover { color: var(--msb-danger, #c0392b) !important; border-color: var(--msb-danger, #c0392b) !important; }
+#st-minimal-status-bar .msb-icon-minus { color: #fff !important; background-color: var(--msb-danger, #c0392b) !important; border-color: var(--msb-danger, #c0392b) !important; }
+#st-minimal-status-bar .msb-icon-minus:hover, #st-minimal-status-bar .msb-icon-minus:focus-visible { filter: brightness(1.12); box-shadow: 0 0 0 3px color-mix(in srgb, var(--msb-danger, #c0392b) 25%, transparent); }
 
 /* 동일 인물 고르기 팝업 (패널 안에 뜸) */
 #st-minimal-status-bar .msb-pr-head { border: 0; }
@@ -3725,3 +3726,28 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar .msb-pop-btn { padding: 6px 16px; font-size: 13px; border-radius: 999px; cursor: pointer; border: 1px solid var(--msb-border-strong, var(--msb-border)); color: var(--msb-text); }
 #st-minimal-status-bar .msb-pop-btn.is-yes { background: var(--msb-text); border-color: var(--msb-text); color: var(--msb-panel-solid, #fff); }
 #st-minimal-status-bar .msb-pop-btn.is-off { opacity: .35; }
+
+/* 팝업 안 드롭다운: 누르면 목록이 아래로 뚝 */
+#st-minimal-status-bar .msb-dd { position: relative; }
+#st-minimal-status-bar .msb-dd-field {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; font-size: 14px; cursor: pointer;
+    border: 1px solid var(--msb-border-strong, var(--msb-border)); border-radius: var(--msb-radius-sm);
+    background: var(--msb-card); color: var(--msb-text);
+}
+#st-minimal-status-bar .msb-dd.is-open .msb-dd-field { border-color: var(--msb-text); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+#st-minimal-status-bar .msb-dd-ph { color: var(--msb-muted); }
+#st-minimal-status-bar .msb-dd-caret { font-size: 12px; color: var(--msb-muted); }
+#st-minimal-status-bar .msb-dd-list {
+    max-height: 210px; overflow-y: auto;
+    border: 1px solid var(--msb-text); border-top: 0; border-radius: 0 0 var(--msb-radius-sm) var(--msb-radius-sm);
+    background: var(--msb-panel-solid, #fff);
+}
+#st-minimal-status-bar .msb-dd-item { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; font-size: 14px; cursor: pointer; }
+#st-minimal-status-bar .msb-dd-item + .msb-dd-item { border-top: 1px solid var(--msb-border); }
+#st-minimal-status-bar .msb-dd-item small { font-size: 11px; color: var(--msb-muted); }
+#st-minimal-status-bar .msb-dd-item:hover { background: var(--msb-card-hover); }
+#st-minimal-status-bar .msb-dd-item.is-sel { font-weight: 700; }
+#st-minimal-status-bar .msb-dd-item.is-sel::before { content: '✓'; margin-right: 6px; }
+#st-minimal-status-bar .msb-dd-item.is-sel { justify-content: flex-start; }
+#st-minimal-status-bar .msb-dd-item.is-sel small { margin-left: auto; }

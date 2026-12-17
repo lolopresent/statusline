@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.9.3'; // manifest.json 과 같이 올린다
+    const VERSION = '1.9.4'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2378,7 +2378,13 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 <div class="msb-pop" role="dialog" aria-label="동일 인물 고르기">
                     <div class="msb-pop-h"><b>${escapeHtml(popFrom)}</b>, 누구와 동일 인물인가요?</div>
                     <div class="msb-pop-hint">고른 이름 하나로 합쳐져요. 설정 탭에서 되돌릴 수 있어요.</div>
-                    <div class="msb-merge-opts">${allNames.filter((n) => n !== popFrom).map((n) => `<span role="button" tabindex="0" class="msb-merge-opt ${state.mergeSel === n ? 'is-sel' : ''}" data-action="merge-pop-sel" data-name="${escapeHtml(n)}">${escapeHtml(n)}</span>`).join('') || '<small>고를 인물이 없어요</small>'}</div>
+                    <div class="msb-dd ${state.mergeDd ? 'is-open' : ''}">
+                        <div role="button" tabindex="0" class="msb-dd-field" data-action="merge-dd" aria-expanded="${Boolean(state.mergeDd)}">
+                            <span class="${state.mergeSel ? '' : 'msb-dd-ph'}">${escapeHtml(state.mergeSel || '인물 고르기')}</span>
+                            <span class="msb-dd-caret" aria-hidden="true">${state.mergeDd ? '▴' : '▾'}</span>
+                        </div>
+                        ${state.mergeDd ? `<div class="msb-dd-list" role="listbox">${allNames.filter((n) => n !== popFrom).map((n) => `<div role="option" tabindex="0" aria-selected="${state.mergeSel === n}" class="msb-dd-item ${state.mergeSel === n ? 'is-sel' : ''}" data-action="merge-pop-sel" data-name="${escapeHtml(n)}">${escapeHtml(n)}${(latest?.chars || []).some((c) => c.name === n) ? '<small>지금 장면</small>' : '<small>외지</small>'}</div>`).join('') || '<div class="msb-dd-item">고를 인물이 없어요</div>'}</div>` : ''}
+                    </div>
                     <div class="msb-pop-acts">
                         <span role="button" tabindex="0" class="msb-pop-btn" data-action="merge-pop-close">취소</span>
                         <span role="button" tabindex="0" class="msb-pop-btn is-yes ${state.mergeSel ? '' : 'is-off'}" data-action="merge-pop-go">합치기</span>
@@ -3377,9 +3383,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             } else if (action === 'merge-pop') {
                 state.mergePop = actionEl.dataset.name;
                 state.mergeSel = null;
+                state.mergeDd = false;
                 renderBar();
             } else if (action === 'merge-pop-sel') {
-                state.mergeSel = state.mergeSel === actionEl.dataset.name ? null : actionEl.dataset.name;
+                state.mergeSel = actionEl.dataset.name;
+                state.mergeDd = false;
+                renderBar();
+            } else if (action === 'merge-dd') {
+                state.mergeDd = !state.mergeDd;
                 renderBar();
             } else if (action === 'merge-pop-close') {
                 state.mergePop = null;
