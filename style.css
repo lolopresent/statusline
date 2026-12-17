@@ -2488,10 +2488,10 @@ body.msb-hide-active .msb-hidden-status {
 .msb-p-rod.is-r { right: 0; --from: calc(var(--w) / -2 + 20px); }
 .msb-p-rod { animation: msbPRod 0.95s 0.45s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
 
-/* 글: 오른쪽에서 왼쪽으로 읽는 세로쓰기 */
+/* 글: 왼쪽에서 오른쪽으로 읽는 세로쓰기 */
 .msb-p-text {
     display: flex;
-    flex-direction: row-reverse;
+    flex-direction: row;
     gap: 18px;
     width: 100%;
     height: 100%;
@@ -2504,8 +2504,8 @@ body.msb-hide-active .msb-hidden-status {
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    padding-left: 16px;
-    border-left: 1px solid var(--trim);
+    padding-right: 16px;
+    border-right: 1px solid var(--trim);
     font: 400 82px/0.98 'YiSunShinRegular', 'Chosunilbo_myungjo', serif;
 }
 
@@ -2519,7 +2519,7 @@ body.msb-hide-active .msb-hidden-status {
     flex: 1;
     min-width: 0;
     height: calc(100% - 64px); /* 낙관 자리를 비움 */
-    writing-mode: vertical-rl;
+    writing-mode: vertical-lr;
     text-orientation: upright;
     word-break: keep-all;
     font: 400 27px/1.5 'YiSunShinRegular', 'Chosunilbo_myungjo', serif;
@@ -2527,20 +2527,22 @@ body.msb-hide-active .msb-hidden-status {
     animation: msbPWrite 1s 1.75s linear both;
 }
 
-.msb-p-body small { display: block; margin-right: 8px; font-size: 16px; opacity: 0.82; }
+.msb-p-body small { display: block; margin-left: 8px; font-size: 16px; opacity: 0.82; }
 
 /* 낙관 */
 .msb-p-seal {
     position: absolute;
-    left: 32px;
+    right: 32px;
     bottom: 36px;
     display: grid;
     grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    grid-auto-flow: column;
     place-items: center;
     width: 66px;
     height: 66px;
     padding: 5px;
-    direction: rtl;
+    direction: ltr;
     border-radius: 4px;
     background: #b3231a;
     color: #fff1d8;
@@ -2553,7 +2555,7 @@ body.msb-hide-active .msb-hidden-status {
 
 .msb-p-ring {
     position: absolute;
-    left: 32px;
+    right: 32px;
     bottom: 36px;
     width: 66px;
     height: 66px;
@@ -2612,7 +2614,7 @@ body.msb-hide-active .msb-hidden-status {
 @keyframes msbPRod { from { transform: translateX(var(--from)); } }
 @keyframes msbPInk { from { opacity: 0; transform: scale(1.7); } }
 @keyframes msbPShadow { from { transform: scaleX(0.06); } }
-@keyframes msbPWrite { from { clip-path: inset(-6px -6px -6px 100%); } to { clip-path: inset(-6px); } } /* 오른쪽 줄부터 써진다 */
+@keyframes msbPWrite { from { clip-path: inset(-6px 100% -6px -6px); } to { clip-path: inset(-6px); } } /* 왼쪽 줄부터 써진다 */
 @keyframes msbPStamp { from { opacity: 0; transform: scale(3.4) rotate(-16deg); } 60% { opacity: 1; } to { transform: rotate(-4deg); } }
 @keyframes msbPRing { from { opacity: 0.95; transform: scale(0.7); } to { opacity: 0; transform: scale(3.2); } }
 @keyframes msbPRise { from { opacity: 0; transform: translateY(16px); } }
