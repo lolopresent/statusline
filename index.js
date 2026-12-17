@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.8.2'; // manifest.json 과 같이 올린다
+    const VERSION = '1.8.3'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2352,7 +2352,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         ${Object.entries(tidyNow.merge).map(([from, to]) => `
                             <div class="msb-tidy-row"><span><em class="msb-tidy-tag">합침</em>${escapeHtml(from)} <span class="msb-tidy-arrow">→</span> ${escapeHtml(to)}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="merge" data-name="${escapeHtml(from)}">되돌리기</div></div>`).join('')}
                         ${tidyNow.no.map((k) => `
-                            <div class="msb-tidy-row"><span><em class="msb-tidy-tag">다른 사람</em>${escapeHtml(k.split('|').join(' ≠ '))}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="no" data-name="${escapeHtml(k)}">되돌리기</div></div>`).join('')}
+                            <div class="msb-tidy-row"><span><em class="msb-tidy-tag">별개 인물</em>${escapeHtml(k.split('|').join(' ≠ '))}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="no" data-name="${escapeHtml(k)}">되돌리기</div></div>`).join('')}
                         ${Object.keys(tidyNow.hide).map((n) => `
                             <div class="msb-tidy-row"><span><em class="msb-tidy-tag">뺌</em>${escapeHtml(n)}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="hide" data-name="${escapeHtml(n)}">되돌리기</div></div>`).join('')}
                     ` : ''}
@@ -2985,10 +2985,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 <span class="msb-note-copy">
                     <small>인물 정리 · 답할 때까지 남아 있어요</small>
                     <b>${escapeHtml(older)} · ${escapeHtml(newer)}</b>
-                    <span class="msb-note-sub">같은 장면에 같이 나온 적이 없어요. 같은 사람이면 '${escapeHtml(newer)}' 하나로 합쳐요.</span>
+                    <span class="msb-note-sub">같은 장면에 같이 나온 적이 없어요. 동일 인물이면 '${escapeHtml(newer)}' 하나로 합쳐요.</span>
                     <span class="msb-suggest-acts">
-                        <span role="button" tabindex="0" class="msb-suggest-btn is-yes" data-action="tidy-same" data-from="${escapeHtml(older)}" data-to="${escapeHtml(newer)}">같은 사람</span>
-                        <span role="button" tabindex="0" class="msb-suggest-btn" data-action="tidy-diff" data-a="${escapeHtml(older)}" data-b="${escapeHtml(newer)}">다른 사람</span>
+                        <span role="button" tabindex="0" class="msb-suggest-btn is-yes" data-action="tidy-same" data-from="${escapeHtml(older)}" data-to="${escapeHtml(newer)}">동일 인물</span>
+                        <span role="button" tabindex="0" class="msb-suggest-btn" data-action="tidy-diff" data-a="${escapeHtml(older)}" data-b="${escapeHtml(newer)}">별개 인물</span>
                     </span>
                 </span>
             </div>`).join('')}</div>`;
