@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.10'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.11'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1674,37 +1674,6 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             for (let guard = 0; guard < 20 && renamedTo.has(n); guard++) n = renamedTo.get(n);
             return n;
         };
-        // 이름 없이 '사공 / 늙은 뱃사공'처럼 설명으로 불린 인물이 매번 조금씩 다르게 불리면 외지에 겹친다.
-        // 끝말이 같고(뱃사공⊃사공, 어린 뱃일꾼↔젊은 뱃일꾼), 한 번도 같은 장면에 같이 나온 적이 없으면 같은 사람으로 본다.
-        const lastSeen = new Map();
-        const together = new Map();
-        entries.forEach((e, i) => {
-            const names = [...new Set(e.chars.map((c) => resolveName(c.name)))];
-            for (const n of names) {
-                lastSeen.set(n, i);
-                if (!together.has(n)) together.set(n, new Set());
-                for (const m of names) if (m !== n) together.get(n).add(m);
-            }
-        });
-        const tail = (n) => n.trim().split(/\s+/).pop();
-        const sameRole = (a, b) => {
-            if (a === b || !(/\s/.test(a.trim()) || /\s/.test(b.trim()))) return false;
-            const ta = tail(a), tb = tail(b);
-            if (Math.min(ta.length, tb.length) < 2) return false;
-            return ta.endsWith(tb) || tb.endsWith(ta);
-        };
-        const seenNames = [...lastSeen.keys()].sort((x, y) => lastSeen.get(y) - lastSeen.get(x)); // newest first
-        for (let i = 0; i < seenNames.length; i++) {
-            const newer = resolveName(seenNames[i]);
-            for (let j = i + 1; j < seenNames.length; j++) {
-                const older = seenNames[j];
-                if (renamedTo.has(older) || older === newer) continue;
-                if (!sameRole(newer, older)) continue;
-                if (together.get(older)?.has(newer) || together.get(newer)?.has(older)) continue;
-                renamedTo.set(older, newer);
-            }
-        }
-
         const archiveMap = new Map();
         for (let i = entries.length - 1; i >= 0; i--) {
             for (const c of entries[i].chars) {
