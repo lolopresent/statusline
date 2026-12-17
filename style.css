@@ -3355,6 +3355,8 @@ body.msb-hide-active .msb-hidden-status {
 @keyframes msbOmenShine { from { background-position: 120% 0; } to { background-position: -60% 0; } }
 .msb-omen-pop.is-samgukji .msb-omen-card.is-bad { background: #2a1813; color: #f3dfd0; border-color: #5c2a1f; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 3px #2a1813, inset 0 0 0 4px rgba(208, 80, 58, 0.45); }
 .msb-omen-pop.is-samgukji .msb-omen-card.is-bad .msb-omen-tag { background: #c8402e; color: #fff; }
+.msb-omen-pop.is-samgukji .msb-omen-card.is-bad small, .msb-omen-pop.is-samgukji .msb-omen-card.is-bad .msb-omen-copy > span { color: #e7c3ae !important; opacity: 1 !important; }
+.msb-omen-pop.is-letter.is-dark .msb-omen-card small, .msb-omen-pop.is-letter .msb-omen-card.is-rare.is-bad small { color: #c9c7dc !important; opacity: 1 !important; }
 
 
 /* 레터: 편지지 패 */
