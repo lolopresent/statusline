@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.8'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.9'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1338,13 +1338,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const masked = text.replace(/<(think|thinking)\b[^>]*>[\s\S]*?<\/\1>/gi, (m) => ' '.repeat(m.length));
         const match = Array.from(masked.matchAll(/<(?:status|status_block)(?=[\s>])[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/gi)).pop();
         if (!match) return null;
-        return { start: match.index, end: match.index + match[0].length, body: match[1] };
+        return { start: match.index, end: match.index + match[0].length, body: match[1], closed: /<\/(?:status|status_block)>\s*$/i.test(match[0]) };
     }
 
     function parseStatusBlock(rawText) {
         const block = locateStatusBlock(rawText);
         if (!block) return null;
         const body = block.body;
+        const cut = !block.closed;
 
         let user = null;
         const userTagRegex = /<(?:user|persona)\b[^>]*>([\s\S]*?)(?:<\/(?:user|persona)>|(?=<(?:char|character|npc)\b)|(?=\n\s*(?:업보|악명|선행|덕망|요약|전황)\s*[:：])|$)/gi;
@@ -1398,6 +1399,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             virtue: parseMoralField(extractFieldAny(normOutside, ['선행', '덕망', '덕행'])),
             repute: parseRepute(extractFieldAny(normOutside, ['평판'])),
             summary: isPlaceholder(summary) ? '' : summary,
+            cut,
         };
     }
 
@@ -1596,6 +1598,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             const parsed = parseMessageStatus(msg);
             if (parsed) {
                 const prevEntry = entries.length ? entries[entries.length - 1] : null;
+                // AI 답이 길이 제한으로 상태창 중간에서 잘리면 인물 칸이 비어 있다. 이때는 모두 떠났다고 보지 않고 직전 인물을 그대로 둔다.
+                if (parsed.cut && prevEntry) {
+                    const have = new Set(parsed.chars.map((c) => c.name));
+                    for (const c of prevEntry.chars) if (!have.has(c.name)) parsed.chars.push({ ...c, carried: true });
+                    if (!parsed.user && prevEntry.user) parsed.user = prevEntry.user;
+                }
                 parsed.karma.value ??= prevEntry?.karma.value ?? 0;
                 parsed.virtue.value ??= prevEntry?.virtue.value ?? 0;
                 // 적히지 않은 나라는 직전 값을 잇고, 한 번도 없었으면 50에서 시작한다.
