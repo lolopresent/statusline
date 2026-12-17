@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.11'; // manifest.json 과 같이 올린다
+    const VERSION = '1.7.12'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1576,6 +1576,26 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         try { ctx.saveMetadata?.(); } catch (_) {}
     }
 
+    // 사용자가 외지를 정리한 기록 (채팅마다): merge = { 옛 이름: 같은 사람 이름 }, hide = { 뺀 이름: 그때 마지막으로 본 메시지 번호 }
+    function getTidy() {
+        const m = getCtx()?.chatMetadata?.msbTidy;
+        return { merge: { ...(m?.merge || {}) }, hide: { ...(m?.hide || {}) } };
+    }
+    function saveTidy(t) {
+        const ctx = getCtx();
+        if (!ctx?.chatMetadata) return;
+        if (!Object.keys(t.merge).length && !Object.keys(t.hide).length) delete ctx.chatMetadata.msbTidy;
+        else ctx.chatMetadata.msbTidy = t;
+        try { ctx.saveMetadata?.(); } catch (_) {}
+    }
+    async function askConfirm(title, text) {
+        try {
+            const P = getCtx()?.Popup;
+            if (P?.show?.confirm) return Boolean(await P.show.confirm(title, text));
+        } catch (_) {}
+        return window.confirm(`${title}\n\n${text}`);
+    }
+
     function collectHistory(chat = getCtx()?.chat) {
         dropOldAliases();
         const nearLimit = getMoralLimit() * 0.85;
@@ -1669,21 +1689,27 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const currentNames = new Set((latest?.chars || []).map((c) => c.name));
         // 이름이 바뀐 인물은 가장 나중 이름으로 묶는다
+        const tidy = getTidy();
         const resolveName = (name) => {
             let n = name;
-            for (let guard = 0; guard < 20 && renamedTo.has(n); guard++) n = renamedTo.get(n);
+            for (let guard = 0; guard < 20 && (renamedTo.has(n) || tidy.merge[n]); guard++) n = tidy.merge[n] || renamedTo.get(n);
             return n;
         };
         const archiveMap = new Map();
+        const skipped = new Set();
         for (let i = entries.length - 1; i >= 0; i--) {
             for (const c of entries[i].chars) {
                 const key = resolveName(c.name);
-                if (currentNames.has(c.name) || currentNames.has(key) || archiveMap.has(key)) continue;
+                if (currentNames.has(c.name) || currentNames.has(key) || archiveMap.has(key) || skipped.has(key)) continue;
+                // 외지에서 뺀 인물은, 뺀 뒤로 다시 나오지 않았으면 안 보인다
+                if (tidy.hide[key] != null && entries[i].msgIdx <= tidy.hide[key]) { skipped.add(key); continue; }
                 {
                     archiveMap.set(key, {
                         ...c,
+                        name: key,
                         lastLocation: entries[i].location,
                         lastTime: entries[i].time,
+                        lastIdx: entries[i].msgIdx,
                     });
                 }
             }
@@ -2252,7 +2278,9 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const isArchiveSelected = state.activeTab.startsWith('archive:');
         // 외지를 펼쳤거나 외지 인물을 보는 동안에는 외지 탭만 선택 표시한다
-        const archiveFocus = Boolean(archivedChars.length && (state.archiveTrayOpen || isArchiveSelected));
+        const tidyNow = getTidy();
+        const tidyCount = Object.keys(tidyNow.merge).length + Object.keys(tidyNow.hide).length;
+        const archiveFocus = Boolean((archivedChars.length || tidyCount) && (state.archiveTrayOpen || isArchiveSelected));
         const tabItems = [
             `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'user' && !archiveFocus ? 'msb-selected' : ''}" data-action="tab" data-tab="user">${escapeHtml(personaName)}</div>`,
             ...latest.chars.map((c, idx) =>
@@ -2260,7 +2288,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             ),
         ];
 
-        if (archivedChars.length) {
+        if (archivedChars.length || tidyCount) {
             tabItems.push(
                 `<div role="button" tabindex="0" class="msb-tab msb-tab-archive ${archiveFocus ? 'msb-selected' : ''}" data-action="toggle-archive-tray" aria-expanded="${state.archiveTrayOpen}">${L.archiveTab} <span class="msb-tab-cnt">${archivedChars.length}</span> <span class="msb-mini-arrow">${state.archiveTrayOpen ? '▴' : '▾'}</span></div>`
             );
@@ -2269,9 +2297,31 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         // 인물이 많아도 항상 보이도록 스크롤 영역 밖에 둔다.
         const logTabHtml = `<div role="button" tabindex="0" class="msb-tab msb-tab-log ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`;
 
-        const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && archivedChars.length)
+        const mergeOthers = activeArchivedChar
+            ? [...new Set([...(latest?.chars || []).map((c) => c.name), ...archivedChars.map((c) => c.name)])].filter((n) => n !== activeArchivedChar.name)
+            : [];
+        const tidyListHtml = tidyCount ? `
+                <div class="msb-tidy">
+                    <div role="button" tabindex="0" class="msb-tidy-head" data-action="tidy-list">정리한 인물 ${tidyCount} ${state.tidyListOpen ? '▴' : '▾'}</div>
+                    ${state.tidyListOpen ? `
+                        ${Object.entries(tidyNow.merge).map(([from, to]) => `
+                            <div class="msb-tidy-row"><span>${escapeHtml(from)} → ${escapeHtml(to)} <small>합침</small></span><div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-undo" data-kind="merge" data-name="${escapeHtml(from)}">되돌리기</div></div>`).join('')}
+                        ${Object.keys(tidyNow.hide).map((n) => `
+                            <div class="msb-tidy-row"><span>${escapeHtml(n)} <small>외지에서 뺌</small></span><div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-undo" data-kind="hide" data-name="${escapeHtml(n)}">되돌리기</div></div>`).join('')}
+                    ` : ''}
+                </div>` : '';
+        const mergePickHtml = (activeArchivedChar && state.mergePick === activeArchivedChar.name) ? `
+                <div class="msb-merge-pick">
+                    <small>'${escapeHtml(activeArchivedChar.name)}'은(는) 누구와 같은 사람인가요?</small>
+                    <div class="msb-merge-opts">
+                        ${mergeOthers.map((n) => `<div role="button" tabindex="0" class="msb-merge-opt" data-action="tidy-merge" data-from="${escapeHtml(activeArchivedChar.name)}" data-to="${escapeHtml(n)}">${escapeHtml(n)}</div>`).join('') || '<small>합칠 수 있는 인물이 없어요</small>'}
+                    </div>
+                    <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-merge-cancel">취소</div>
+                </div>` : '';
+        const archiveTrayHtml = (state.isOpen && state.archiveTrayOpen && (archivedChars.length || tidyCount))
             ? `
                 ${activeArchivedChar ? renderArchiveBanner(activeArchivedChar, isSamgukji, L) : ''}
+                ${mergePickHtml}
                 <div class="msb-archive-tray" role="tablist" aria-label="외지 인물">
                     ${archivedChars.map((c) => {
                         const isCur = state.activeTab === `archive:${c.name}`;
@@ -2283,6 +2333,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                         `;
                     }).join('')}
                 </div>
+                ${tidyListHtml}
             `
             : '';
 
@@ -2579,6 +2630,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     <span class="msb-archive-copy">
                         <b>${L.archiveBanner}</b>
                         <small>${where ? `마지막으로 본 곳 · ${escapeHtml(where)}` : '마지막 기록이에요'}</small>
+                    </span>
+                    <span class="msb-archive-acts">
+                        <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-merge-pick" data-name="${escapeHtml(c.name)}" title="다른 이름으로 다시 나온 같은 사람이면 합쳐요">합치기</div>
+                        <div role="button" tabindex="0" class="msb-btn-ghost" data-action="tidy-hide" data-name="${escapeHtml(c.name)}" data-idx="${c.lastIdx ?? ''}" title="외지 목록에서 빼요. 다시 나오면 다시 생겨요">빼기</div>
                     </span>
                 </div>`;
     }
@@ -3137,6 +3192,45 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 state.archiveTrayOpen = true;
                 state.editMode = false;
                 state.userEditMode = false;
+                renderBar();
+            } else if (action === 'tidy-list') {
+                state.tidyListOpen = !state.tidyListOpen;
+                renderBar();
+            } else if (action === 'tidy-merge-pick') {
+                state.mergePick = state.mergePick === actionEl.dataset.name ? null : actionEl.dataset.name;
+                renderBar();
+            } else if (action === 'tidy-merge-cancel') {
+                state.mergePick = null;
+                renderBar();
+            } else if (action === 'tidy-merge') {
+                const from = actionEl.dataset.from, to = actionEl.dataset.to;
+                const ok = await askConfirm('같은 사람으로 합칠까요?', `'${from}'을(를) '${to}'(으)로 합쳐요. 외지에서 '${from}'은(는) 사라지고 '${to}' 하나로 보여요. 외지 아래 '정리한 인물'에서 언제든 되돌릴 수 있어요.`);
+                if (!ok) return;
+                const t = getTidy();
+                if (t.merge[to] === from) delete t.merge[to];
+                t.merge[from] = to;
+                for (const k of Object.keys(t.merge)) if (t.merge[k] === from) t.merge[k] = to;
+                saveTidy(t);
+                state.mergePick = null;
+                state.activeTab = (state.archiveNames || []).includes(to) ? `archive:${to}` : (state.lastSceneTab || 'user');
+                toastr?.success?.(`'${from}' → '${to}' 합쳤어요`);
+                renderBar();
+            } else if (action === 'tidy-hide') {
+                const name = actionEl.dataset.name;
+                const ok = await askConfirm('외지에서 뺄까요?', `'${name}'을(를) 외지 목록에서 빼요. 나중에 다시 장면에 나오면 다시 생겨요. 외지 아래 '정리한 인물'에서 되돌릴 수도 있어요.`);
+                if (!ok) return;
+                const t = getTidy();
+                t.hide[name] = Number(actionEl.dataset.idx) || 0;
+                saveTidy(t);
+                const rest = (state.archiveNames || []).filter((n) => n !== name);
+                state.activeTab = rest.length ? `archive:${rest[0]}` : (state.lastSceneTab || 'user');
+                toastr?.success?.(`'${name}'을(를) 외지에서 뺐어요`);
+                renderBar();
+            } else if (action === 'tidy-undo') {
+                const t = getTidy();
+                if (actionEl.dataset.kind === 'merge') delete t.merge[actionEl.dataset.name];
+                else delete t.hide[actionEl.dataset.name];
+                saveTidy(t);
                 renderBar();
             } else if (action === 'toggle-moral') {
                 const mType = actionEl.dataset.moral;

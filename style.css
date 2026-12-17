@@ -3591,3 +3591,17 @@ body.msb-hide-active .msb-hidden-status {
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill-rule='evenodd' d='M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM377 271c9.4 9.4 9.4 24.6 0 33.9s-24.6 9.4-33.9 0l-87-87-87 87c-9.4 9.4-24.6 9.4-33.9 0s-9.4-24.6 0-33.9L239 167c9.4-9.4 24.6-9.4 33.9 0L377 271z'/%3E%3C/svg%3E");
 }
 
+
+/* 외지 정리: 합치기 · 빼기 · 정리한 인물 */
+#st-minimal-status-bar .msb-archive-acts { display: flex; gap: 6px; flex-shrink: 0; }
+#st-minimal-status-bar .msb-archive-acts .msb-btn-ghost { padding: 4px 10px !important; font-size: 12px; border-color: currentColor !important; color: inherit !important; }
+#st-minimal-status-bar .msb-merge-pick { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px dashed var(--msb-archive); border-radius: var(--msb-radius-sm); background: var(--msb-card-hover); }
+#st-minimal-status-bar .msb-merge-pick > small { font-size: 12px; color: var(--msb-muted); }
+#st-minimal-status-bar .msb-merge-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+#st-minimal-status-bar .msb-merge-opt { padding: 5px 10px; border: 1px solid var(--msb-archive); border-radius: var(--msb-radius-sm); font-size: 13px; cursor: pointer; background: var(--msb-panel); }
+#st-minimal-status-bar .msb-merge-pick > .msb-btn-ghost { align-self: flex-end; padding: 4px 12px !important; font-size: 12px; }
+#st-minimal-status-bar .msb-tidy { padding: 6px 12px 4px; }
+#st-minimal-status-bar .msb-tidy-head { font-size: 12px; color: var(--msb-muted); cursor: pointer; padding: 4px 2px; }
+#st-minimal-status-bar .msb-tidy-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px; border-top: 1px solid var(--msb-line, rgba(0,0,0,.08)); font-size: 13px; }
+#st-minimal-status-bar .msb-tidy-row small { color: var(--msb-muted); margin-left: 4px; font-size: 11px; }
+#st-minimal-status-bar .msb-tidy-row .msb-btn-ghost { padding: 3px 10px !important; font-size: 12px; flex-shrink: 0; }
