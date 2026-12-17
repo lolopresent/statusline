@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.9.4'; // manifest.json 과 같이 올린다
+    const VERSION = '1.9.5'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2383,7 +2383,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                             <span class="${state.mergeSel ? '' : 'msb-dd-ph'}">${escapeHtml(state.mergeSel || '인물 고르기')}</span>
                             <span class="msb-dd-caret" aria-hidden="true">${state.mergeDd ? '▴' : '▾'}</span>
                         </div>
-                        ${state.mergeDd ? `<div class="msb-dd-list" role="listbox">${allNames.filter((n) => n !== popFrom).map((n) => `<div role="option" tabindex="0" aria-selected="${state.mergeSel === n}" class="msb-dd-item ${state.mergeSel === n ? 'is-sel' : ''}" data-action="merge-pop-sel" data-name="${escapeHtml(n)}">${escapeHtml(n)}${(latest?.chars || []).some((c) => c.name === n) ? '<small>지금 장면</small>' : '<small>외지</small>'}</div>`).join('') || '<div class="msb-dd-item">고를 인물이 없어요</div>'}</div>` : ''}
+                        ${state.mergeDd ? `<div class="msb-dd-list" role="listbox">${allNames.filter((n) => n !== popFrom).map((n) => `<div role="option" tabindex="0" aria-selected="${state.mergeSel === n}" class="msb-dd-item ${state.mergeSel === n ? 'is-sel' : ''}" data-action="merge-pop-sel" data-name="${escapeHtml(n)}">${escapeHtml(n)}${(latest?.chars || []).some((c) => c.name === n) ? '<small>지금 장면</small>' : (() => { const ac = archivedChars.find((c) => c.name === n); const w = [ac?.lastTime, ac?.lastLocation].filter(Boolean).join(' · '); return `<small>${w ? `마지막 · ${escapeHtml(w)}` : '외지'}</small>`; })()}</div>`).join('') || '<div class="msb-dd-item">고를 인물이 없어요</div>'}</div>` : ''}
                     </div>
                     <div class="msb-pop-acts">
                         <span role="button" tabindex="0" class="msb-pop-btn" data-action="merge-pop-close">취소</span>
