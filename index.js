@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.9.2'; // manifest.json 과 같이 올린다
+    const VERSION = '1.9.3'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -2363,33 +2363,31 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 <div class="msb-tidy-row"><span><em class="msb-tidy-tag">뺌</em>${escapeHtml(n)}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="hide" data-name="${escapeHtml(n)}">되돌리기</div></div>`),
         ];
         const pickRow = (c) => {
-            const open = state.tidyPick === c.name;
-            const others = allNames.filter((n) => n !== c.name);
             const where = [c.lastTime, c.lastLocation].filter(Boolean).join(' · ');
             return `
-                <div class="msb-pr ${open ? 'is-open' : ''}">
-                    <div role="button" tabindex="0" class="msb-pr-head" data-action="tidy-pick" data-name="${escapeHtml(c.name)}">
-                        <span class="msb-pr-name">${escapeHtml(c.name)}</span>
-                        <span class="msb-pr-where">${escapeHtml(where)}</span>
-                        <span class="msb-pr-chev" aria-hidden="true">${open ? '▴' : '▾'}</span>
-                    </div>
-                    ${open ? `
-                    <div class="msb-pr-body">
-                        <div class="msb-pr-menu">
-                            <span role="button" tabindex="0" class="msb-pr-item ${state.tidyPickMerge ? 'is-on' : ''}" data-action="tidy-pick-merge">동일 인물 ${state.tidyPickMerge ? '▴' : '▸'}</span>
-                            <span role="button" tabindex="0" class="msb-pr-item is-danger" data-action="tidy-hide" data-name="${escapeHtml(c.name)}" data-idx="${c.lastIdx ?? ''}">외지에서 빼기</span>
-                        </div>
-                        ${state.tidyPickMerge ? `
-                        <div class="msb-pr-sub">
-                            <div class="msb-pr-q">누구와 동일 인물인가요?</div>
-                            <div class="msb-merge-opts">${others.map((n) => `<span role="button" tabindex="0" class="msb-merge-opt" data-action="tidy-merge" data-from="${escapeHtml(c.name)}" data-to="${escapeHtml(n)}">${escapeHtml(n)}</span>`).join('') || '<small>고를 인물이 없어요</small>'}</div>
-                        </div>` : ''}
-                    </div>` : ''}
+                <div role="button" tabindex="0" class="msb-pr msb-pr-head" data-action="merge-pop" data-name="${escapeHtml(c.name)}">
+                    <span class="msb-pr-name">${escapeHtml(c.name)}</span>
+                    <span class="msb-pr-where">${escapeHtml(where)}</span>
+                    <span class="msb-pr-chev" aria-hidden="true">›</span>
                 </div>`;
         };
+        const popFrom = state.mergePop && allNames.includes(state.mergePop) ? state.mergePop : null;
+        const mergePopHtml = (state.isOpen && popFrom) ? `
+            <div class="msb-pop-wrap">
+                <div class="msb-pop-back" data-action="merge-pop-close"></div>
+                <div class="msb-pop" role="dialog" aria-label="동일 인물 고르기">
+                    <div class="msb-pop-h"><b>${escapeHtml(popFrom)}</b>, 누구와 동일 인물인가요?</div>
+                    <div class="msb-pop-hint">고른 이름 하나로 합쳐져요. 설정 탭에서 되돌릴 수 있어요.</div>
+                    <div class="msb-merge-opts">${allNames.filter((n) => n !== popFrom).map((n) => `<span role="button" tabindex="0" class="msb-merge-opt ${state.mergeSel === n ? 'is-sel' : ''}" data-action="merge-pop-sel" data-name="${escapeHtml(n)}">${escapeHtml(n)}</span>`).join('') || '<small>고를 인물이 없어요</small>'}</div>
+                    <div class="msb-pop-acts">
+                        <span role="button" tabindex="0" class="msb-pop-btn" data-action="merge-pop-close">취소</span>
+                        <span role="button" tabindex="0" class="msb-pop-btn is-yes ${state.mergeSel ? '' : 'is-off'}" data-action="merge-pop-go">합치기</span>
+                    </div>
+                </div>
+            </div>` : '';
         const setTabHtml = `
             <div class="msb-set">
-                <div class="msb-set-h">외지 인물 정리<small>이름을 누르면 합치거나 뺄 수 있어요</small></div>
+                <div class="msb-set-h">동일 인물 합치기<small>외지 인물 이름을 누르면 누구와 같은 사람인지 고를 수 있어요</small></div>
                 ${archivedChars.length ? `<div class="msb-pr-list">${archivedChars.map(pickRow).join('')}</div>` : '<div class="msb-set-empty">외지에 인물이 없어요</div>'}
                 ${tidyRows.length ? `
                 <div class="msb-set-h">정리한 기록<small>${tidyRows.length}개 · 잘못 눌렀으면 되돌리기</small></div>
@@ -2453,6 +2451,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 ${archiveTrayHtml}
                 ${summaryStripHtml}
                 <div class="msb-drawer-body">${drawerBodyHtml}</div>
+                ${mergePopHtml}
             </div>
             <div role="button" tabindex="0" class="msb-line" data-action="toggle-drawer" aria-expanded="${state.isOpen}" title="${state.isOpen ? '접기' : '펼치기'} (Alt+S)">
                 ${emblemHtml}
@@ -2766,6 +2765,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 </div>
                 <div class="msb-char-head-right">
                     <div role="button" tabindex="0" class="msb-rel msb-rel-btn ${rel.cls}" data-action="toggle-rel" aria-expanded="${state.relOpen}" title="관계 단계 보기">${rel.label}</div>
+                    ${isArchived ? `<div role="button" tabindex="0" class="msb-icon-edit msb-icon-minus" data-action="tidy-hide" data-name="${escapeHtml(c.name)}" data-idx="${c.lastIdx ?? ''}" title="외지에서 빼기" aria-label="외지에서 빼기"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>` : ''}
                     ${isArchived ? '' : `<div role="button" tabindex="0" class="msb-icon-edit" data-action="start-edit" title="인물 상태 수정" aria-label="인물 상태 수정"><svg class="msb-pencil" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 13l.8-3.2L10.6 3a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L6.2 12.2z M9.5 4.1l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>`}
                 </div>
             </div>
@@ -3372,6 +3372,29 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 state.mergePick = null;
                 state.tidyPick = null;
                 if (state.activeTab !== 'set') state.activeTab = (state.archiveNames || []).includes(to) ? `archive:${to}` : (state.lastSceneTab || 'user');
+                toastr?.success?.(`'${from}' → '${to}' 합쳤어요`);
+                renderBar();
+            } else if (action === 'merge-pop') {
+                state.mergePop = actionEl.dataset.name;
+                state.mergeSel = null;
+                renderBar();
+            } else if (action === 'merge-pop-sel') {
+                state.mergeSel = state.mergeSel === actionEl.dataset.name ? null : actionEl.dataset.name;
+                renderBar();
+            } else if (action === 'merge-pop-close') {
+                state.mergePop = null;
+                state.mergeSel = null;
+                renderBar();
+            } else if (action === 'merge-pop-go') {
+                const from = state.mergePop, to = state.mergeSel;
+                if (!from || !to) { toastr?.info?.('동일 인물을 먼저 골라 주세요'); return; }
+                const t = getTidy();
+                if (t.merge[to] === from) delete t.merge[to];
+                t.merge[from] = to;
+                for (const k of Object.keys(t.merge)) if (t.merge[k] === from) t.merge[k] = to;
+                saveTidy(t);
+                state.mergePop = null;
+                state.mergeSel = null;
                 toastr?.success?.(`'${from}' → '${to}' 합쳤어요`);
                 renderBar();
             } else if (action === 'tidy-pick') {

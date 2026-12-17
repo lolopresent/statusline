@@ -3701,3 +3701,27 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar .msb-text-btn.is-danger { color: var(--msb-danger, #c0392b); }
 #st-minimal-status-bar .msb-set .msb-tidy { align-items: stretch; padding: 2px 12px; border: 1px solid var(--msb-border); border-radius: var(--msb-radius-sm); background: var(--msb-card); }
 #st-minimal-status-bar .msb-set .msb-tidy-row:first-child { border-top: 0; }
+
+/* 외지 인물 카드: 외지에서 빼기(−) */
+#st-minimal-status-bar .msb-icon-minus:hover { color: var(--msb-danger, #c0392b) !important; border-color: var(--msb-danger, #c0392b) !important; }
+
+/* 동일 인물 고르기 팝업 (패널 안에 뜸) */
+#st-minimal-status-bar .msb-pr-head { border: 0; }
+#st-minimal-status-bar .msb-pr-chev { font-size: 16px; line-height: 1; }
+#st-minimal-status-bar .msb-pop-wrap { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; }
+#st-minimal-status-bar .msb-pop-back { position: absolute; inset: 0; background: rgba(20, 14, 8, .38); }
+#st-minimal-status-bar .msb-pop {
+    position: relative; width: 100%; max-width: 360px; max-height: 80%; overflow: auto;
+    display: flex; flex-direction: column; gap: 10px; padding: 16px;
+    border-radius: var(--msb-radius); border: 1px solid var(--msb-border-strong, var(--msb-border));
+    background: var(--msb-panel-solid, #fbf6ec); color: var(--msb-text); box-shadow: 0 12px 32px rgba(0,0,0,.25);
+    animation: msb-pop-in .18s ease-out;
+}
+@keyframes msb-pop-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+#st-minimal-status-bar .msb-pop-h { font-size: 14px; }
+#st-minimal-status-bar .msb-pop-hint { font-size: 11px; color: var(--msb-muted); margin-top: -6px; }
+#st-minimal-status-bar .msb-merge-opt.is-sel { background: var(--msb-text); border-color: var(--msb-text); color: var(--msb-panel-solid, #fff); }
+#st-minimal-status-bar .msb-pop-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+#st-minimal-status-bar .msb-pop-btn { padding: 6px 16px; font-size: 13px; border-radius: 999px; cursor: pointer; border: 1px solid var(--msb-border-strong, var(--msb-border)); color: var(--msb-text); }
+#st-minimal-status-bar .msb-pop-btn.is-yes { background: var(--msb-text); border-color: var(--msb-text); color: var(--msb-panel-solid, #fff); }
+#st-minimal-status-bar .msb-pop-btn.is-off { opacity: .35; }
