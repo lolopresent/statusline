@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '2.0.2'; // manifest.json 과 같이 올린다
+    const VERSION = '2.0.3'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1030,11 +1030,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             const kept = findAnyOmen(last);
             return kept ? { omen: kept, idx: saved.length - 1 } : null;
         }
+        // 직접 친 점괘는 여기서 지우지 않는다. 연필 같은 확장의 대필 요청이나 중간에 끊긴 생성이 가져가 버리지 않게,
+        // 새 답변이 실제로 생긴 뒤 붙일 때 지운다.
         const drawn = getDrawnOmen();
-        if (drawn) {
-            setDrawnOmen(null);
-            return { omen: drawn, idx: saved.length };
-        }
+        if (drawn) return { omen: drawn, idx: saved.length, fromDraw: true };
         const omen = rollOmen(base);
         return omen ? { omen, idx: saved.length } : null;
     }
@@ -1083,9 +1082,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (!pending) return;
         const ctx = getCtx();
         const chat = ctx?.chat || [];
-        const msg = chat[pending.idx] && !chat[pending.idx].is_user ? chat[pending.idx] : chat[chat.length - 1];
+        // 그 자리에 새 답변이 생겼을 때만 붙인다 (대필·취소된 생성은 답변을 만들지 않는다)
+        const msg = chat[pending.idx];
         if (!msg || msg.is_user || msg.is_system) return;
         setMsgOmen(msg, pending.omen);
+        if (pending.fromDraw && getDrawnOmen()?.id === pending.omen.id) setDrawnOmen(null);
         syncExtensionPrompt();
         try { await ctx.saveChat?.(); } catch (err) { console.warn('[스테이터스 레터] omen save error:', err); }
     }
