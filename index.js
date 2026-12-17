@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.7.13'; // manifest.json 과 같이 올린다
+    const VERSION = '1.8.0'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -170,6 +170,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     function computeTitles(entries) {
         const limit = getMoralLimit();
         const earned = new Set([FIRST_TITLE]);
+        const history = []; // 처음 얻은 칭호: { name, at(entries 번호) }
         let current = FIRST_TITLE;
         let og = 0, ob = 0, kTrig = 0, vTrig = 0, kZero = 0, fullHp = 0;
         const places = new Set();
@@ -216,9 +217,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             const hit = TITLES.find((t) => t.test(c));
             if (!hit) return;
             current = hit.name;
+            if (!earned.has(hit.name)) history.push({ name: hit.name, at: i });
             earned.add(hit.name);
         });
-        return { current, earned };
+        return { current, earned, history };
     }
 
     function getReputeStage(n) {
@@ -2295,7 +2297,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         }
 
         // 인물이 많아도 항상 보이도록 스크롤 영역 밖에 둔다.
-        const logTabHtml = `<div role="button" tabindex="0" class="msb-tab msb-tab-log ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`;
+        const notes = collectNotes(entries);
+        const notesSeen = getNotesSeen(notes);
+        if (state.isOpen && state.activeTab === 'notes') markNotesSeen(notes);
+        const unread = (state.isOpen && state.activeTab === 'notes') ? 0 : notes.filter((n) => n.msgIdx > notesSeen).length;
+        const badge = unread ? `<span class="msb-badge" aria-label="새 알림 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : '';
+        const logTabHtml = `<div role="button" tabindex="0" class="msb-tab msb-tab-notes ${state.activeTab === 'notes' ? 'msb-selected' : ''}" data-action="tab" data-tab="notes">알림${badge}</div><div role="button" tabindex="0" class="msb-tab msb-tab-log ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`;
 
         const mergeOthers = activeArchivedChar
             ? [...new Set([...(latest?.chars || []).map((c) => c.name), ...archivedChars.map((c) => c.name)])].filter((n) => n !== activeArchivedChar.name)
@@ -2358,6 +2365,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 drawerBodyHtml = renderUserTab(latest, prev, entries, karmaLogs, virtueLogs, personaName, s.detailMode, isSamgukji, L);
             } else if (state.activeTab === 'log') {
                 drawerBodyHtml = renderLogTab(entries, L);
+            } else if (state.activeTab === 'notes') {
+                drawerBodyHtml = renderNotesTab(notes, state.notesSeenBefore ?? notesSeen);
             } else if (state.activeTab.startsWith('char:')) {
                 const idx = Number(state.activeTab.split(':')[1]);
                 const c = latest.chars[idx];
@@ -2389,6 +2398,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     ${omenChip}
                     ${moralChips.join('')}
                     <span class="msb-count">${latest.chars.length}명</span>
+                    ${unread ? `<span role="button" tabindex="0" class="msb-badge msb-badge-line" data-action="open-notes" title="새 알림 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}
                     <span class="msb-caret">${state.isOpen ? '▾' : '▴'}</span>
                 </div>
             </div>
@@ -2883,6 +2893,63 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     }
 
     // 사건이 발동한 답변이 도착했을 때 한 번만 알린다.
+    // ---------- 알림: 채팅 기록에서 계산 (칭호·결의·원수·격문·교지). 읽음 표시만 채팅마다 저장 ----------
+    function collectNotes(entries) {
+        const notes = [];
+        if (!Array.isArray(entries) || !entries.length) return notes;
+        let titles = { history: [] };
+        try { titles = computeTitles(entries); } catch (_) {}
+        for (const h of titles.history || []) {
+            const e = entries[h.at];
+            if (!e) continue;
+            const how = TITLES.find((t) => t.name === h.name)?.how || '';
+            notes.push({ key: `${e.msgIdx}#title#${h.name}`, msgIdx: e.msgIdx, type: 'title', head: '칭호를 얻었어요', body: h.name, sub: how, time: e.time });
+        }
+        const lastAff = new Map();
+        entries.forEach((e) => {
+            if (e.karma?.triggered) notes.push({ key: `${e.msgIdx}#karma`, msgIdx: e.msgIdx, type: 'karma', head: '응보가 내렸어요', body: e.karma.reason || '악행의 대가가 돌아왔다', time: e.time });
+            if (e.virtue?.triggered) notes.push({ key: `${e.msgIdx}#virtue`, msgIdx: e.msgIdx, type: 'virtue', head: '보답이 내렸어요', body: e.virtue.reason || '덕행이 보답을 받았다', time: e.time });
+            for (const c of e.chars || []) {
+                const before = lastAff.get(c.name);
+                if (c.affinity != null && before != null) {
+                    if (c.affinity >= 90 && before < 90) notes.push({ key: `${e.msgIdx}#oath#${c.name}`, msgIdx: e.msgIdx, type: 'oath', head: '관계가 깊어졌어요', body: `${c.name} · 결의`, time: e.time });
+                    if (c.affinity < 20 && before >= 20) notes.push({ key: `${e.msgIdx}#feud#${c.name}`, msgIdx: e.msgIdx, type: 'feud', head: '관계가 무너졌어요', body: `${c.name} · 원수`, time: e.time });
+                }
+                if (c.affinity != null && !c.carried) lastAff.set(c.name, c.affinity);
+            }
+        });
+        return notes.sort((a, b) => b.msgIdx - a.msgIdx);
+    }
+    // 이 번호까지 나온 알림은 읽은 것으로 본다. 처음 켰을 때는 지금까지 것을 모두 읽은 것으로 시작한다.
+    function getNotesSeen(notes) {
+        const ctx = getCtx();
+        const v = ctx?.chatMetadata?.msbNotesSeen;
+        if (typeof v === 'number') return v;
+        const top = notes.length ? notes[0].msgIdx : -1;
+        if (ctx?.chatMetadata) { ctx.chatMetadata.msbNotesSeen = top; try { ctx.saveMetadata?.(); } catch (_) {} }
+        return top;
+    }
+    function markNotesSeen(notes) {
+        const ctx = getCtx();
+        const top = notes.length ? notes[0].msgIdx : -1;
+        if (!ctx?.chatMetadata || ctx.chatMetadata.msbNotesSeen === top) return;
+        ctx.chatMetadata.msbNotesSeen = top;
+        try { ctx.saveMetadata?.(); } catch (_) {}
+    }
+    const NOTE_SEAL = { title: '稱', karma: '檄', virtue: '旨', oath: '結', feud: '讐' };
+    function renderNotesTab(notes, seen) {
+        if (!notes.length) return `<div class="msb-notes-empty">아직 알림이 없어요.<br><small>칭호를 얻거나 관계가 크게 바뀌면 여기에 모여요.</small></div>`;
+        return `<div class="msb-notes">${notes.map((n) => `
+            <div class="msb-note is-${n.type} ${n.msgIdx > seen ? 'is-new' : ''}">
+                <span class="msb-note-seal" aria-hidden="true">${NOTE_SEAL[n.type] || '報'}</span>
+                <span class="msb-note-copy">
+                    <small>${escapeHtml(n.head)}${n.msgIdx > seen ? '<em class="msb-note-new">새 알림</em>' : ''}</small>
+                    <b>${escapeHtml(n.body)}</b>
+                    ${n.sub || n.time ? `<span class="msb-note-sub">${escapeHtml([n.sub, n.time].filter(Boolean).join(' · '))}</span>` : ''}
+                </span>
+            </div>`).join('')}</div>`;
+    }
+
     function getEventKeys() {
         const { latest, prev, missingLatest } = collectHistory();
         if (!latest || missingLatest) return [];
@@ -3166,7 +3233,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 state.editMode = false;
                 state.userEditMode = false;
                 renderBar();
+            } else if (action === 'open-notes') {
+                state.isOpen = true;
+                state.notesSeenBefore = getNotesSeen(collectNotes(collectHistory().entries));
+                state.activeTab = 'notes';
+                state.archiveTrayOpen = false;
+                renderBar();
             } else if (action === 'tab') {
+                if (actionEl.dataset.tab === 'notes' && state.activeTab !== 'notes') state.notesSeenBefore = getNotesSeen(collectNotes(collectHistory().entries));
                 state.activeTab = actionEl.dataset.tab;
                 state.archiveTrayOpen = false;
                 state.editMode = false;
