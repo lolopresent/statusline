@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '1.8.1'; // manifest.json 과 같이 올린다
+    const VERSION = '1.8.2'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1581,12 +1581,13 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     // 사용자가 외지를 정리한 기록 (채팅마다): merge = { 옛 이름: 같은 사람 이름 }, hide = { 뺀 이름: 그때 마지막으로 본 메시지 번호 }
     function getTidy() {
         const m = getCtx()?.chatMetadata?.msbTidy;
-        return { merge: { ...(m?.merge || {}) }, hide: { ...(m?.hide || {}) } };
+        return { merge: { ...(m?.merge || {}) }, hide: { ...(m?.hide || {}) }, no: [...(m?.no || [])] };
     }
+    const pairKey = (a, b) => [a, b].sort().join('|');
     function saveTidy(t) {
         const ctx = getCtx();
         if (!ctx?.chatMetadata) return;
-        if (!Object.keys(t.merge).length && !Object.keys(t.hide).length) delete ctx.chatMetadata.msbTidy;
+        if (!Object.keys(t.merge).length && !Object.keys(t.hide).length && !t.no?.length) delete ctx.chatMetadata.msbTidy;
         else ctx.chatMetadata.msbTidy = t;
         try { ctx.saveMetadata?.(); } catch (_) {}
     }
@@ -1598,11 +1599,45 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return window.confirm(`${title}\n\n${text}`);
     }
 
+    // '사공'과 '늙은 뱃사공'처럼 끝말이 같고 한 번도 같은 장면에 같이 나온 적 없는 이름 짝을 찾는다.
+    // 자동으로 합치지 않고 알림 탭에 '같은 사람일까요?'로 물어본다. 답할 때까지 알림에 남는다.
+    function suggestSameRole(entries, resolveName, tidy, currentNames, archiveMap) {
+        const lastSeen = new Map();
+        const together = new Map();
+        entries.forEach((e, i) => {
+            const names = [...new Set(e.chars.filter((c) => !c.carried).map((c) => resolveName(c.name)))];
+            for (const n of names) {
+                lastSeen.set(n, i);
+                if (!together.has(n)) together.set(n, new Set());
+                for (const m of names) if (m !== n) together.get(n).add(m);
+            }
+        });
+        const visible = new Set([...currentNames, ...archiveMap.keys()]);
+        const tail = (n) => n.trim().split(/\s+/).pop();
+        const sameRole = (a, b) => {
+            if (!(/\s/.test(a.trim()) || /\s/.test(b.trim()))) return false;
+            const ta = tail(a), tb = tail(b);
+            return Math.min(ta.length, tb.length) >= 2 && (ta.endsWith(tb) || tb.endsWith(ta));
+        };
+        const no = new Set(tidy.no || []);
+        const names = [...lastSeen.keys()].filter((n) => visible.has(n));
+        const out = [];
+        for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+            const a = names[i], b = names[j];
+            if (!sameRole(a, b) || no.has(pairKey(a, b))) continue;
+            if (together.get(a)?.has(b)) continue;
+            const [older, newer] = lastSeen.get(a) <= lastSeen.get(b) ? [a, b] : [b, a];
+            if (currentNames.has(older) && currentNames.has(newer)) continue;
+            out.push({ older, newer });
+        }
+        return out;
+    }
+
     function collectHistory(chat = getCtx()?.chat) {
         dropOldAliases();
         const nearLimit = getMoralLimit() * 0.85;
         if (!Array.isArray(chat)) {
-            return { entries: [], latest: null, prev: null, missingLatest: false, lastAiIdx: -1, archivedChars: [], karmaLogs: [], virtueLogs: [] };
+            return { entries: [], latest: null, prev: null, missingLatest: false, lastAiIdx: -1, archivedChars: [], suggestions: [], karmaLogs: [], virtueLogs: [] };
         }
 
         const entries = [];
@@ -1783,6 +1818,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             missingLatest,
             lastAiIdx,
             archivedChars: Array.from(archiveMap.values()),
+            suggestions: suggestSameRole(entries, resolveName, tidy, currentNames, archiveMap),
             karmaLogs: karmaLogs.slice(0, 30),
             virtueLogs: virtueLogs.slice(0, 30),
         };
@@ -2176,6 +2212,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const history = collectHistory();
         const { latest, prev, missingLatest, archivedChars, karmaLogs, virtueLogs, entries } = history;
+        const suggestions = history.suggestions || [];
 
         const focusKey = bar.contains(document.activeElement) ? getFocusKey(document.activeElement) : '';
 
@@ -2281,7 +2318,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const isArchiveSelected = state.activeTab.startsWith('archive:');
         // 외지를 펼쳤거나 외지 인물을 보는 동안에는 외지 탭만 선택 표시한다
         const tidyNow = getTidy();
-        const tidyCount = Object.keys(tidyNow.merge).length + Object.keys(tidyNow.hide).length;
+        const tidyCount = Object.keys(tidyNow.merge).length + Object.keys(tidyNow.hide).length + tidyNow.no.length;
         const archiveFocus = Boolean((archivedChars.length || tidyCount) && (state.archiveTrayOpen || isArchiveSelected));
         const tabItems = [
             `<div role="button" tabindex="0" class="msb-tab ${state.activeTab === 'user' && !archiveFocus ? 'msb-selected' : ''}" data-action="tab" data-tab="user">${escapeHtml(personaName)}</div>`,
@@ -2300,7 +2337,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const notes = collectNotes(entries);
         const notesSeen = getNotesSeen(notes);
         if (state.isOpen && state.activeTab === 'notes') markNotesSeen(notes);
-        const unread = (state.isOpen && state.activeTab === 'notes') ? 0 : notes.filter((n) => n.msgIdx > notesSeen).length;
+        // 결의·원수·응보·보답·칭호는 알림 탭을 보면 읽은 것으로, 인물 정리는 답할 때까지 계속 센다
+        const unread = ((state.isOpen && state.activeTab === 'notes') ? 0 : notes.filter((n) => n.msgIdx > notesSeen).length) + suggestions.length;
         const badge = unread ? `<span class="msb-badge" aria-label="새 알림 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : '';
         const logTabHtml = `<div role="button" tabindex="0" class="msb-tab msb-tab-notes ${state.activeTab === 'notes' ? 'msb-selected' : ''}" data-action="tab" data-tab="notes"><span class="msb-notes-label">${badge}알림</span></div><div role="button" tabindex="0" class="msb-tab msb-tab-log ${state.activeTab === 'log' ? 'msb-selected' : ''}" data-action="tab" data-tab="log">${L.log}</div>`;
 
@@ -2313,6 +2351,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     ${state.tidyListOpen ? `
                         ${Object.entries(tidyNow.merge).map(([from, to]) => `
                             <div class="msb-tidy-row"><span><em class="msb-tidy-tag">합침</em>${escapeHtml(from)} <span class="msb-tidy-arrow">→</span> ${escapeHtml(to)}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="merge" data-name="${escapeHtml(from)}">되돌리기</div></div>`).join('')}
+                        ${tidyNow.no.map((k) => `
+                            <div class="msb-tidy-row"><span><em class="msb-tidy-tag">다른 사람</em>${escapeHtml(k.split('|').join(' ≠ '))}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="no" data-name="${escapeHtml(k)}">되돌리기</div></div>`).join('')}
                         ${Object.keys(tidyNow.hide).map((n) => `
                             <div class="msb-tidy-row"><span><em class="msb-tidy-tag">뺌</em>${escapeHtml(n)}</span><div role="button" tabindex="0" class="msb-text-btn" data-action="tidy-undo" data-kind="hide" data-name="${escapeHtml(n)}">되돌리기</div></div>`).join('')}
                     ` : ''}
@@ -2366,7 +2406,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             } else if (state.activeTab === 'log') {
                 drawerBodyHtml = renderLogTab(entries, L);
             } else if (state.activeTab === 'notes') {
-                drawerBodyHtml = renderNotesTab(notes, state.notesSeenBefore ?? notesSeen);
+                drawerBodyHtml = renderSuggestions(suggestions) + renderNotesTab(notes, state.notesSeenBefore ?? notesSeen, suggestions.length);
             } else if (state.activeTab.startsWith('char:')) {
                 const idx = Number(state.activeTab.split(':')[1]);
                 const c = latest.chars[idx];
@@ -2937,7 +2977,25 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         try { ctx.saveMetadata?.(); } catch (_) {}
     }
     const NOTE_SEAL = { title: '稱', karma: '檄', virtue: '旨', oath: '結', feud: '讐' };
-    function renderNotesTab(notes, seen) {
+    function renderSuggestions(list) {
+        if (!list.length) return '';
+        return `<div class="msb-notes msb-suggest-list">${list.map(({ older, newer }) => `
+            <div class="msb-note is-suggest">
+                <span class="msb-note-seal" aria-hidden="true">同</span>
+                <span class="msb-note-copy">
+                    <small>인물 정리 · 답할 때까지 남아 있어요</small>
+                    <b>${escapeHtml(older)} · ${escapeHtml(newer)}</b>
+                    <span class="msb-note-sub">같은 장면에 같이 나온 적이 없어요. 같은 사람이면 '${escapeHtml(newer)}' 하나로 합쳐요.</span>
+                    <span class="msb-suggest-acts">
+                        <span role="button" tabindex="0" class="msb-suggest-btn is-yes" data-action="tidy-same" data-from="${escapeHtml(older)}" data-to="${escapeHtml(newer)}">같은 사람</span>
+                        <span role="button" tabindex="0" class="msb-suggest-btn" data-action="tidy-diff" data-a="${escapeHtml(older)}" data-b="${escapeHtml(newer)}">다른 사람</span>
+                    </span>
+                </span>
+            </div>`).join('')}</div>`;
+    }
+
+    function renderNotesTab(notes, seen, hasSuggest = 0) {
+        if (!notes.length && hasSuggest) return '';
         if (!notes.length) return `<div class="msb-notes-empty">아직 알림이 없어요.<br><small>칭호를 얻거나 관계가 크게 바뀌면 여기에 모여요.</small></div>`;
         return `<div class="msb-notes">${notes.map((n) => `
             <div class="msb-note is-${n.type} ${n.msgIdx > seen ? 'is-new' : ''}">
@@ -3291,6 +3349,20 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 state.activeTab = (state.archiveNames || []).includes(to) ? `archive:${to}` : (state.lastSceneTab || 'user');
                 toastr?.success?.(`'${from}' → '${to}' 합쳤어요`);
                 renderBar();
+            } else if (action === 'tidy-same') {
+                const from = actionEl.dataset.from, to = actionEl.dataset.to;
+                const t = getTidy();
+                t.merge[from] = to;
+                for (const k of Object.keys(t.merge)) if (t.merge[k] === from) t.merge[k] = to;
+                saveTidy(t);
+                toastr?.success?.(`'${from}' → '${to}' 합쳤어요. 외지 아래 '정리한 인물'에서 되돌릴 수 있어요`);
+                renderBar();
+            } else if (action === 'tidy-diff') {
+                const t = getTidy();
+                const k = pairKey(actionEl.dataset.a, actionEl.dataset.b);
+                if (!t.no.includes(k)) t.no.push(k);
+                saveTidy(t);
+                renderBar();
             } else if (action === 'tidy-hide') {
                 const name = actionEl.dataset.name;
                 const ok = await askConfirm('외지에서 뺄까요?', `'${name}'을(를) 외지 목록에서 빼요. 나중에 다시 장면에 나오면 다시 생겨요. 외지 아래 '정리한 인물'에서 되돌릴 수도 있어요.`);
@@ -3305,6 +3377,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             } else if (action === 'tidy-undo') {
                 const t = getTidy();
                 if (actionEl.dataset.kind === 'merge') delete t.merge[actionEl.dataset.name];
+                else if (actionEl.dataset.kind === 'no') t.no = t.no.filter((k) => k !== actionEl.dataset.name);
                 else delete t.hide[actionEl.dataset.name];
                 saveTidy(t);
                 renderBar();

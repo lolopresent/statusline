@@ -3661,3 +3661,14 @@ body.msb-hide-active .msb-hidden-status {
 #st-minimal-status-bar .msb-note-new { font-style: normal; font-size: 10px; font-weight: 700; color: var(--msb-danger, #c0392b); }
 #st-minimal-status-bar .msb-notes-empty { padding: 28px 8px; text-align: center; color: var(--msb-muted); font-size: 13px; line-height: 1.7; }
 #st-minimal-status-bar .msb-notes-empty small { font-size: 12px; }
+
+/* 알림: 인물 정리 제안 (답할 때까지 남음) */
+#st-minimal-status-bar .msb-suggest-list { margin-bottom: 8px; }
+#st-minimal-status-bar .msb-note.is-suggest { border-style: dashed; border-color: var(--msb-danger, #c0392b); }
+#st-minimal-status-bar .msb-note.is-suggest .msb-note-seal { color: var(--msb-danger, #c0392b); }
+#st-minimal-status-bar .msb-suggest-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#st-minimal-status-bar .msb-suggest-btn {
+    padding: 5px 14px; font-size: 13px; line-height: 1.4; cursor: pointer;
+    border: 1px solid var(--msb-text); border-radius: 999px; color: var(--msb-text);
+}
+#st-minimal-status-bar .msb-suggest-btn.is-yes { background: var(--msb-text); border-color: var(--msb-text); color: var(--msb-panel-solid, #fff); }
