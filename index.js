@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '2.0.1'; // manifest.json 과 같이 올린다
+    const VERSION = '2.0.2'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1662,12 +1662,26 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                     for (const c of prevEntry.chars) if (!have.has(c.name)) parsed.chars.push({ ...c, carried: true });
                     if (!parsed.user && prevEntry.user) parsed.user = prevEntry.user;
                 }
-                // 악명·덕망: AI가 증감(+3)만 적고 합계를 안 올리거나 빼먹으면 직전 값에 더해서 쌓는다.
+                // 악명·덕망은 증감(+3)을 직접 쌓는다. AI가 적은 합계는 증감이 없을 때만 믿는다(합계를 안 올리고 0만 적는 일이 잦다).
+                // 징조·점괘 점수와 다시 친 값도 AI가 빠뜨리면 여기서 더한다.
+                const om = getMsgOmen(msg);
+                const need = { karma: 0, virtue: 0 };
+                if (om) {
+                    need[om.kind === 'good' ? 'virtue' : 'karma'] += omenPoints(om);
+                    need.karma += (om.rerolls || 0) * OMEN_REROLL_COST;
+                }
                 for (const k of ['karma', 'virtue']) {
                     const f = parsed[k];
                     const before = prevEntry?.[k].value ?? 0;
-                    if (!f.triggered && f.delta != null && (f.value == null || f.value === before)) f.value = clamp100(before + f.delta);
-                    f.value ??= before;
+                    if (f.triggered) { f.value ??= 0; continue; }
+                    let d = f.delta;
+                    if (need[k] && (d == null || d < need[k])) {
+                        d = (d || 0) + need[k];
+                        if (!f.reason) f.reason = om ? (om.drawn ? '점괘' : (om.kind === 'good' ? '길조' : '흉조')) : '';
+                    }
+                    if (d != null) { f.delta = d; f.value = clamp100(before + d); }
+                    // 증감 없이 합계만 적었을 때: 올라간 합계는 믿고, 이유 없이 내려간 합계(멈춘 0 등)는 무시한다
+                    else f.value = f.value == null ? before : Math.max(before, f.value);
                 }
                 // 적히지 않은 나라는 직전 값을 잇고, 한 번도 없었으면 50에서 시작한다.
                 if (parsed.repute || prevEntry?.repute) {
