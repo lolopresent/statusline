@@ -1,5 +1,5 @@
 (function () {
-    const VERSION = '2.0.3'; // manifest.json 과 같이 올린다
+    const VERSION = '2.0.4'; // manifest.json 과 같이 올린다
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
@@ -1337,7 +1337,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     // 화면에 쓰는 블록과 수정하는 블록이 항상 같도록, 생각(think) 밖의 마지막 <status> 위치를 한 곳에서 찾는다.
     function locateStatusBlock(rawText) {
         const text = String(rawText || '');
-        if (!text) return null;
+        if (!text || !/<status/i.test(text)) return null; // 상태창이 없는 글은 무거운 검사 없이 넘긴다
         const masked = text.replace(/<(think|thinking)\b[^>]*>[\s\S]*?<\/\1>/gi, (m) => ' '.repeat(m.length));
         const match = Array.from(masked.matchAll(/<(?:status|status_block)(?=[\s>])[^>]*>([\s\S]*?)(?:<\/(?:status|status_block)>|$)/gi)).pop();
         if (!match) return null;
@@ -2071,11 +2071,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return !frag.textContent.trim() && !frag.querySelector('img, video, audio, iframe, svg, canvas, button, input');
     }
 
-    function hideStatusInMessageElement(mesEl) {
+    function hideStatusInMessageElement(mesEl, chat) {
         const mesText = mesEl?.querySelector('.mes_text');
         if (!mesText || mesText.querySelector('textarea')) return;
 
-        const msg = getCtx()?.chat?.[Number(mesEl.getAttribute('mesid'))];
+        const msg = chat?.[Number(mesEl.getAttribute('mesid'))];
         const source = [msg?.extra?.display_text, msg?.mes].find((t) => locateStatusBlock(t));
         if (!source) return;
         if (mesText.querySelector('status, custom-status, status_block, custom-status_block')) return; // CSS가 숨김
@@ -2103,7 +2103,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (mesText.querySelector('.msb-hidden-status')) {
             mesText.querySelectorAll('.msb-hidden-status').forEach((el) => el.replaceWith(...el.childNodes));
             mesText.normalize();
-            hideStatusInMessageElement(mesEl);
+            hideStatusInMessageElement(mesEl, chat);
             return;
         }
 
@@ -2137,15 +2137,47 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         }
     }
 
+    // 답장이 나오는 동안에는 바뀐 메시지만 검사한다. 전체 검사는 채팅 전환·설정 변경 등에서만 한다.
     let hideRaf = null;
-    function scheduleHideAllStatuses() {
+    let hideAll = false;
+    const hideTargets = new Set();
+    function queueHide() {
         if (hideRaf) return;
         hideRaf = requestAnimationFrame(() => {
             hideRaf = null;
+            const targets = hideAll ? document.querySelectorAll('#chat .mes') : [...hideTargets];
+            hideAll = false;
+            hideTargets.clear();
             const s = getSettings();
             if (!getEffectiveEnabled() || !s.hideInChat) return;
-            document.querySelectorAll('#chat .mes').forEach(hideStatusInMessageElement);
+            const chat = getCtx()?.chat;
+            targets.forEach((el) => { if (el.isConnected) hideStatusInMessageElement(el, chat); });
         });
+    }
+
+    function scheduleHideAllStatuses() {
+        hideAll = true;
+        queueHide();
+    }
+
+    function scheduleHideChanged(records) {
+        for (const { target, addedNodes } of records) {
+            const own = target.closest?.('.mes');
+            if (own) { hideTargets.add(own); continue; }
+            for (const node of addedNodes) {
+                if (node.nodeType !== 1) continue;
+                if (node.matches('.mes')) hideTargets.add(node);
+                else node.querySelectorAll('.mes').forEach((el) => hideTargets.add(el));
+            }
+        }
+        if (hideTargets.size) queueHide();
+    }
+
+    function scheduleHideLast() {
+        const last = document.querySelector('#chat > .mes.last_mes') || document.querySelector('#chat > .mes:last-of-type');
+        if (!last) return;
+        hideTargets.add(last);
+        queueHide();
     }
 
     function ensureBarElement() {
@@ -4141,7 +4173,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             }
 
             if (event_types.STREAM_TOKEN_RECEIVED) {
-                eventSource.on(event_types.STREAM_TOKEN_RECEIVED, scheduleHideAllStatuses);
+                eventSource.on(event_types.STREAM_TOKEN_RECEIVED, scheduleHideLast);
             }
         }
 
@@ -4162,7 +4194,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
 
         const chatEl = document.getElementById('chat');
         if (chatEl) {
-            const obs = new MutationObserver(() => scheduleHideAllStatuses());
+            const obs = new MutationObserver(scheduleHideChanged);
             obs.observe(chatEl, { childList: true, subtree: true });
         }
 
