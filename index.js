@@ -1,5 +1,13 @@
 (function () {
-    const VERSION = '2.0.4'; // manifest.json 과 같이 올린다
+    const VERSION = '2.0.5'; // manifest.json 과 같이 올린다
+    // 글꼴은 화면이 뜬 뒤 따로 받는다. CSS @import로 넣으면 다 받을 때까지 실리태번 로딩이 멈춘다.
+    if (!document.getElementById('lolo-font-pretendard')) {
+        const font = document.createElement('link');
+        font.id = 'lolo-font-pretendard';
+        font.rel = 'stylesheet';
+        font.href = 'https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css';
+        document.head.appendChild(font);
+    }
     const EXT_KEY = 'status_letter_ext';
     const PROMPT_KEY = 'status_letter_prompt';
     const BAR_ID = 'st-minimal-status-bar';
