@@ -876,7 +876,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             }
             lines.push(`- [이번 응답 징조] ${seen}${omen.scene}. (${label}${omen.drawn ? ', {{user}}가 직접 친 점괘' : ''}: ${omen.desc}) 이번 응답 본문에 이 징조를 장면 속 사건이나 풍경으로 자연스럽게 한 번 묘사하고(목격자가 있으면 그 사람의 보고나 저잣거리 소문으로, 레터 테마처럼 일상이면 {{user}}가 직접 겪는 작은 일로. 이야기의 시대와 세계관에 없는 사물이면 그 세계에 있는 비슷한 것으로 바꿔 묘사한다), 인물들이 알아차리고 반응하게 한다. ${field}는 {{user}}의 행동 판정과 별개로 ${pts}를 더 올린다. 행동 변동이 없으면 '누적점수 (+${pts}, ${label})'로, 행동 변동도 있으면 두 증감을 더하고 사유는 행동 사유를 적는다.`);
         }
-        if (s.trimHistory && archivedChars.length) {
+        if (s.injectPrompt && s.trimHistory && archivedChars.length) {
             const list = archivedChars.slice(0, 15).map((c) => `${c.name.replace(/[<>{}]/g, '')} 호감도 ${c.affinity}·HP ${c.hp}`).join(', ');
             lines.push(`- 장면을 떠난 인물의 마지막 수치(다시 등장하면 여기서 이어 간다): ${list}`);
         }
@@ -890,11 +890,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         // 스와이프는 마지막 답변을 다시 쓰는 것이므로 그 답변의 상태는 빼고 판단한다.
         const base = type === 'swipe' ? saved.slice(0, -1) : saved;
         state.pendingOmen = pickOmenForGeneration(saved, base, type);
+        if (state.pendingOmen) Object.assign(state.pendingOmen, {
+            key: getChatKey(), epoch: chatEpoch, anchor: saved[state.pendingOmen.idx - 1],
+        });
         syncExtensionPrompt(base);
         if (!getSettings().trimHistory) return;
 
         let kept = 0;
         for (let i = chat.length - 1; i >= 0; i--) {
+            if (chat[i]?.is_user || chat[i]?.is_system) continue;
             const mes = chat[i]?.mes;
             if (typeof mes !== 'string' || !locateStatusBlock(mes)) continue;
             if (kept < KEEP_STATUS_COUNT) {
@@ -906,6 +910,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
                 text = text.slice(0, block.start).trimEnd() + text.slice(block.end);
             }
             if (text.trim()) chat[i] = { ...chat[i], mes: text };
+            else chat.splice(i, 1);
         }
     };
 
@@ -1087,10 +1092,11 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     async function attachPendingOmen() {
         const pending = state.pendingOmen;
         state.pendingOmen = null;
-        if (!pending) return;
+        if (!pending || pending.key !== getChatKey() || pending.epoch !== chatEpoch) return;
         const ctx = getCtx();
         const chat = ctx?.chat || [];
         // 그 자리에 새 답변이 생겼을 때만 붙인다 (대필·취소된 생성은 답변을 만들지 않는다)
+        if (chat[pending.idx - 1] !== pending.anchor) return;
         const msg = chat[pending.idx];
         if (!msg || msg.is_user || msg.is_system) return;
         setMsgOmen(msg, pending.omen);
@@ -1458,12 +1464,24 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     }
 
     async function saveStatusToMessage(msg, newXml) {
+        const fields = ['mes','extra','swipes','swipe_info'];
+        const snapshot = () => JSON.stringify(fields.map(k => msg[k]));
+        const before = structuredClone(msg), epoch = chatEpoch, swipe = msg.swipe_id;
         if (typeof msg.mes === 'string') msg.mes = replaceStatusInText(msg.mes, newXml);
         if (typeof msg.extra?.display_text === 'string') {
             msg.extra.display_text = replaceStatusInText(msg.extra.display_text, newXml);
         }
         syncCurrentSwipe(msg);
-        await getCtx()?.saveChat?.();
+        const changed = snapshot();
+        try {
+            const ctx = getCtx();
+            if (!ctx?.saveChat || await ctx.saveChat() === false || chatEpoch !== epoch) throw new Error('Save unconfirmed');
+        } catch (err) {
+            if (chatEpoch === epoch && msg.swipe_id === swipe && changed === snapshot()) {
+                for (const k of fields) if (Object.hasOwn(before,k)) msg[k] = before[k]; else delete msg[k];
+            }
+            throw err;
+        }
     }
 
     function buildStatusXml(data) {
@@ -1549,12 +1567,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (oldC.affinity != null && newC.affinity != null && Math.abs(oldC.affinity - newC.affinity) > 12) return 0;
         const contains = Math.min(a.length, b.length) >= 2 && (a.includes(b) || b.includes(a));
         const nameSim = contains ? 1 : diceSim(a, b);
-        const lookSim = diceSim(`${oldC.appearance}${oldC.outfit}`, `${newC.appearance}${newC.outfit}`);
+        const lookSim = diceSim(`${oldC.appearance || ''}${oldC.outfit || ''}`, `${newC.appearance || ''}${newC.outfit || ''}`);
         const stats = sameStats(oldC.stats, newC.stats);
         let score = 0;
         if (contains) score += 1;
-        if (stats) score += 0.8;
-        if (lookSim >= 0.45) score += 0.8;
+        if (stats) score += 0.3;
+        if (lookSim >= 0.45) score += 0.5;
         else if (lookSim >= 0.25) score += 0.4;
         if (nameSim >= 0.3 && !contains) score += 0.3;
         return score;
@@ -1643,7 +1661,14 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return out;
     }
 
+    // Reuse only inside a single synchronous chat-switch render.
+    let switchHistory = null;
     function collectHistory(chat = getCtx()?.chat) {
+        if (!switchHistory || !Array.isArray(chat)) return computeHistory(chat);
+        if (!switchHistory.has(chat)) switchHistory.set(chat, computeHistory(chat));
+        return switchHistory.get(chat);
+    }
+    function computeHistory(chat) {
         dropOldAliases();
         const nearLimit = getMoralLimit() * 0.85;
         if (!Array.isArray(chat)) {
@@ -2250,6 +2275,8 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         return el?.dataset?.action ? FOCUS_KEYS.map((k) => el.dataset[k] || '').join('|') : '';
     }
 
+    const editOrigins = new WeakMap();
+    let chatEpoch = 0;
     function renderBar() {
         const s = getSettings();
         if (!getEffectiveEnabled()) {
@@ -2536,6 +2563,10 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
             <div id="msb-faction-tip" class="msb-faction-tip" style="display:none;"></div>
         `;
 
+        for (const form of bar.querySelectorAll('.msb-edit-form')) {
+            const msg = getCtx()?.chat?.[Number(form.dataset.msgIdx)];
+            if (msg) editOrigins.set(form, { msg, key: getChatKey(), epoch: chatEpoch, swipe: msg.swipe_id, text: msg.mes, display: msg.extra?.display_text });
+        }
         const nextBody = bar.querySelector('.msb-drawer-body');
         if (nextBody) {
             nextBody.scrollTop = (state.lastRenderedTab === state.activeTab) ? prevScrollTop : 0;
@@ -2946,13 +2977,15 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         const { entries } = collectHistory();
         const i = entries.findIndex((e) => e.msgIdx === Number(form.dataset.msgIdx));
         const msg = getCtx()?.chat?.[entries[i]?.msgIdx];
+        const src = editOrigins.get(form);
+        if (!src || src.key !== getChatKey() || src.epoch !== chatEpoch || src.msg !== msg || src.swipe !== msg.swipe_id || src.text !== msg.mes || src.display !== msg.extra?.display_text) return null;
         return msg ? { msg, prev: entries[i - 1] || null, data: JSON.parse(JSON.stringify(entries[i])) } : null;
     }
 
     async function commitEdit(target) {
         try {
             await saveStatusToMessage(target.msg, buildStatusXml(target.data));
-            notify('success', '수정한 내용을 저장했어요.');
+            notify('info', '수정 내용을 반영하고 저장을 요청했어요.');
         } catch (err) {
             console.error('[스테이터스 레터] save error:', err);
             notify('error', '저장하지 못했어요. 다시 시도해 주세요.');
@@ -4108,6 +4141,12 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
     }
 
     function handleChatSwitch() {
+        const previous = switchHistory;
+        switchHistory = new WeakMap();
+        try { renderSwitchedChat(); } finally { switchHistory = previous; }
+    }
+    function renderSwitchedChat() {
+        if (state.lastChatKey !== getChatKey()) state.pendingOmen = null;
         state.lastChatKey = getChatKey();
         state.lastPersonaName = getPersonaName();
         resetTransientState();
@@ -4150,6 +4189,7 @@ ${withRepute ? '평판: 위 , 촉 , 오 \n' : ''}요약:
         if (eventSource && event_types) {
             if (event_types.CHAT_CHANGED) {
                 eventSource.on(event_types.CHAT_CHANGED, () => {
+                    chatEpoch++; state.pendingOmen = null;
                     try { handleChatSwitch(); } catch (err) { console.error('[스테이터스 레터] chat switch error:', err); }
                 });
             }
